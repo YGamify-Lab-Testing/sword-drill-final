@@ -250,6 +250,8 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
       if (parsed) {
         setSelectedBook(parsed.book);
         setSelectedChapter(parsed.chapter);
+        setBookInput(parsed.book.name);
+        loadChapter(parsed.book, parsed.chapter);
         isInitialLoad.current = false;
       }
     } else if (!initialReference && isInitialLoad.current && bibleBooks.length > 0) {

@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.sharp.json",
+  "compilerOptions": { "jsx": "react-jsx", "isolatedModules": true },
+  "include": ["src/features/sharp/**/*.ts"]
+}

@@ -10,9 +10,11 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^13.5.0",
+    "bible-passage-reference-parser": "^3.2.0",
     "canvas-confetti": "^1.9.4",
     "firebase": "^12.4.0",
     "lucide-react": "^0.547.0",
+    "minisearch": "^7.2.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-scripts": "5.0.1",
@@ -31,7 +33,11 @@
     "audit:content": "node scripts/auditContentQuality.js",
     "fix:content-qa": "node scripts/fixContentQuality.js",
     "predeploy": "npm run build",
-    "deploy": "gh-pages -d build"
+    "deploy": "gh-pages -d build",
+    "sharp:typecheck": "tsc -p tsconfig.sharp.json",
+    "sharp:test": "tsx --test src/features/sharp/tests/*.test.ts",
+    "sharp:benchmark": "tsx scripts/sharp/benchmark.ts",
+    "sharp:browser": "node scripts/sharp/browser-smoke.cjs"
   },
   "eslintConfig": {
     "extends": [
@@ -53,9 +59,14 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.17",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.22",
     "gh-pages": "^6.3.0",
+    "playwright": "^1.65.0",
     "postcss": "^8.5.6",
-    "tailwindcss": "^3.4.18"
+    "tailwindcss": "^3.4.18",
+    "tsx": "^4.20.6",
+    "typescript": "^4.9.5"
   }
 }

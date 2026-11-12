@@ -1,0 +1,28 @@
+import { AnswerPlan, BibleRepository, Scripture } from "../../types";
+export function validatePlan(
+  plan: AnswerPlan,
+  repositories: BibleRepository[],
+): AnswerPlan {
+  const evidence = plan.supportingEvidence.filter(
+    (r) =>
+      r.type !== "scripture" ||
+      repositories.some((repo) => repo.validate(r as Scripture)),
+  );
+  const ids = new Set(evidence.map((r) => r.id));
+  const primaryClaims = plan.primaryClaims.filter(
+    (c) => c.sourceIds.length && c.sourceIds.every((id) => ids.has(id)),
+  );
+  return {
+    ...plan,
+    supportingEvidence: evidence,
+    primaryClaims,
+    confidenceLevel: primaryClaims.length ? "high" : plan.confidenceLevel,
+  };
+}
+export function fingerprint(plan: AnswerPlan): string {
+  return (
+    plan.primaryClaims.map((c) => c.text).join("|") +
+    "|" +
+    plan.supportingEvidence.map((r) => r.id).join("|")
+  );
+}

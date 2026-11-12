@@ -1,10 +1,23 @@
-import { parseBibleReference } from './BibleReader';
+import React from 'react';
+import { render, screen, cleanup } from '@testing-library/react';
+import BibleReader, { parseBibleReference } from './BibleReader';
+import exodus from '../../public/bible/kjv/Exodus.json';
 
 const books = [
   { name: 'John', abbr: 'Jn', chapters: 21 },
   { name: '1 Corinthians', abbr: '1Cor', chapters: 16 },
   { name: 'Song of Solomon', abbr: 'Song', chapters: 8 }
 ];
+
+test('an initial SHARP citation loads the selected edition and chapter text', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = jest.fn().mockResolvedValue({ok:true,headers:{get:()=> 'application/json'},json:async()=>exodus});
+  try {
+    render(<BibleReader selectedTranslation="KJV" initialReference="Exodus 3:10" userData={{simplifiedMode:false}} />);
+    await screen.findByText(exodus.chapters['3']['10'].replace(/^¶\s*/, ''));
+    expect(global.fetch).toHaveBeenCalledWith('/bible/kjv/Exodus.json');
+  } finally {cleanup();global.fetch=originalFetch;}
+});
 
 describe('parseBibleReference', () => {
   test.each([

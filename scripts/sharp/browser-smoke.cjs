@@ -1,0 +1,249 @@
+/* Real production worker + source UI integration, with read-only account/navigation fixtures. */
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const http = require("node:http");
+const assert = require("node:assert/strict");
+const esbuild = require("esbuild");
+const { chromium } = require("playwright");
+
+async function main() {
+  const repo = process.cwd();
+  const js = path.join(repo, "build/static/js");
+  const worker = fs
+    .readdirSync(js)
+    .find(
+      (name) =>
+        name.endsWith(".js") &&
+        fs
+          .readFileSync(path.join(js, name), "utf8")
+          .includes("Unsupported local worker command."),
+    );
+  assert.ok(worker, "Build the app first: npm run build");
+  const workerUrl = `/static/js/${worker}`;
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "sharp-browser-"));
+  await esbuild.build({
+    stdin: {
+      contents: `import React from 'react';import{createRoot}from'react-dom/client';import SharpChat from './src/features/sharp/components/SharpChat';const root=createRoot(document.getElementById('root'));window.qaUser=id=>root.render(<SharpChat userId={id} userData={{selectedTranslation:'KJV'}} onBack={()=>{}} onNavigate={view=>window.qaView=view} onOpenScripture={verse=>window.qaVerse=verse}/>);window.qaUser('qa-session');`,
+      resolveDir: repo,
+      loader: "jsx",
+    },
+    outfile: path.join(temp, "app.js"),
+    bundle: true,
+    platform: "browser",
+    format: "iife",
+    define: {
+      "process.env.PUBLIC_URL": '""',
+      "process.env.NODE_ENV": '"production"',
+    },
+    plugins: [
+      {
+        name: "production-worker-url",
+        setup(build) {
+          build.onLoad({ filter: /useSharp\.js$/ }, (args) => {
+            const source = fs.readFileSync(args.path, "utf8");
+            const replaced = source.replace(
+              /new Worker\(\s*new URL\([^)]*sharp\.worker\.ts[^)]*\),?\s*\)/,
+              `new Worker(${JSON.stringify(workerUrl)})`,
+            );
+            assert.notEqual(
+              replaced,
+              source,
+              "Worker URL fixture must match the actual hook",
+            );
+            return { contents: replaced, loader: "js" };
+          });
+        },
+      },
+    ],
+  });
+  fs.writeFileSync(
+    path.join(temp, "index.html"),
+    '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body style="margin:0;font-family:system-ui"><div id="root"></div><script src="/app.js"></script></body></html>',
+  );
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split("?")[0]);
+    const base = url.startsWith("/static/")
+      ? path.join(repo, "build")
+      : url.startsWith("/bibles/") ||
+          url === "/sharp icon.png" ||
+          url === "/sharp-offline-sw.js"
+        ? path.join(repo, "public")
+        : temp;
+    const file = path.resolve(base, "." + (url === "/" ? "/index.html" : url));
+    if (!file.startsWith(base + path.sep)) {
+      res.writeHead(403).end();
+      return;
+    }
+    fs.readFile(file, (error, data) => {
+      if (error) {
+        res.writeHead(404).end();
+        return;
+      }
+      res.setHeader(
+        "Content-Type",
+        file.endsWith(".js")
+          ? "application/javascript"
+          : file.endsWith(".css")
+            ? "text/css"
+            : file.endsWith(".json")
+              ? "application/json"
+              : "text/html",
+      );
+      res.end(data);
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  let browser;
+  try {
+    browser = await chromium.launch({
+      headless: true,
+      ...(process.env.SHARP_CHROMIUM_PATH
+        ? { executablePath: process.env.SHARP_CHROMIUM_PATH }
+        : {}),
+    });
+    const context = await browser.newContext({
+        viewport: { width: 1280, height: 850 },
+      }),
+      page = await context.newPage();
+    const errors = [],
+      requests = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) =>
+      requests.push({ url: r.url(), method: r.method() }),
+    );
+    await page.goto(origin);
+    await page.getByRole("button", { name: /Install KJV pack/ }).click();
+    await page
+      .getByRole("status")
+      .filter({ hasText: "31,102 verses" })
+      .waitFor({ timeout: 120000 });
+    await page
+      .getByRole("button", { name: "Who was Moses?", exact: true })
+      .click();
+    await page
+      .getByText("Exodus 3:10 records God sending Moses", { exact: false })
+      .waitFor();
+    await page
+      .locator(".sharp2-reference")
+      .filter({ hasText: "Exodus 3:10" })
+      .click();
+    assert.equal(
+      await page.evaluate(() => window.qaVerse.reference),
+      "Exodus 3:10",
+    );
+    assert.equal(await page.evaluate(() => window.qaVerse.translation), "KJV");
+    const question = page.getByLabel("Ask SHARP", { exact: true });
+    async function ask(text, expected) {
+      await question.fill(text);
+      await page
+        .getByRole("button", { name: "Send question", exact: true })
+        .click();
+      await page.getByText(expected, { exact: false }).last().waitFor();
+      await page
+        .getByRole("button", { name: "Send question", exact: true })
+        .isDisabled();
+    }
+    const before = requests.length;
+    await context.setOffline(true);
+    await ask("Explain John 1:1", "John 1:1 speaks of the Word");
+    assert.deepEqual(
+      requests.slice(before),
+      [],
+      "Questions must not generate network requests",
+    );
+    await context.setOffline(false);
+    await page
+      .getByText("Knowledge packs, offline use & limitations", { exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: /Load language dictionaries/ })
+      .click();
+    await page
+      .getByRole("button", {
+        name: "Language dictionaries loaded",
+        exact: true,
+      })
+      .waitFor();
+    await ask("What does G3056 mean?", "G3056");
+    assert.ok(
+      (await page.locator(".sharp2-response").last().textContent()).includes(
+        "\u03bb\u03cc\u03b3\u03bf\u03c2",
+      ),
+    );
+    await page
+      .getByRole("button", { name: "Clear memory", exact: true })
+      .click();
+    await page
+      .getByRole("heading", {
+        name: "Start with a question. Examine the evidence.",
+      })
+      .waitFor();
+    await question.fill("What did he mean?");
+    await page
+      .getByRole("button", { name: "Send question", exact: true })
+      .click();
+    await page
+      .getByText("Which person do you mean?", { exact: true })
+      .waitFor();
+    await ask("Who was Moses?", "Exodus 3:10 records God sending Moses");
+    await page.evaluate(() => window.qaUser("another-qa-session"));
+    await page
+      .getByRole("heading", {
+        name: "Start with a question. Examine the evidence.",
+      })
+      .waitFor();
+    await page
+      .getByRole("button", { name: "Open installed pack", exact: true })
+      .click();
+    await question.fill("Where was he born?");
+    await page
+      .getByRole("button", { name: "Send question", exact: true })
+      .click();
+    await page
+      .getByText("Which person do you mean?", { exact: true })
+      .waitFor();
+    const layouts = [];
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      );
+      assert.equal(overflow, false);
+      layouts.push({ ...viewport, horizontalOverflow: overflow });
+    }
+    assert.deepEqual(errors, []);
+    assert.deepEqual(
+      requests.filter((r) => !r.url.startsWith(origin)),
+      [],
+    );
+    const result = {
+      productionWorker: workerUrl,
+      packSearch: true,
+      readerCallback: true,
+      offlineQuestionRequests: [],
+      realGreekDictionary: true,
+      clearMemory: true,
+      identityReset: true,
+      layouts,
+      pageErrors: errors,
+      externalRequests: [],
+    };
+    fs.writeFileSync(
+      "docs/sharp/browser-results.json",
+      JSON.stringify(result, null, 2),
+    );
+    console.log(JSON.stringify(result, null, 2));
+  } finally {
+    await browser?.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

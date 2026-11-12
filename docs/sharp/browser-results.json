@@ -1,0 +1,22 @@
+{
+  "productionWorker": "/static/js/589.37b29870.chunk.js",
+  "packSearch": true,
+  "readerCallback": true,
+  "offlineQuestionRequests": [],
+  "realGreekDictionary": true,
+  "clearMemory": true,
+  "layouts": [
+    {
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "horizontalOverflow": false
+    }
+  ],
+  "pageErrors": [],
+  "externalRequests": []
+}

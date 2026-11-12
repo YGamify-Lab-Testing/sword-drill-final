@@ -2644,6 +2644,8 @@ useEffect(() => {
 
 // Handle pending Bible reference from lexicon
 const [pendingReference, setPendingReference] = useState(null);
+const [sharpReaderTranslation, setSharpReaderTranslation] = useState(null);
+useEffect(() => { if (currentView !== 'bible-reader') setSharpReaderTranslation(null); }, [currentView]);
 useEffect(() => {
   const pendingRef = localStorage.getItem('pendingBibleReference');
   if (pendingRef && currentView === 'home') {
@@ -10675,7 +10677,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               <span>Back to Home</span>
             </button>
             <BibleReader
-              selectedTranslation={userData.selectedTranslation}
+              selectedTranslation={sharpReaderTranslation || userData.selectedTranslation}
               initialReference={pendingReference}
               userData={userData}
               onUpdateUserData={setUserData}
@@ -10720,6 +10722,12 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         {currentView === 'sharp-assistant' && (
           <SharpAssistant
             onBack={() => setCurrentView('home')}
+            onNavigate={setCurrentView}
+            onOpenScripture={(citation) => {
+              setSharpReaderTranslation(citation.translation);
+              setPendingReference(citation.reference);
+              setCurrentView('bible-reader');
+            }}
             userData={userData}
             userId={currentUser?.uid || null}
           />
