@@ -2151,9 +2151,40 @@ const SwordDrillApp = () => {
   const previousLevelRef = useRef(userData.currentLevel);
   const hasRestoredLastCourseRef = useRef(false);
 
+  // Reuse preloaded answer audio so a quiz tap never has to create a new media element.
+  const answerAudioRef = useRef({});
+  const soundSettingsRef = useRef(userData.soundSettings);
+  useEffect(() => {
+    soundSettingsRef.current = userData.soundSettings;
+  }, [userData.soundSettings]);
+  useEffect(() => {
+    if (typeof Audio === 'undefined') return;
+    const paths = {
+      correct: '/ytmp3free.cc_correct-answer-sound-effect-no-copyright-youtubemp3free.org.mp3',
+      incorrect: '/feud buzzer.mp3'
+    };
+    const sounds = {};
+    for (const [type, path] of Object.entries(paths)) {
+      try {
+        const audio = new Audio(`${process.env.PUBLIC_URL || ''}${path}`);
+        audio.preload = 'auto';
+        sounds[type] = audio;
+        audio.load();
+      } catch (_) { /* Audio is optional. */ }
+    }
+    answerAudioRef.current = sounds;
+    return () => {
+      Object.values(sounds).forEach(audio => audio.pause());
+      answerAudioRef.current = {};
+    };
+  }, []);
+
   // Stable callbacks for VerseScrambleQuiz - must be declared before any early returns
   const handleVerseScrambleComplete = useCallback((result) => {
     console.log('[handleVerseScrambleComplete] Called with result:', result);
+
+    // Start feedback inside the user's submit gesture, before the deferred result handling.
+    if (typeof result.isCorrect === 'boolean') playSound(result.isCorrect ? 'correct' : 'incorrect');
 
     // Capture the current quiz state before updating
     setQuizState(prev => {
@@ -2182,7 +2213,7 @@ const SwordDrillApp = () => {
           setCurrentView('home');
           // Then submit after a brief delay, passing updatedState as forcedQuizState
           setTimeout(() => {
-            submitQuiz(result.isCorrect, result.timeTaken, updatedState);
+            submitQuiz(result.isCorrect, result.timeTaken, updatedState, typeof result.isCorrect === 'boolean');
           }, 50);
         }
       }, 0);
@@ -4262,34 +4293,31 @@ const startPersonalVerseDetective = async () => {
 // Background music reference for Sword Drill Ultimate
 let backgroundMusicRef = null;
 
-// Play sound effect
+// Play answer audio synchronously from the grading event.
 const playSound = (soundType) => {
   try {
-    const soundSettings = userData?.soundSettings || { enabled: true, volume: 0.5 };
-
-    // Check if sounds are enabled
-    if (!soundSettings.enabled) return;
-
-    let soundPath = '';
-    if (soundType === 'correct') {
-      soundPath = `${process.env.PUBLIC_URL}/ytmp3free.cc_correct-answer-sound-effect-no-copyright-youtubemp3free.org.mp3`;
-    } else if (soundType === 'incorrect') {
-      soundPath = `${process.env.PUBLIC_URL}/feud buzzer.mp3`;
-    } else if (soundType === 'achievement') {
-      soundPath = `${process.env.PUBLIC_URL}/ytmp3free.cc_congratulations-sound-effects-free-audio-youtubemp3free.org.mp3`;
-    }
-
-    if (soundPath) {
-      const audio = new Audio(soundPath);
-      audio.volume = soundSettings.volume; // Use user's volume setting
-      audio.play().catch(err => {
-        console.log('Audio play failed:', err);
-        // Silent fail - audio is optional
+    const settings = soundSettingsRef.current || { enabled: true, volume: 0.5 };
+    if (settings.enabled === false) return;
+    const paths = {
+      correct: '/ytmp3free.cc_correct-answer-sound-effect-no-copyright-youtubemp3free.org.mp3',
+      incorrect: '/feud buzzer.mp3',
+      achievement: '/ytmp3free.cc_congratulations-sound-effects-free-audio-youtubemp3free.org.mp3'
+    };
+    if (!paths[soundType]) return;
+    const isAnswer = soundType === 'correct' || soundType === 'incorrect';
+    const audio = answerAudioRef.current[soundType] || new Audio(`${process.env.PUBLIC_URL || ''}${paths[soundType]}`);
+    if (isAnswer) {
+      answerAudioRef.current[soundType] = audio;
+      // Do not let a previous answer sound overlap the next one.
+      Object.values(answerAudioRef.current).forEach(previous => {
+        previous.pause();
+        try { previous.currentTime = 0; } catch (_) {}
       });
     }
+    audio.volume = Math.max(0, Math.min(1, Number.isFinite(settings.volume) ? settings.volume : 0.5));
+    audio.play().catch(err => console.log('Audio play failed:', err));
   } catch (error) {
     console.log('Error playing sound:', error);
-    // Silent fail - audio is optional
   }
 };
 
@@ -4397,7 +4425,7 @@ const formatUserAnswerForReview = (state) => {
 };
 
 
-const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState = null) => {
+const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState = null, feedbackAlreadyPlayed = false) => {
   if (isSubmittingQuiz) return;
   setIsSubmittingQuiz(true);
   try {
@@ -4447,6 +4475,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       isCorrect = effectiveQuizState.userAnswer === effectiveQuizState.correctAnswer;
     }
   }
+
+  // Play immediately after grading, before scoring, achievements or persistence.
+  if (!feedbackAlreadyPlayed) playSound(isCorrect ? 'correct' : 'incorrect');
 
   // Calculate points using new point system
   const userLevel = userData.currentLevel || 'Beginner';
@@ -4839,13 +4870,6 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         setShowAchievementUnlock(null);
       }, 5000);
     }
-  }
-
-  // Play sounds immediately based on result
-  if (isCorrect) {
-    playSound('correct');
-  } else {
-    playSound('incorrect');
   }
 
   if (isCorrect) {
