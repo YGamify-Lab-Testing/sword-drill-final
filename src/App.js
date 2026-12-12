@@ -1,5 +1,5 @@
 import { signUp, signIn, signInWithGoogle, signOut, onAuthChange, resetPassword } from './services/authService';
-import { getUserData, addQuizResult, updateUserProgress, purchaseUnlockable, recordVerseOfDayRead } from './services/dbService';
+import { getUserData, addQuizResult, updateUserProgress, purchaseUnlockable, recordVerseOfDayRead, saveGeoExpedition } from './services/dbService';
 import { simplifyText, TRANSLATION_STYLES, getComparisonLabel, isSimplificationRecommended } from './services/simplifiedMode';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import confetti from 'canvas-confetti';
@@ -49,6 +49,7 @@ import {
   Scale,
   ArrowLeft
 } from 'lucide-react';
+import BibleGeoGuesser from './components/BibleGeoGuesser';
 import VerseScrambleQuiz from './components/VerseScrambleQuiz';
 import BookOrderQuiz from './components/BookOrderQuiz';
 import SwordDrillUltimate from './components/SwordDrillUltimate';
@@ -9400,6 +9401,10 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       </div>
 
       <div className="space-y-4 overflow-y-auto -mx-1 px-1 pb-4" style={{ maxHeight: 'calc(100vh - 200px)' }}>
+        <button onClick={() => setCurrentView('bible-geoguesser')} className="w-full bg-gradient-to-r from-amber-800 to-teal-800 text-white p-4 rounded-xl border-2 border-amber-500 text-left shadow-lg">
+          <div className="font-bold text-lg flex items-center gap-2"><MapPin size={22}/> Bible GeoGuesser <span className="text-xs text-amber-200">NEW</span></div>
+          <div className="text-sm text-amber-100">40 biblical locations • Geography trivia • Pin the location • Bonus points</div>
+        </button>
         <button
           onClick={() => setCurrentView('challenge-ladders')}
           disabled={loading}
@@ -10687,6 +10692,28 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
           />
         )}
         {currentView === 'bonus-quizzes' && <BonusQuizzesView />}
+        {currentView === 'bible-geoguesser' && (
+          <BibleGeoGuesser
+            onBack={() => setCurrentView('bonus-quizzes')}
+            onFeedback={correct => playSound(correct ? 'correct' : 'incorrect')}
+            onComplete={async (result) => {
+              if (!currentUser?.uid) return {success:false,error:'Sign in to save expedition rewards.'};
+              const saved = await saveGeoExpedition(currentUser.uid, result, readStreakData());
+              if (!saved.success) return saved;
+              const days = mergeStreakData(readStreakData(), saved.streakData);
+              localStorage.setItem('streakData', JSON.stringify(days));
+              setUserData(prev => ({
+                ...prev,
+                totalPoints: saved.totalPoints,
+                quizzesCompleted: saved.quizzesCompleted,
+                currentStreak: countStreak(days),
+                longestStreak: Math.max(prev.longestStreak || 0, saved.longestStreak),
+                quizHistory: [...(prev.quizHistory || []).filter(q => q.reference !== saved.event.reference), saved.event]
+              }));
+              return {success:true,points:saved.points};
+            }}
+          />
+        )}
         {currentView === 'spelling-bee' && (
           <BiblicalSpellingBee
             onComplete={(results) => {
