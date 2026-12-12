@@ -3,6 +3,7 @@ import { getUserData, addQuizResult, updateUserProgress, purchaseUnlockable, rec
 import { simplifyText, TRANSLATION_STYLES, getComparisonLabel, isSimplificationRecommended } from './services/simplifiedMode';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import confetti from 'canvas-confetti';
+import { normalizeStreakData, mergeStreakData, streakFromHistory, countStreak } from './services/streakDays';
 import {
   Trophy,
   Book,
@@ -536,74 +537,13 @@ const ProgressMeters = ({ userData, isEliChallenge = false }) => {
   );
 };
 
-// Normalize streak data keys to local YYYY-MM-DD
-const normalizeStreakData = (raw = {}) => {
-  const out = {};
-  Object.entries(raw).forEach(([k, v]) => {
-    const entry = { ...(v || {}) };
-    // Derive marked if missing but quizzes show any correct
-    if (entry.marked === undefined && Array.isArray(entry.quizzes)) {
-      entry.marked = entry.quizzes.some(q => q?.correct);
-    }
-    let key = k;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) {
-      const d = new Date(k);
-      if (!isNaN(d)) {
-        key = localDateString(d);
-      }
-    }
-    out[key] = entry;
-  });
-  return out;
+// Use the same dated records as Firebase, including legacy boolean records.
+const readStreakData = () => {
+  try { return normalizeStreakData(JSON.parse(localStorage.getItem('streakData') || '{}')); }
+  catch (_) { return {}; }
 };
 
-// Helper function to calculate current streak from localStorage
-// IMPORTANT: Streak only counts days where at least one quiz was answered correctly
-// Days are marked as streak days ONLY when a correct quiz answer is submitted
-const calculateCurrentStreak = () => {
-  const raw = JSON.parse(localStorage.getItem('streakData') || '{}');
-  const streakData = normalizeStreakData(raw);
-  // Persist normalized/derived data back to storage to avoid future drift
-  try { localStorage.setItem('streakData', JSON.stringify(streakData)); } catch (_) {}
-  let currentStreak = 0;
-
-  // Get today's date at midnight
-  const todayDate = new Date();
-  todayDate.setHours(0, 0, 0, 0);
-  const todayString = localDateString(todayDate);
-
-  // Get yesterday's date
-  const yesterdayDate = new Date(todayDate);
-  yesterdayDate.setDate(todayDate.getDate() - 1);
-  const yesterdayString = localDateString(yesterdayDate);
-
-  // Check if we have an active streak (today or yesterday must be marked)
-  const todayMarked = streakData[todayString]?.marked;
-  const yesterdayMarked = streakData[yesterdayString]?.marked;
-
-  if (!todayMarked && !yesterdayMarked) {
-    return 0; // Streak is broken if neither today nor yesterday is marked
-  }
-
-  // Count from today if marked, otherwise from yesterday
-  let checkDate = todayMarked ? new Date(todayDate) : new Date(yesterdayDate);
-
-  // Count consecutive days backwards
-  for (let i = 0; i <= 365; i++) {
-    const currentCheckDate = new Date(checkDate);
-    currentCheckDate.setDate(checkDate.getDate() - i);
-    const checkDateString = localDateString(currentCheckDate);
-
-    // Only count days that have been marked with at least one correct quiz
-    if (streakData[checkDateString]?.marked) {
-      currentStreak++;
-    } else {
-      break; // Streak ends when we hit a day without quiz activity
-    }
-  }
-
-  return currentStreak;
-};
+const calculateCurrentStreak = () => countStreak(readStreakData());
 
 // Helper function to calculate mastered verses count (requires 4+ quiz types mastered)
 const calculateMasteredVerses = (verseProgress) => {
@@ -630,7 +570,7 @@ const calculateMasteredVerses = (verseProgress) => {
 const updateStreakData = (isCorrect, quizType, reference, points) => {
   const today = new Date();
   const dateString = localDateString(today);
-  const streakData = JSON.parse(localStorage.getItem('streakData') || '{}');
+  const streakData = readStreakData();
 
   // Create detailed quiz entry
   const quizEntry = {
@@ -670,7 +610,7 @@ const updateStreakData = (isCorrect, quizType, reference, points) => {
   if (isCorrect) {
     return calculateCurrentStreak();
   }
-  return null; // Don't update streak for incorrect answers
+  return calculateCurrentStreak(); // Incorrect answers never erase a marked day.
 };
 
 // Daily quiz limiter - 5 quizzes per quiz type per day
@@ -2297,10 +2237,21 @@ const SwordDrillApp = () => {
       });
     };
 
+    const onVisible = () => { if (document.visibilityState === 'visible') handleFocus(); };
+    const onStorage = (event) => { if (event.key === 'streakData') handleFocus(); };
     window.addEventListener('focus', handleFocus);
-
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisible);
+    let lastDay = localDateString();
+    const dayTimer = setInterval(() => {
+      const day = localDateString();
+      if (day !== lastDay) { lastDay = day; handleFocus(); }
+    }, 30000);
     return () => {
       window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisible);
+      clearInterval(dayTimer);
     };
   }, []);
 
@@ -2390,49 +2341,24 @@ useEffect(() => {
         mergedProgress.currentStreak = mergedStreak;
         mergedProgress.totalPoints = result.progress.totalPoints || 0; // Firebase is authoritative
 
-        // If local streak is higher, sync it back to Firebase immediately
-        if (localStreak > firebaseStreak) {
-          console.log(' Local streak higher - syncing to Firebase:', localStreak);
-          updateUserProgress(user.uid, {
-            currentStreak: localStreak,
-            streakData: JSON.parse(localStorage.getItem('streakData') || '{}')
-          }).catch(err => console.error('Error syncing streak to Firebase:', err));
-        }
-
         // Rebuild streakData from Firebase + quizHistory + existing localStorage and persist
         const existingStreak = normalizeStreakData(JSON.parse(localStorage.getItem('streakData') || '{}'));
         const firebaseStreakData = normalizeStreakData(result.progress.streakData || {});
         const quizHistory = mergedProgress.quizHistory || [];
         // Merge Firebase streakData with local, preferring Firebase data for conflicts
-        const rebuilt = { ...existingStreak, ...firebaseStreakData };
-        const toDate = (ts) => {
-          if (!ts) return null;
-          if (typeof ts.toDate === 'function') return ts.toDate();
-          if (typeof ts === 'object' && ts.seconds) return new Date(ts.seconds * 1000);
-          const d = new Date(ts);
-          return isNaN(d) ? null : d;
-        };
-        quizHistory.forEach(q => {
-          if (q.correct) {
-            const d = toDate(q.timestamp || q.ts || q.date);
-            if (d) {
-              const key = localDateString(d);
-              rebuilt[key] = { ...(rebuilt[key] || {}), marked: true };
-            }
-          }
-        });
+        const rebuilt = mergeStreakData(existingStreak, firebaseStreakData, streakFromHistory(quizHistory));
         localStorage.setItem('streakData', JSON.stringify(rebuilt));
 
         // IMPORTANT: Recalculate streak AFTER merging streakData
         // The merged data might have more days marked than either source alone
         const recalculatedStreak = calculateCurrentStreak();
-        mergedProgress.currentStreak = Math.max(recalculatedStreak, mergedProgress.currentStreak);
+        mergedProgress.currentStreak = recalculatedStreak;
 
         console.log('[App.js] Setting userData with merged achievements:', mergedProgress.achievements);
         console.log(' Final values - Streak:', mergedProgress.currentStreak, '(recalculated:', recalculatedStreak, ') | Points:', mergedProgress.totalPoints);
 
         // If recalculated streak is higher, sync back to Firebase
-        if (recalculatedStreak > firebaseStreak) {
+        if (recalculatedStreak !== firebaseStreak || JSON.stringify(firebaseStreakData) !== JSON.stringify(rebuilt)) {
           console.log(' Recalculated streak higher - syncing to Firebase:', recalculatedStreak);
           updateUserProgress(user.uid, {
             currentStreak: recalculatedStreak,
@@ -2818,23 +2744,7 @@ const completeLogin = async (user) => {
     // Restore streakData from Firebase to localStorage
     const existingStreak = normalizeStreakData(JSON.parse(localStorage.getItem('streakData') || '{}'));
     const firebaseStreakData = normalizeStreakData(data.progress.streakData || {});
-    const mergedStreakData = { ...existingStreak, ...firebaseStreakData };
-    const toDate = (ts) => {
-      if (!ts) return null;
-      if (typeof ts.toDate === 'function') return ts.toDate();
-      if (typeof ts === 'object' && ts.seconds) return new Date(ts.seconds * 1000);
-      const d = new Date(ts);
-      return isNaN(d) ? null : d;
-    };
-    (data.progress.quizHistory || []).forEach(q => {
-      if (q.correct) {
-        const d = toDate(q.timestamp || q.ts || q.date);
-        if (d) {
-          const key = localDateString(d);
-          mergedStreakData[key] = { ...(mergedStreakData[key] || {}), marked: true };
-        }
-      }
-    });
+    const mergedStreakData = mergeStreakData(existingStreak, firebaseStreakData, streakFromHistory(data.progress.quizHistory || []));
     localStorage.setItem('streakData', JSON.stringify(mergedStreakData));
 
     // IMPORTANT: Recalculate streak AFTER merging streakData
@@ -2864,14 +2774,14 @@ const completeLogin = async (user) => {
     );
 
     // CRITICAL FIX: Use HIGHEST streak from any source (including recalculated)
-    const finalStreak = Math.max(recalculatedStreak, firebaseStreak);
+    const finalStreak = recalculatedStreak;
     console.log(' Sign-in Sync: Using highest streak from any source');
     console.log(' Firebase streak:', firebaseStreak, '| Recalculated from merged data:', recalculatedStreak, '| Using:', finalStreak);
     mergedUserData.currentStreak = finalStreak;
     mergedUserData.totalPoints = data.progress.totalPoints || 0; // Firebase is authoritative
 
     // If recalculated streak is higher, sync it back to Firebase
-    if (recalculatedStreak > firebaseStreak) {
+    if (recalculatedStreak !== firebaseStreak || JSON.stringify(firebaseStreakData) !== JSON.stringify(mergedStreakData)) {
       console.log(' Recalculated streak higher - syncing to Firebase:', recalculatedStreak);
       updateUserProgress(user.uid, {
         currentStreak: recalculatedStreak,
@@ -3307,8 +3217,13 @@ const pickCuratedReference = (quizType, userData, usePersonalVerses = false) => 
     todayDate.setHours(0, 0, 0, 0);
     const todayString = localDateString(todayDate);
 
-    const streakData = JSON.parse(localStorage.getItem('streakData') || '{}');
-    streakData[todayString] = { marked: true, timestamp: Date.now() };
+    const streakData = readStreakData();
+    for (let i = 0; i < userData.lastKnownStreak; i++) {
+      const date = new Date(todayDate);
+      date.setDate(date.getDate() - i);
+      const key = localDateString(date);
+      streakData[key] = { ...(streakData[key] || {}), marked: true };
+    }
     localStorage.setItem('streakData', JSON.stringify(streakData));
 
     // Recalculate streak
@@ -3327,6 +3242,9 @@ const pickCuratedReference = (quizType, userData, usePersonalVerses = false) => 
       };
     });
 
+    if (currentUser?.uid) {
+      updateUserProgress(currentUser.uid, { currentStreak: restoredStreak, streakData, totalPoints: Math.max(0, userData.totalPoints - REDEMPTION_COST), streakLostAt: null, streakRedemptionOfferStartedAt: null, lastKnownStreak: 0 });
+    }
     setShowStreakRedemption(false);
     showToast(`🔥 Streak Restored!\n\nYour ${restoredStreak}-day streak has been redeemed!\n\n-${REDEMPTION_COST} points`, 'success');
   };
@@ -4574,7 +4492,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
   let currentStreakValue = calculateCurrentStreak();
   // Preserve existing streak on incorrect attempts (don't drop streak until a day passes)
   if (!isCorrect) {
-    currentStreakValue = Math.max(userData.currentStreak || 0, currentStreakValue);
+    currentStreakValue = calculateCurrentStreak();
   }
   if (isCorrect && currentStreakValue > 0) {
     points += awardBonusPoints('dailyStreakMaintained', Math.min(currentStreakValue, 10)); // Cap at 10x
@@ -4611,7 +4529,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
   // Store detailed quiz information for calendar view
   const today = new Date();
   const dateString = localDateString(today);
-  const streakData = JSON.parse(localStorage.getItem('streakData') || '{}');
+  const streakData = readStreakData();
 
   // Create detailed quiz entry
   const quizEntry = {
@@ -4810,7 +4728,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       verseReference: verseId,
       type: quizType,
       correct: isCorrect,
-      timestamp: new Date(),
+      timestamp: today,
+      dateKey: dateString,
       points: points,
       currentStreak: currentStreakValue,
       streakData: streakData,
@@ -4820,7 +4739,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       // SECURITY: Reconcile with server-validated data if available
       if (saveResult.success && saveResult.validatedData) {
         console.log('[Security] Using server-validated points:', saveResult.validatedData);
-        const validatedStreak = Math.max(currentStreakValue, saveResult.validatedData.currentStreak || 0);
+        const mergedDays = mergeStreakData(readStreakData(), saveResult.validatedData.streakData);
+        localStorage.setItem('streakData', JSON.stringify(mergedDays));
+        const validatedStreak = countStreak(mergedDays);
         setUserData(prev => ({
           ...prev,
           totalPoints: saveResult.validatedData.totalPoints ?? prev.totalPoints,
@@ -7944,20 +7865,18 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         const restoredStreak = userData.lastKnownStreak;
 
         // Mark streak days in localStorage including TODAY
-        const streakData = JSON.parse(localStorage.getItem('streakData') || '{}');
+        const streakData = readStreakData();
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
-        const todayString = today.toISOString().split('T')[0];
+        const todayString = localDateString(today);
         streakData[todayString] = { marked: true, quizCount: (streakData[todayString]?.quizCount || 0) + 1, quizzes: streakData[todayString]?.quizzes || [] };
 
         for (let i = 1; i < restoredStreak; i++) {
           const date = new Date(today);
           date.setDate(today.getDate() - i);
-          const dateString = date.toISOString().split('T')[0];
-          if (!streakData[dateString]) {
-            streakData[dateString] = { marked: true, quizCount: 1, quizzes: [] };
-          }
+          const dateString = localDateString(date);
+          streakData[dateString] = { ...(streakData[dateString] || {}), marked: true };
         }
         localStorage.setItem('streakData', JSON.stringify(streakData));
 
@@ -7966,7 +7885,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
         const updatedData = {
           ...userData,
-          currentStreak: restoredStreak,
+          currentStreak: countStreak(streakData),
+          streakData,
           totalPoints: newPoints,
           streakLostAt: null,
           streakRedemptionOfferStartedAt: null,
@@ -10793,6 +10713,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                   totalPoints: newTotalPoints,
                   quizzesCompleted: newQuizzesCompleted,
                   currentStreak: newStreak !== null ? newStreak : userData.currentStreak,
+                  streakData: readStreakData(),
                   keys: userData.keys || 0,
                   keysEarnedToday: userData.keysEarnedToday || 0,
                   currentIncorrectStreak: userData.currentIncorrectStreak || 0
@@ -10867,6 +10788,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                   totalPoints: newTotalPoints,
                   quizzesCompleted: newQuizzesCompleted,
                   currentStreak: newStreak !== null ? newStreak : userData.currentStreak,
+                  streakData: readStreakData(),
                   keys: userData.keys || 0,
                   keysEarnedToday: userData.keysEarnedToday || 0,
                   currentIncorrectStreak: userData.currentIncorrectStreak || 0
@@ -10938,6 +10860,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                   totalPoints: newTotalPoints,
                   quizzesCompleted: newQuizzesCompleted,
                   currentStreak: newStreak !== null ? newStreak : userData.currentStreak,
+                  streakData: readStreakData(),
                   keys: userData.keys || 0,
                   keysEarnedToday: userData.keysEarnedToday || 0,
                   currentIncorrectStreak: userData.currentIncorrectStreak || 0
@@ -10989,6 +10912,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                   totalPoints: newTotalPoints,
                   quizzesCompleted: newQuizzesCompleted,
                   currentStreak: newStreak !== null ? newStreak : userData.currentStreak,
+                  streakData: readStreakData(),
                   keys: userData.keys || 0,
                   keysEarnedToday: userData.keysEarnedToday || 0,
                   currentIncorrectStreak: userData.currentIncorrectStreak || 0
@@ -11048,6 +10972,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                   totalPoints: newTotalPoints,
                   quizzesCompleted: newQuizzesCompleted,
                   currentStreak: newStreak !== null ? newStreak : userData.currentStreak,
+                  streakData: readStreakData(),
                   keys: userData.keys || 0,
                   keysEarnedToday: userData.keysEarnedToday || 0,
                   currentIncorrectStreak: userData.currentIncorrectStreak || 0
@@ -11146,6 +11071,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                 totalPoints: newTotalPoints,
                 quizzesCompleted: newQuizzesCompleted,
                 currentStreak: newStreakValue,
+                streakData: readStreakData(),
                 verseDetectiveCompleted: updatedVerseDetectiveCompleted,
                 verseDetectiveCorrect: updatedVerseDetectiveCorrect,
                 keys: userData.keys || 0,

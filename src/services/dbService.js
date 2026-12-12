@@ -1,9 +1,9 @@
 import { doc, getDoc, updateDoc, arrayUnion, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
+import { dayKey, mergeStreakData, streakFromHistory, countStreak, longestStreak } from './streakDays';
 import {
   validateQuizSubmission,
   calculateValidatedPoints,
-  recomputeStreakFromHistory,
   recomputeTotalPoints,
   signEvent,
   validateCooldown,
@@ -105,12 +105,18 @@ export const addQuizResult = async (userId, quizData) => {
       type: quizData.type,
       correct: quizData.correct,
       timestamp: quizData.timestamp,
+      dateKey: dayKey(quizData.timestamp) || dayKey(),
       points: validatedPoints // Use validated points
     });
 
     // RECOMPUTE totals from history (don't trust client)
     const updatedHistory = [...existingQuizHistory, signedEvent];
-    const recomputedStreak = recomputeStreakFromHistory(updatedHistory);
+    const streakData = mergeStreakData(existingData.streakData, streakFromHistory(updatedHistory));
+    const recomputedStreak = {
+      streakData,
+      currentStreak: countStreak(streakData),
+      longestStreak: longestStreak(streakData)
+    };
     const recomputedTotalPoints = recomputeTotalPoints(updatedHistory);
 
     const updateData = {
