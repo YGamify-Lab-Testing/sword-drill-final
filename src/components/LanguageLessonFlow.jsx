@@ -1,9 +1,7 @@
-import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Heart, RotateCcw } from 'lucide-react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { ArrowLeft, Heart, RotateCcw, CheckCircle, BookOpen } from 'lucide-react';
 
 const MAX_HEARTS = 5;
-const HEART_COST = 50;
-const MAX_EXTRA_HEARTS = 2;
 
 const COURSE_ALPHABETS = {
   ancientHebrew: [
@@ -131,700 +129,146 @@ const COURSE_ALPHABETS = {
   ]
 };
 
-const COURSE_ALPHABET_ALIASES = {
-  hebrewII: 'ancientHebrew',
-  greekII: 'koineGreek'
-};
 
-function shouldUseFallbackAlphabet(unit) {
-  const title = String(unit?.title || '').toLowerCase();
-  return (
-    title.includes('alphabet') ||
-    title.includes('script') ||
-    title.includes('fidel') ||
-    title.includes('pronunciation')
-  );
+const aliases = { greekI:'koineGreek', greekII:'koineGreek', hebrewI:'ancientHebrew', hebrewII:'ancientHebrew', aramaic:'ancientHebrew' };
+const shuffle = items => { const a=[...items]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a; };
+const clean = value => String(value ?? '').trim();
+const norm = value => clean(value).normalize('NFC').toLocaleLowerCase().replace(/\s+/g,' ');
+const unique = a => [...new Set(a.map(clean).filter(Boolean))];
+const native = /[\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff\u1200-\u137f\u{10900}-\u{1091f}]/u;
+const paleo = Object.fromEntries(Array.from('אבגדהוזחטיכלמנסעפצקרשת').map((c,i)=>[c,String.fromCodePoint(0x10900+i)]));
+Object.assign(paleo,{ך:paleo.כ,ם:paleo.מ,ן:paleo.נ,ף:paleo.פ,ץ:paleo.צ});
+const paleoForm = value => Array.from(value).map(c=>paleo[c]||c).join('');
+const amharicSamples = [
+ ['ሰላም','sälam','peace'],['ቤት','bet','house'],['ውሃ','wəha','water'],
+ ['እናት','ənat','mother'],['አባት','abat','father'],['ቀን','qän','day'],
+ ['ሌሊት','lelit','night'],['መጽሐፍ','mäṣḥaf','book']
+];
+export function lessonStorageKey(userId,languageId,unitId){return 'language-practice-v2:'+JSON.stringify([userId||'guest',languageId,String(unitId)]);}
+export function readLanguageReview(userId,languageId,unitId){try{return JSON.parse(localStorage.getItem(lessonStorageKey(userId,languageId,unitId))||'null')||null;}catch{return null;}}
+function writeReview(userId,languageId,unitId,accuracy){
+ try{const prior=readLanguageReview(userId,languageId,unitId);const level=accuracy>=90?Math.min(5,(prior?.level||0)+1):accuracy>=80?Math.max(1,prior?.level||0):0;const days=[1,1,3,7,14,30][level];localStorage.setItem(lessonStorageKey(userId,languageId,unitId),JSON.stringify({level,accuracy,reviewAt:Date.now()+days*86400000,completedAt:Date.now()}));}catch{}
 }
-
-function resolveLetters(unit, languageId) {
-  if (Array.isArray(unit?.letters) && unit.letters.length > 0) {
-    return unit.letters;
-  }
-  if (!shouldUseFallbackAlphabet(unit)) {
-    return [];
-  }
-  const mappedId = COURSE_ALPHABET_ALIASES[languageId] || languageId;
-  return COURSE_ALPHABETS[mappedId] || [];
+function letterItems(unit,id){
+ if(Array.isArray(unit.letters)&&unit.letters.length)return unit.letters.filter(l=>l.char&&l.name);
+ if(!/alphabet|script|fidel|pronunciation|letter forms/i.test(unit.title||''))return [];
+ const key=aliases[id]||id;
+ return (COURSE_ALPHABETS[key]||[]).map(l=>id==='aramaic'?{...l,sound:'See Biblical Aramaic pronunciation notes; reading traditions vary.'}:l);
 }
-
-// ── Step Builder ──────────────────────────────────────────────────────────────
-function buildSteps(unit, languageId) {
-  const steps = [];
-  const allLetters = resolveLetters(unit, languageId);
-
-  // Letter-by-letter flow
-  if (allLetters.length > 0) {
-    const CHUNK = 4;
-    for (let gi = 0; gi < allLetters.length; gi += CHUNK) {
-      const group = allLetters.slice(gi, gi + CHUNK);
-
-      // Intro card for each letter
-      group.forEach(letter => steps.push({ type: 'letter-intro', letter }));
-
-      // Select the name given the character
-      group.forEach(letter => {
-        const wrongs = allLetters
-          .filter(l => l.char !== letter.char)
-          .sort(() => Math.random() - 0.5)
-          .slice(0, 3);
-        const options = [...wrongs.map(l => l.name), letter.name].sort(() => Math.random() - 0.5);
-        steps.push({ type: 'select-name', letter, options, correct: options.indexOf(letter.name) });
-      });
-
-      // Select the character given the name
-      group.forEach(letter => {
-        const wrongs = allLetters
-          .filter(l => l.char !== letter.char)
-          .sort(() => Math.random() - 0.5)
-          .slice(0, 3);
-        const options = [...wrongs.map(l => l.char), letter.char].sort(() => Math.random() - 0.5);
-        steps.push({ type: 'select-char', letter, options, correct: options.indexOf(letter.char) });
-      });
-
-      // Match exercise for this group
-      const rightItems = group
-        .map((l, i) => ({ label: l.name, origIdx: i }))
-        .sort(() => Math.random() - 0.5);
-      steps.push({ type: 'match', leftItems: group.map(l => l.char), rightItems, isChar: true });
-    }
-  }
-
-  // Key terms flow
-  if (unit.keyTerms && unit.keyTerms.length >= 2) {
-    const terms = unit.keyTerms;
-    terms.forEach(term => steps.push({ type: 'vocab-intro', term }));
-    terms.forEach(term => {
-      const wrongs = terms
-        .filter(t => t.term !== term.term)
-        .sort(() => Math.random() - 0.5)
-        .slice(0, 3);
-      const options = [...wrongs.map(t => t.definition), term.definition].sort(() => Math.random() - 0.5);
-      steps.push({ type: 'select-meaning', term, options, correct: options.indexOf(term.definition) });
-    });
-    if (terms.length >= 3) {
-      const matchTerms = terms.slice(0, Math.min(5, terms.length));
-      const rightItems = matchTerms
-        .map((t, i) => ({ label: t.definition, origIdx: i }))
-        .sort(() => Math.random() - 0.5);
-      steps.push({ type: 'match', leftItems: matchTerms.map(t => t.term), rightItems, isChar: false });
-    }
-  }
-
-  steps.push({ type: 'complete' });
-  return steps;
+function wordItems(unit,id){
+ const items=[];
+ for(const section of unit.content||[]){
+   for(const line of String(section.text||'').split('\n')){
+     const fields=line.trim().split(/\s+[—–]\s+|\s+-\s+/);
+     if(fields.length!==3||!native.test(fields[0])||fields[0].includes(':')||fields.some(x=>!x.trim())||fields[0].length>65||fields[2].length>100)continue;
+     const form=id==='paleoHebrew'?paleoForm(fields[0]):fields[0];
+     items.push({term:form,transliteration:fields[1],definition:fields[2]});
+   }
+ }
+ if(id==='amharic'&&/fidel|script|pronunciation/i.test(unit.title||''))amharicSamples.forEach(([term,transliteration,definition])=>items.push({term,transliteration,definition}));
+ const seen=new Set();return items.filter(x=>{const k=norm(x.term)+'|'+norm(x.definition);if(seen.has(k))return false;seen.add(k);return true;});
 }
-
-// ── Sub-components ────────────────────────────────────────────────────────────
-
-function HeartsRow({ count, max = MAX_HEARTS }) {
-  return (
-    <div className="flex gap-1">
-      {Array.from({ length: max }).map((_, i) => (
-        <Heart
-          key={i}
-          size={18}
-          fill={i < count ? '#ef4444' : 'none'}
-          className={i < count ? 'text-red-500' : 'text-slate-600'}
-        />
-      ))}
-    </div>
-  );
+function select(prompt,display,answer,alternatives,explanation){
+ const wrong=shuffle(unique(alternatives).filter(x=>norm(x)!==norm(answer))).slice(0,3);
+ if(!wrong.length)return null;
+ return {type:'select',prompt,display,answer:clean(answer),options:shuffle([clean(answer),...wrong]),explanation};
 }
-
-function LetterIntroStep({ step, onContinue }) {
-  const { letter } = step;
-  return (
-    <div className="text-center">
-      <p className="text-slate-400 text-xs uppercase tracking-widest mb-6">New Letter</p>
-      <div
-        className="text-[110px] leading-none font-bold text-white mb-4 select-none"
-        style={{ fontFamily: '"SBL Hebrew", "Ezra SIL", serif' }}
-      >
-        {letter.char}
-      </div>
-      {letter.lowercase && (
-        <p className="text-4xl text-slate-300 mb-3" style={{ fontFamily: 'serif' }}>
-          {letter.lowercase}
-        </p>
-      )}
-      {letter.finalForm && (
-        <div className="flex items-center justify-center gap-2 mb-3">
-          <span className="text-slate-500 text-sm">Final form:</span>
-          <span className="text-3xl text-slate-300" style={{ fontFamily: 'serif' }}>{letter.finalForm}</span>
-        </div>
-      )}
-      <h2 className="text-3xl font-bold text-white mb-2">{letter.name}</h2>
-      <p className="text-indigo-400 font-mono text-lg mb-1">{letter.transliteration}</p>
-      <p className="text-slate-400 text-sm">{letter.sound}</p>
-      <button
-        onClick={onContinue}
-        className="mt-10 w-full max-w-xs py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold rounded-xl text-lg transition-all mx-auto block"
-      >
-        Continue
-      </button>
-    </div>
-  );
+function match(items){
+ if(items.length<2)return null;
+ const left=items.map(x=>x.term), right=items.map(x=>x.definition);
+ if(unique(left).length!==left.length||unique(right).length!==right.length)return null;
+ return {type:'match',prompt:'Match each item to its meaning or name',left,right:shuffle(right),answer:right};
 }
-
-function VocabIntroStep({ step, onContinue }) {
-  const { term } = step;
-  return (
-    <div className="text-center">
-      <p className="text-slate-400 text-xs uppercase tracking-widest mb-6">Key Term</p>
-      <div className="bg-indigo-900/30 border border-indigo-500/40 rounded-2xl p-8 mb-6">
-        <h2 className="text-2xl font-bold text-white mb-4">{term.term}</h2>
-        <p className="text-slate-300 text-lg leading-relaxed">{term.definition}</p>
-      </div>
-      <button
-        onClick={onContinue}
-        className="w-full max-w-xs py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold rounded-xl text-lg mx-auto block"
-      >
-        Got it!
-      </button>
-    </div>
-  );
+function chunks(a,n){const out=[];for(let i=0;i<a.length;i+=n)out.push(a.slice(i,i+n));return out;}
+export function buildSteps(unit,languageId){
+ const steps=[],push=x=>{if(x)steps.push(x);};
+ // Preserve the authored teaching instead of replacing it with term flashcards.
+ for(const sec of unit.content||[]){
+   if(!clean(sec.text))continue;
+   const paragraphs=String(sec.text).split(/\n\s*\n/).filter(Boolean);
+   for(const part of paragraphs)push({type:'study',heading:sec.heading||'Lesson notes',body:part});
+ }
+ const letters=letterItems(unit,languageId);
+ for(const group of chunks(letters,4)){
+   group.forEach(l=>push({type:'intro',heading:l.name,display:l.char,body:[l.lowercase&&'Lowercase: '+l.lowercase,l.finalForm&&'Final form: '+l.finalForm,l.transliteration&&'Transliteration: '+l.transliteration,l.sound&&'Approximate sound: '+l.sound].filter(Boolean).join('\n')}));
+   group.forEach(l=>{
+     const other=letters.filter(o=>o.char!==l.char);
+     push(select('Name this character',l.lowercase||l.char,l.name,other.map(o=>o.name),'Letter: '+l.char+' — '+l.name));
+     push(select('Choose the character',l.name,l.char,other.map(o=>o.char),'Letter: '+l.char+' — '+l.name));
+     if(l.finalForm){const finals=letters.filter(o=>o.finalForm&&o.char!==l.char).map(o=>o.finalForm);push(select('Choose the final form',l.char,l.finalForm,[...finals,l.char],'Final form: '+l.finalForm));}
+   });
+   push(match(group.map(l=>({term:l.char,definition:l.name}))));
+ }
+ const terms=(unit.keyTerms||[]).filter(x=>clean(x.term)&&clean(x.definition));
+ const words=wordItems(unit,languageId);
+ for(const group of chunks(terms,4)){
+   group.forEach(t=>push({type:'intro',heading:'Key concept',display:t.term,body:t.definition}));
+   group.forEach(t=>push(select('Choose the meaning',t.term,t.definition,terms.filter(x=>x.term!==t.term).map(x=>x.definition),t.term+' — '+t.definition)));
+   push(match(group));
+ }
+ for(const group of chunks(words,4)){
+   group.forEach(t=>push({type:'intro',heading:'Read and recognize',display:t.term,body:t.transliteration+'\n'+t.definition}));
+   group.forEach(t=>{
+     const other=words.filter(x=>x.term!==t.term&&norm(x.definition)!==norm(t.definition));
+     // Only ask reverse questions when the gloss uniquely identifies a form.
+     push(select('Choose the English gloss',t.term,t.definition,other.map(x=>x.definition),t.term+' — '+t.transliteration+' — '+t.definition));
+     if(words.filter(x=>norm(x.definition)===norm(t.definition)).length===1)push(select('Choose the original-language form',t.definition,t.term,other.map(x=>x.term),t.term+' — '+t.transliteration));
+     // Recall by typing a specifically taught transliteration, not an open translation.
+     if(/^[a-zA-Zāēīōūäəḥṣṭḏḵḇʾʿ’' -]{1,32}$/u.test(t.transliteration))push({type:'type',prompt:'Type the taught transliteration (not a translation)',display:t.term,answer:t.transliteration,explanation:t.definition});
+   });
+   push(match(group));
+ }
+ // Use a separate authored quiz as the formal assessment; these are ungraded guided checks.
+ for(const q of unit.quiz||[]){
+   if(!Array.isArray(q.options)||!q.options[q.correct])continue;
+   push(select('Check your understanding',q.question,q.options[q.correct],q.options.filter((_,i)=>i!==q.correct),q.explanation||q.options[q.correct]));
+ }
+ return steps.map((s,i)=>({...s,id:i}));
 }
-
-function SelectStep({ prompt, display, options, selected, result, correct, onSelect, isCharOptions }) {
-  return (
-    <div>
-      <p className="text-slate-300 font-semibold text-center mb-6 text-lg">{prompt}</p>
-      <div className="flex justify-center mb-8">{display}</div>
-      <div className={`grid gap-3 ${isCharOptions ? 'grid-cols-2' : 'grid-cols-1'}`}>
-        {options.map((opt, i) => {
-          let cls =
-            'w-full py-4 px-5 rounded-xl border-2 font-semibold transition-all ';
-          if (result !== null) {
-            if (i === correct)
-              cls += 'bg-emerald-900/40 border-emerald-500 text-emerald-300';
-            else if (selected === i)
-              cls += 'bg-red-900/40 border-red-500 text-red-300';
-            else
-              cls += 'bg-slate-800/30 border-slate-700 text-slate-500';
-          } else {
-            if (selected === i)
-              cls += 'bg-indigo-900/40 border-indigo-400 text-white';
-            else
-              cls += 'bg-slate-800/50 border-slate-700 text-slate-200 hover:border-indigo-400 hover:bg-slate-700/50';
-          }
-          return (
-            <button
-              key={i}
-              disabled={result !== null}
-              onClick={() => onSelect(i)}
-              className={`${cls} ${isCharOptions ? 'text-center text-4xl' : 'text-base text-left'}`}
-              style={isCharOptions ? { fontFamily: '"SBL Hebrew","Ezra SIL",serif' } : {}}
-            >
-              {opt}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
+const isExercise = s=>['select','type','match'].includes(s?.type);
+const direction = value => /[\u0590-\u05ff\u{10900}-\u{1091f}]/u.test(value||'')?'rtl':'auto';
+const field = 'w-full rounded-xl p-3 border-2 text-white bg-slate-800 border-slate-600';
+const action = 'w-full rounded-xl p-3 font-bold bg-emerald-500 text-slate-950 disabled:opacity-40';
+const dayText = t=>new Date(t).toLocaleDateString();
+export default function LanguageLessonFlow({unit,languageId,onComplete,onBack,userId,reviewOnly=false}){
+ const original=useMemo(()=>buildSteps(unit,languageId),[unit,languageId]);
+ const [queue,setQueue]=useState(()=>original),[idx,setIdx]=useState(0),[hearts,setHearts]=useState(MAX_HEARTS),[selection,setSelection]=useState(''),[typed,setTyped]=useState(''),[pairs,setPairs]=useState({}),[left,setLeft]=useState(null),[feedback,setFeedback]=useState(null),[attempts,setAttempts]=useState(0),[firstCorrect,setFirstCorrect]=useState(0),[firstCount,setFirstCount]=useState(0),[cleared,setCleared]=useState(false),[checkpoint,setCheckpoint]=useState(false);
+ const attempted=useRef(new Set()),locked=useRef(false),completeOnce=useRef(false);
+ const step=queue[idx],done=!step,exerciseCount=original.filter(isExercise).length;
+ const accuracy=firstCount?Math.round(firstCorrect/firstCount*100):0;
+ const reset=()=>{setSelection('');setTyped('');setPairs({});setLeft(null);setFeedback(null);locked.current=false;};
+ const restart=()=>{setQueue(original);setIdx(0);setHearts(MAX_HEARTS);setAttempts(0);setFirstCount(0);setFirstCorrect(0);setCleared(false);setCheckpoint(false);attempted.current=new Set();completeOnce.current=false;reset();};
+ const advance=()=>{reset();setIdx(i=>i+1);if((idx+1)%12===0&&idx+1<queue.length)setCheckpoint(true);};
+ const submit=()=>{
+   if(locked.current||!isExercise(step))return;
+   const correct=step.type==='match'?step.answer.every((answer,i)=>pairs[i]===answer):norm(step.type==='type'?typed:selection)===norm(step.answer);
+   locked.current=true;setFeedback(correct);setAttempts(n=>n+1);
+   if(!attempted.current.has(step.id)){attempted.current.add(step.id);setFirstCount(n=>n+1);if(correct)setFirstCorrect(n=>n+1);}
+   if(!correct){setHearts(h=>Math.max(0,h-1));setQueue(q=>[...q,{...step,options:step.options?shuffle(step.options):undefined,right:step.right?shuffle(step.right):undefined,retry:true}]);}
+ };
+ const recover=()=>{setHearts(MAX_HEARTS);advance();};
+ useEffect(()=>{if(done&&exerciseCount>0&&!completeOnce.current){completeOnce.current=true;writeReview(userId,languageId,unit.id,accuracy);setCleared(true);}},[done,exerciseCount,userId,languageId,unit.id,accuracy]);
+ const prior=readLanguageReview(userId,languageId,unit.id);
+ const ready=step?.type==='match'?Object.keys(pairs).length===step.left.length:step?.type==='type'?!!typed.trim():!!selection;
+ const pickRight=value=>{if(left===null||feedback!==null)return;setPairs(prev=>{const n={...prev};Object.keys(n).forEach(k=>{if(n[k]===value)delete n[k];});n[left]=value;return n;});setLeft(null);};
+ const nextLabel=hearts===0?'Recover hearts & continue':'Continue';
+ return <div className="min-h-[75vh] bg-slate-900 flex flex-col text-white max-w-3xl mx-auto">
+  <header className="sticky top-0 z-10 bg-slate-900 border-b border-slate-700 p-3">
+   <div className="flex items-center gap-3"><button onClick={onBack} aria-label="Back to course" className="p-2 text-slate-300"><ArrowLeft size={22}/></button><div className="flex-1"><div className="text-xs text-slate-400 mb-1">{unit.title} · {Math.min(idx,queue.length)}/{queue.length}</div><div role="progressbar" aria-valuenow={queue.length?Math.round(idx/queue.length*100):0} aria-valuemin={0} aria-valuemax={100} className="h-3 rounded-full bg-slate-700 overflow-hidden"><div className="h-full bg-emerald-500 transition-all" style={{width:(queue.length?idx/queue.length*100:0)+'%'}}/></div></div><div className="flex gap-1 items-center text-red-400"><Heart size={21} fill="currentColor"/><b>{hearts}</b></div></div>
+  </header>
+  <main className="p-4 sm:p-6 flex-1 space-y-4">
+  {done?<div className="text-center space-y-4 py-6"><CheckCircle size={52} className="mx-auto text-emerald-400"/><h2 className="text-3xl font-bold">{exerciseCount?'Practice complete!':'Study complete'}</h2><p className="text-slate-300">{exerciseCount?firstCorrect+'/'+firstCount+' first-try correct · '+accuracy+'% accuracy · '+attempts+' attempts':'No graded practice items were available for this unit.'}</p>{cleared&&prior?.reviewAt&&<p className="text-emerald-300">Next suggested review: {dayText(prior.reviewAt)}</p>}<button onClick={onComplete} className={action}>{reviewOnly?'Back to course':'Take unit quiz'}</button><button onClick={restart} className={field}><RotateCcw size={16} className="inline mr-2"/>Practice again</button></div>:
+  checkpoint?<div className="space-y-4 text-center py-8"><BookOpen size={40} className="mx-auto text-emerald-400"/><h2 className="text-xl font-bold">Practice checkpoint</h2><p className="text-slate-300">{idx} activities complete. Take a short break or keep going.</p><button onClick={()=>setCheckpoint(false)} className={action}>Continue lesson</button></div>:
+  <>
+   {step.retry&&<p className="text-amber-300 text-sm font-bold">Mistake review · try this again</p>}
+   {['study','intro'].includes(step.type)?<div className="space-y-4"><p className="text-emerald-300 text-xs font-bold uppercase tracking-widest">{step.type==='study'?'Learn':'New item'}</p><h2 className="text-xl font-bold">{step.heading}</h2>{step.display&&<p dir={direction(step.display)} className="text-4xl text-center font-serif p-5 bg-slate-800 rounded-xl">{step.display}</p>}<p dir="auto" className="whitespace-pre-wrap break-words text-slate-200 leading-relaxed bg-slate-800 rounded-xl p-4">{step.body}</p><button onClick={advance} className={action}>Continue</button></div>:
+   <div className="space-y-4"><h2 className="text-xl font-bold">{step.prompt}</h2>{step.display&&<p dir={direction(step.display)} className="text-2xl font-semibold text-center bg-slate-800 p-4 rounded-xl break-words">{step.display}</p>}
+   {step.type==='select'&&<div className="grid gap-2">{step.options.map(o=><button key={o} dir={direction(o)} disabled={feedback!==null} onClick={()=>setSelection(o)} className={field+' '+(feedback!==null&&o===step.answer?'!border-emerald-400 !bg-emerald-900':feedback===false&&selection===o?'!border-red-400 !bg-red-900':selection===o?'!border-sky-400 !bg-sky-900':'')}>{o}</button>)}</div>}
+   {step.type==='type'&&<><input aria-label="Transliteration" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={feedback!==null} value={typed} onChange={e=>setTyped(e.target.value)} className={field} placeholder="Type the taught form"/><div className="flex flex-wrap gap-2">{Array.from(new Set(Array.from(step.answer).filter(c=>/[^\x00-\x7f]/.test(c)))).map(c=><button key={c} disabled={feedback!==null} onClick={()=>setTyped(t=>t+c)} className="p-2 bg-slate-700 rounded">{c}</button>)}</div></>}
+   {step.type==='match'&&<div className="grid grid-cols-2 gap-2"><div className="space-y-2">{step.left.map((v,i)=><button key={i} disabled={feedback!==null} onClick={()=>setLeft(i)} dir={direction(v)} className={field+' text-sm '+(left===i?'!border-sky-400':pairs[i]!==undefined?'!border-indigo-400':'')}>{v}{pairs[i]!==undefined&&<span className="block text-xs text-indigo-300 mt-1">{pairs[i]}</span>}</button>)}</div><div className="space-y-2">{step.right.map(v=><button key={v} disabled={feedback!==null||left===null} onClick={()=>pickRight(v)} className={field+' text-sm '+(Object.values(pairs).includes(v)?'opacity-60':'')}>{v}</button>)}</div></div>}
+   {feedback===null?<button disabled={!ready} onClick={submit} className={action}>Check</button>:<div role="status" className={'rounded-xl p-4 border space-y-3 '+(feedback?'bg-emerald-950 border-emerald-500':'bg-red-950 border-red-500')}><h3 className="font-bold text-lg">{feedback?'Correct!':'Not quite — review the answer'}</h3>{step.type==='match'?<div className="text-sm space-y-1">{step.left.map((v,i)=><p key={i} dir="auto">{v} — {step.answer[i]}</p>)}</div>:<><p dir="auto" className="font-semibold">{step.answer}</p>{step.explanation&&<p dir="auto" className="text-sm">{step.explanation}</p>}</>}{!feedback&&<p className="text-xs">This exercise will return before the lesson ends.</p>}{hearts===0&&<p className="text-sm">Restore your hearts for free and keep learning.</p>}<button onClick={hearts===0?recover:advance} className={action}>{nextLabel}</button></div>}
+   </div>}
+  </>}
+  </main>
+ </div>;
 }
-
-function MatchStep({ step, matchSel, matchPairs, matchChecked, onLeftClick, onRightClick, onCheck, onContinue, result }) {
-  const allPaired = Object.keys(matchPairs).length === step.leftItems.length;
-  const { isChar } = step;
-
-  return (
-    <div>
-      <p className="text-slate-300 font-semibold text-center mb-6 text-lg">
-        {isChar ? 'Match each character to its name' : 'Match each term to its definition'}
-      </p>
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        {/* Left column */}
-        <div className="space-y-2">
-          <p className="text-xs text-indigo-400 uppercase tracking-widest text-center mb-2">
-            {isChar ? 'Characters' : 'Terms'}
-          </p>
-          {step.leftItems.map((item, leftIdx) => {
-            const isPaired = matchPairs[leftIdx] !== undefined;
-            const isSelected = matchSel === leftIdx;
-            const pairedRightIdx = matchPairs[leftIdx];
-            const isCorrect =
-              matchChecked &&
-              isPaired &&
-              step.rightItems[pairedRightIdx]?.origIdx === leftIdx;
-            const isWrong = matchChecked && isPaired && !isCorrect;
-            return (
-              <button
-                key={leftIdx}
-                onClick={() => onLeftClick(leftIdx)}
-                disabled={matchChecked}
-                className={`w-full py-3 px-2 rounded-xl border-2 font-bold transition-all ${
-                  isCorrect
-                    ? 'bg-emerald-900/40 border-emerald-500 text-emerald-300'
-                    : isWrong
-                    ? 'bg-red-900/40 border-red-500 text-red-300'
-                    : isSelected
-                    ? 'bg-indigo-900/40 border-indigo-400 text-white ring-2 ring-indigo-400/30'
-                    : isPaired
-                    ? 'bg-slate-700/60 border-slate-500 text-slate-200'
-                    : 'bg-slate-800/50 border-slate-700 text-slate-200 hover:border-indigo-400'
-                } ${isChar ? 'text-2xl text-center' : 'text-sm text-left'}`}
-                style={isChar ? { fontFamily: '"SBL Hebrew","Ezra SIL",serif' } : {}}
-              >
-                {item}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right column */}
-        <div className="space-y-2">
-          <p className="text-xs text-amber-400 uppercase tracking-widest text-center mb-2">
-            {isChar ? 'Names' : 'Definitions'}
-          </p>
-          {step.rightItems.map((rightItem, rightColIdx) => {
-            const pairedLeftKey = Object.keys(matchPairs).find(
-              k => matchPairs[Number(k)] === rightColIdx
-            );
-            const isPaired = pairedLeftKey !== undefined;
-            const pairedLeftIdx = isPaired ? Number(pairedLeftKey) : -1;
-            const isCorrect =
-              matchChecked && isPaired && rightItem.origIdx === pairedLeftIdx;
-            const isWrong = matchChecked && isPaired && !isCorrect;
-            const isClickable = !matchChecked && matchSel !== null;
-            return (
-              <button
-                key={rightColIdx}
-                onClick={() => onRightClick(rightColIdx)}
-                disabled={matchChecked || matchSel === null}
-                className={`w-full py-3 px-2 rounded-xl border-2 text-sm leading-snug transition-all text-left ${
-                  isCorrect
-                    ? 'bg-emerald-900/40 border-emerald-500 text-emerald-300'
-                    : isWrong
-                    ? 'bg-red-900/40 border-red-500 text-red-300'
-                    : isPaired && !matchChecked
-                    ? 'bg-slate-700/60 border-amber-500/50 text-slate-200'
-                    : isClickable
-                    ? 'bg-amber-900/10 border-amber-500/50 text-slate-200 hover:border-amber-400 cursor-pointer'
-                    : 'bg-slate-800/50 border-slate-700 text-slate-300 cursor-default'
-                }`}
-              >
-                {rightItem.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {!matchChecked ? (
-        <button
-          onClick={onCheck}
-          disabled={!allPaired}
-          className="w-full py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:from-slate-600 disabled:to-slate-700 text-white font-bold rounded-xl transition-all"
-        >
-          Check ({Object.keys(matchPairs).length}/{step.leftItems.length} matched)
-        </button>
-      ) : (
-        <div
-          className={`mt-2 p-4 rounded-xl border-2 text-center ${
-            result === 'correct'
-              ? 'bg-emerald-900/20 border-emerald-500/50'
-              : 'bg-red-900/20 border-red-500/50'
-          }`}
-        >
-          <p
-            className={`font-bold mb-3 ${
-              result === 'correct' ? 'text-emerald-400' : 'text-red-400'
-            }`}
-          >
-            {result === 'correct' ? '✓ All correct!' : '✗ Some matches were off'}
-          </p>
-          <button
-            onClick={onContinue}
-            className={`px-8 py-3 rounded-xl font-bold text-white ${
-              result === 'correct'
-                ? 'bg-emerald-500 hover:bg-emerald-400'
-                : 'bg-slate-600 hover:bg-slate-500'
-            }`}
-          >
-            Continue
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Main Component ────────────────────────────────────────────────────────────
-const LanguageLessonFlow = ({ unit, languageId, onComplete, onBack, userData, onBuyHeart }) => {
-  const steps = useMemo(() => buildSteps(unit, languageId), [unit, languageId]);
-
-  const [stepIdx, setStepIdx] = useState(0);
-  const [hearts, setHearts] = useState(MAX_HEARTS);
-  const [selected, setSelected] = useState(null);
-  const [stepResult, setStepResult] = useState(null);
-  const [noLives, setNoLives] = useState(false);
-  const [extraHeartsBought, setExtraHeartsBought] = useState(0);
-
-  // Match state
-  const [matchSel, setMatchSel] = useState(null);
-  const [matchPairs, setMatchPairs] = useState({});
-  const [matchChecked, setMatchChecked] = useState(false);
-
-  const step = steps[stepIdx] || { type: 'complete' };
-
-  const resetForNextStep = () => {
-    setSelected(null);
-    setStepResult(null);
-    setMatchSel(null);
-    setMatchPairs({});
-    setMatchChecked(false);
-  };
-
-  const advance = () => {
-    resetForNextStep();
-    setStepIdx(i => i + 1);
-  };
-
-  const handleSelect = optIdx => {
-    if (stepResult !== null) return;
-    const isCorrect = optIdx === step.correct;
-    setSelected(optIdx);
-    setStepResult(isCorrect ? 'correct' : 'incorrect');
-    if (!isCorrect) {
-      const newHearts = hearts - 1;
-      setHearts(newHearts);
-      if (newHearts <= 0) setNoLives(true);
-    }
-  };
-
-  const handleMatchLeftClick = leftIdx => {
-    if (matchChecked) return;
-    if (matchSel === leftIdx) {
-      setMatchSel(null);
-      return;
-    }
-    setMatchSel(leftIdx);
-    if (matchPairs[leftIdx] !== undefined) {
-      setMatchPairs(prev => {
-        const n = { ...prev };
-        delete n[leftIdx];
-        return n;
-      });
-    }
-  };
-
-  const handleMatchRightClick = rightColIdx => {
-    if (matchChecked || matchSel === null) return;
-    setMatchPairs(prev => {
-      const next = { ...prev };
-      Object.keys(next).forEach(k => {
-        if (next[Number(k)] === rightColIdx) delete next[Number(k)];
-      });
-      next[matchSel] = rightColIdx;
-      return next;
-    });
-    setMatchSel(null);
-  };
-
-  const checkMatch = () => {
-    const allCorrect = step.leftItems.every(
-      (_, leftIdx) =>
-        matchPairs[leftIdx] !== undefined &&
-        step.rightItems[matchPairs[leftIdx]]?.origIdx === leftIdx
-    );
-    setMatchChecked(true);
-    setStepResult(allCorrect ? 'correct' : 'incorrect');
-    if (!allCorrect) {
-      const newHearts = Math.max(0, hearts - 1);
-      setHearts(newHearts);
-      if (newHearts <= 0) setNoLives(true);
-    }
-  };
-
-  const restartLesson = () => {
-    resetForNextStep();
-    setStepIdx(0);
-    setHearts(MAX_HEARTS);
-    setNoLives(false);
-    setExtraHeartsBought(0);
-  };
-
-  const handleBuyHeart = () => {
-    if (extraHeartsBought >= MAX_EXTRA_HEARTS) return;
-    if ((userData?.totalPoints || 0) < HEART_COST) return;
-    onBuyHeart && onBuyHeart(HEART_COST);
-    setExtraHeartsBought(n => n + 1);
-    setHearts(1);
-    setNoLives(false);
-  };
-
-  // ── No lives screen ───────────────────────────────────────────
-  if (noLives) {
-    const canAfford = (userData?.totalPoints || 0) >= HEART_COST;
-    const heartsLeft = MAX_EXTRA_HEARTS - extraHeartsBought;
-    const canBuy = heartsLeft > 0 && canAfford;
-
-    return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-center">
-        <div className="text-6xl mb-4">💔</div>
-        <h2 className="text-3xl font-bold text-white mb-2">Out of Hearts!</h2>
-        <p className="text-slate-400 mb-6">
-          Don't give up — you can buy an extra heart to keep going!
-        </p>
-
-        {/* Buy heart option */}
-        {heartsLeft > 0 && (
-          <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 mb-6 w-full max-w-sm">
-            <p className="text-slate-300 text-sm mb-3">
-              Extra hearts available:{' '}
-              <span className="text-red-400 font-bold">
-                {heartsLeft} remaining
-              </span>
-            </p>
-            <div className="flex items-center justify-center gap-1 mb-4">
-              {Array.from({ length: MAX_EXTRA_HEARTS }).map((_, i) => (
-                <Heart
-                  key={i}
-                  size={22}
-                  fill={i < heartsLeft ? '#ef4444' : 'none'}
-                  className={i < heartsLeft ? 'text-red-500' : 'text-slate-700'}
-                />
-              ))}
-            </div>
-            <button
-              onClick={handleBuyHeart}
-              disabled={!canBuy}
-              className={`w-full py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
-                canBuy
-                  ? 'bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white'
-                  : 'bg-slate-700 text-slate-500 cursor-not-allowed'
-              }`}
-            >
-              <Heart size={16} fill={canBuy ? 'white' : 'none'} />
-              {canAfford
-                ? `Buy +1 Heart — ${HEART_COST} pts`
-                : `Not enough points (need ${HEART_COST})`}
-            </button>
-            {!canAfford && (
-              <p className="text-slate-500 text-xs mt-2">
-                You have {userData?.totalPoints || 0} pts
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className="flex gap-3 justify-center flex-wrap">
-          <button
-            onClick={restartLesson}
-            className="flex items-center gap-2 px-6 py-3 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl transition-all"
-          >
-            <RotateCcw size={18} /> Try Again
-          </button>
-          <button
-            onClick={onBack}
-            className="flex items-center gap-2 px-5 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition-all"
-          >
-            <ArrowLeft size={18} /> Back
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // ── Complete screen ───────────────────────────────────────────
-  if (step.type === 'complete') {
-    const stars = hearts >= 4 ? '⭐⭐⭐' : hearts >= 2 ? '⭐⭐' : '⭐';
-    return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-center">
-        <div className="text-5xl mb-4">{stars}</div>
-        <h2 className="text-4xl font-bold text-white mb-2">Lesson Complete!</h2>
-        <p className="text-slate-400 mb-4">{unit.title}</p>
-        <div className="flex items-center justify-center gap-2 mb-8">
-          <HeartsRow count={hearts} />
-          <span className="text-slate-400 text-sm ml-2">
-            {hearts} heart{hearts !== 1 ? 's' : ''} left
-          </span>
-        </div>
-        <div className="flex gap-4 justify-center flex-wrap">
-          <button
-            onClick={restartLesson}
-            className="flex items-center gap-2 px-6 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-all"
-          >
-            <RotateCcw size={18} /> Practice Again
-          </button>
-          <button
-            onClick={onComplete}
-            className="px-10 py-3 bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-white font-bold rounded-xl text-lg transition-all"
-          >
-            Take Quiz →
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const isSelectStep = ['select-name', 'select-char', 'select-meaning'].includes(step.type);
-  const showFeedbackBar = isSelectStep && stepResult !== null;
-
-  return (
-    <div className="min-h-screen bg-slate-900 flex flex-col">
-      {/* Top bar */}
-      <div className="flex items-center gap-3 p-4 border-b border-slate-800 sticky top-0 bg-slate-900 z-10">
-        <button onClick={onBack} className="text-slate-400 hover:text-white flex-shrink-0">
-          <ArrowLeft size={22} />
-        </button>
-        <div className="flex-1 bg-slate-700 rounded-full h-3 overflow-hidden">
-          <div
-            className="bg-gradient-to-r from-indigo-500 to-purple-500 h-full rounded-full transition-all duration-500"
-            style={{ width: `${Math.round((stepIdx / (steps.length - 1)) * 100)}%` }}
-          />
-        </div>
-        <HeartsRow count={hearts} />
-      </div>
-
-      {/* Content area */}
-      <div
-        className={`flex-1 flex flex-col items-center justify-center p-6 overflow-y-auto ${
-          showFeedbackBar ? 'pb-32' : 'pb-8'
-        }`}
-      >
-        <div className="w-full max-w-2xl">
-          {step.type === 'letter-intro' && (
-            <LetterIntroStep step={step} onContinue={advance} />
-          )}
-
-          {step.type === 'vocab-intro' && (
-            <VocabIntroStep step={step} onContinue={advance} />
-          )}
-
-          {step.type === 'select-name' && (
-            <SelectStep
-              prompt="What is the name of this letter?"
-              display={
-                <div className="text-center">
-                  <div
-                    className="text-[90px] leading-none font-bold text-white select-none"
-                    style={{ fontFamily: '"SBL Hebrew","Ezra SIL",serif' }}
-                  >
-                    {step.letter.char}
-                  </div>
-                  <p className="text-slate-400 mt-2">
-                    <span className="text-indigo-400 font-mono">{step.letter.transliteration}</span>
-                    {' · '}
-                    {step.letter.sound}
-                  </p>
-                </div>
-              }
-              options={step.options}
-              selected={selected}
-              result={stepResult}
-              correct={step.correct}
-              onSelect={handleSelect}
-              isCharOptions={false}
-            />
-          )}
-
-          {step.type === 'select-char' && (
-            <SelectStep
-              prompt="Which character is this?"
-              display={
-                <div className="text-center">
-                  <p className="text-3xl font-bold text-white">{step.letter.name}</p>
-                  <p className="text-slate-400 mt-2">
-                    <span className="text-indigo-400 font-mono">{step.letter.transliteration}</span>
-                    {' · '}
-                    {step.letter.sound}
-                  </p>
-                </div>
-              }
-              options={step.options}
-              selected={selected}
-              result={stepResult}
-              correct={step.correct}
-              onSelect={handleSelect}
-              isCharOptions={true}
-            />
-          )}
-
-          {step.type === 'select-meaning' && (
-            <SelectStep
-              prompt={`What does "${step.term.term}" mean?`}
-              display={
-                <p className="text-3xl font-bold text-white text-center">{step.term.term}</p>
-              }
-              options={step.options}
-              selected={selected}
-              result={stepResult}
-              correct={step.correct}
-              onSelect={handleSelect}
-              isCharOptions={false}
-            />
-          )}
-
-          {step.type === 'match' && (
-            <MatchStep
-              step={step}
-              matchSel={matchSel}
-              matchPairs={matchPairs}
-              matchChecked={matchChecked}
-              onLeftClick={handleMatchLeftClick}
-              onRightClick={handleMatchRightClick}
-              onCheck={checkMatch}
-              onContinue={advance}
-              result={stepResult}
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Feedback bar (select steps only) */}
-      {showFeedbackBar && (
-        <div
-          className={`fixed bottom-0 left-0 right-0 p-4 border-t-2 transition-all ${
-            stepResult === 'correct'
-              ? 'bg-emerald-950 border-emerald-500'
-              : 'bg-red-950 border-red-500'
-          }`}
-        >
-          <div className="max-w-2xl mx-auto flex items-center justify-between gap-4">
-            <div>
-              <p
-                className={`text-lg font-bold ${
-                  stepResult === 'correct' ? 'text-emerald-400' : 'text-red-400'
-                }`}
-              >
-                {stepResult === 'correct' ? '✓ Correct!' : '✗ Incorrect'}
-              </p>
-              {stepResult === 'incorrect' && step.options && (
-                <p className="text-slate-300 text-sm mt-0.5">
-                  Answer:{' '}
-                  <span className="text-white font-semibold">
-                    {step.options[step.correct]}
-                  </span>
-                </p>
-              )}
-            </div>
-            <button
-              onClick={advance}
-              className={`px-8 py-3 rounded-xl font-bold text-white flex-shrink-0 ${
-                stepResult === 'correct'
-                  ? 'bg-emerald-500 hover:bg-emerald-400'
-                  : 'bg-red-500 hover:bg-red-400'
-              }`}
-            >
-              Continue
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
-export default LanguageLessonFlow;
