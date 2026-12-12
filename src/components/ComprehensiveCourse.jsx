@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { updateUserProgress } from '../services/dbService';
 import { getLocalChapterRange } from '../services/localBibleProvider';
-import LanguageLessonFlow from './LanguageLessonFlow';
+import LanguageLessonFlow, { readLanguageReview } from './LanguageLessonFlow';
 import getCourseBibliography from '../data/courseBibliography';
 import applyAssociateProgramRigor from '../data/courses/rigorEnhancer';
 import { openReferenceInBibleReader } from '../services/referenceNavigation';
@@ -509,6 +509,7 @@ const ComprehensiveCourse = ({
   const theme = courseData.theme || DEFAULT_THEME;
   const [currentView, setCurrentView] = useState('list');
   const [selectedUnit, setSelectedUnit] = useState(null);
+  const [languageReviewOnly, setLanguageReviewOnly] = useState(false);
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
@@ -1315,7 +1316,9 @@ const ComprehensiveCourse = ({
     const displayIcon = sanitizeDisplayIcon(unit.icon);
 
     // Language courses get the Duolingo-style interactive flow
-    if (isLanguageCourse) {
+    if (isLanguageCourse && !languageReviewOnly && quizDone && !workDone) {
+      // Allow access to existing required-work screen once the quiz has passed.
+    } else if (isLanguageCourse) {
       const handleBuyHeart = (cost) => {
         const newPoints = Math.max(0, (userData?.totalPoints || 0) - cost);
         if (setUserData) setUserData(prev => ({ ...prev, totalPoints: newPoints }));
@@ -1325,10 +1328,13 @@ const ComprehensiveCourse = ({
       };
       return (
         <LanguageLessonFlow
+          key={courseData.id + ':' + unitId + ':' + languageReviewOnly}
           languageId={courseData.id}
           unit={unit}
-          onComplete={startQuiz}
-          onBack={() => { setCurrentView('list'); window.scrollTo(0, 0); }}
+          userId={userId}
+          reviewOnly={languageReviewOnly}
+          onComplete={languageReviewOnly ? () => { setLanguageReviewOnly(false); setCurrentView('list'); window.scrollTo(0, 0); } : startQuiz}
+          onBack={() => { setLanguageReviewOnly(false); setCurrentView('list'); window.scrollTo(0, 0); }}
           userData={userData}
           onBuyHeart={handleBuyHeart}
         />
@@ -1969,6 +1975,16 @@ const ComprehensiveCourse = ({
             {completedLessons.length} lessons read | {completedQuizzes.length} quizzes passed{requiredWorkUnitCount > 0 ? ` | ${completedRequiredWorkCount}/${requiredWorkUnitCount} action-assessment units passed` : ''} | {examCompleted ? 'Exam passed' : 'Exam pending'}
           </div>
         </div>
+        {isLanguageCourse && <div className="rounded-xl p-4 mb-4 bg-emerald-900/30 border border-emerald-600/50">
+          <h3 className="font-bold text-emerald-300">Practice &amp; review</h3>
+          <p className="text-sm text-slate-300 mt-1">Learn in short checkpoints, correct missed items and revisit completed units on a spaced schedule. Review never spends points or repeats course rewards.</p>
+          {courseData.units.map((unit, idx) => {
+            const record = readLanguageReview(userId, courseData.id, unit.id);
+            if (!record && !completedLessons.includes(normalizeUnitId(unit.id))) return null;
+            const due = !record || record.reviewAt <= Date.now();
+            return <button key={'review-'+unit.id} onClick={() => { setLanguageReviewOnly(true); setSelectedUnit(idx); setCurrentView('lesson'); window.scrollTo(0, 0); }} className="w-full flex justify-between gap-2 items-center text-left mt-2 p-2 rounded-lg bg-slate-800 text-sm"><span>{unit.title}</span><span className={due?'text-amber-300':'text-slate-400'}>{due?'Review due':new Date(record.reviewAt).toLocaleDateString()}</span></button>;
+          })}
+        </div>}
         <div className="space-y-3 mb-6">
           {courseData.units.map((unit, idx) => {
             const unitId = normalizeUnitId(unit.id);
@@ -1977,8 +1993,10 @@ const ComprehensiveCourse = ({
             const workDone = isUnitRequiredWorkComplete(unit);
             const rowComplete = lessonDone && quizDone && workDone;
             const displayIcon = sanitizeDisplayIcon(unit.icon);
+            const previous = courseData.units[idx-1];
+            const locked = isLanguageCourse && idx > 0 && !lessonDone && !quizDone && !(completedQuizzes.includes(normalizeUnitId(previous.id)) && isUnitRequiredWorkComplete(previous));
             return (
-              <button key={unitId} onClick={() => { setSelectedUnit(idx); setCurrentView('lesson'); window.scrollTo(0, 0); }}
+              <button key={unitId} disabled={locked} onClick={() => { setLanguageReviewOnly(false); setSelectedUnit(idx); setCurrentView('lesson'); window.scrollTo(0, 0); }}
                 className={`w-full text-left p-4 rounded-xl border-2 transition-all ${rowComplete ? 'bg-gradient-to-r from-emerald-900/40 to-teal-900/40 border-emerald-500/50 hover:border-emerald-400' : 'bg-slate-800/50 border-blue-500/30 hover:border-blue-400 hover:bg-slate-800/70'}`}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
@@ -1991,7 +2009,7 @@ const ComprehensiveCourse = ({
                         {Array.isArray(unit.requiredWork) && unit.requiredWork.length > 0 && workDone && <Book size={14} className="text-indigo-400" />}
                       </div>
                       <h3 className="text-lg font-bold text-white">{unit.title}</h3>
-                      <p className={`${theme.accentText} text-sm`}>{unit.duration}</p>
+                      <p className={`${theme.accentText} text-sm`}>{locked ? 'Complete previous unit to unlock' : unit.duration}</p>
                     </div>
                   </div>
                   <ChevronRight size={24} className={theme.accentTextStrong} />
