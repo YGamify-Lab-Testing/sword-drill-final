@@ -153,7 +153,9 @@ function letterItems(unit,id){
  if(Array.isArray(unit.letters)&&unit.letters.length)return unit.letters.filter(l=>l.char&&l.name);
  if(!/alphabet|script|fidel|pronunciation|letter forms/i.test(unit.title||''))return [];
  const key=aliases[id]||id;
- return (COURSE_ALPHABETS[key]||[]).map(l=>id==='aramaic'?{...l,sound:'See Biblical Aramaic pronunciation notes; reading traditions vary.'}:l);
+ const base=COURSE_ALPHABETS[key]||[];
+ const extra=key==='amharic'?Array.from('መሙሚማሜምሞ').map((char,i)=>({char,name:'M series · order '+(i+1),transliteration:['mä','mu','mi','ma','me','mə','mo'][i],sound:i===5?'m with a reduced vowel, or m without a vowel':['mä','mu','mi','ma','me','mə','mo'][i]})):[];
+ return [...base,...extra].map(l=>id==='aramaic'?{...l,sound:'See Biblical Aramaic pronunciation notes; reading traditions vary.'}:l);
 }
 function wordItems(unit,id){
  const items=[];
@@ -165,11 +167,11 @@ function wordItems(unit,id){
      items.push({term:form,transliteration:fields[1],definition:fields[2]});
    }
  }
- if(id==='amharic'&&/fidel|script|pronunciation/i.test(unit.title||''))amharicSamples.forEach(([term,transliteration,definition])=>items.push({term,transliteration,definition}));
+ if(id==='amharic'&&/fidel|script|pronunciation|noun|vocabulary/i.test(unit.title||''))amharicSamples.forEach(([term,transliteration,definition])=>items.push({term,transliteration,definition}));
  const seen=new Set();return items.filter(x=>{const k=norm(x.term)+'|'+norm(x.definition);if(seen.has(k))return false;seen.add(k);return true;});
 }
 function select(prompt,display,answer,alternatives,explanation){
- const wrong=shuffle(unique(alternatives).filter(x=>norm(x)!==norm(answer))).slice(0,3);
+ const seen=new Set([norm(answer)]);const wrong=shuffle(unique(alternatives).filter(x=>{const k=norm(x);if(seen.has(k))return false;seen.add(k);return true;})).slice(0,3);
  if(!wrong.length)return null;
  return {type:'select',prompt,display,answer:clean(answer),options:shuffle([clean(answer),...wrong]),explanation};
 }
@@ -200,7 +202,8 @@ export function buildSteps(unit,languageId){
    push(match(group.map(l=>({term:l.char,definition:l.name}))));
  }
  const terms=(unit.keyTerms||[]).filter(x=>clean(x.term)&&clean(x.definition));
- const words=wordItems(unit,languageId);
+ const allWords=wordItems(unit,languageId);
+ const words=allWords.filter(w=>allWords.filter(x=>norm(x.term)===norm(w.term)).length===1);
  for(const group of chunks(terms,4)){
    group.forEach(t=>push({type:'intro',heading:'Key concept',display:t.term,body:t.definition}));
    group.forEach(t=>push(select('Choose the meaning',t.term,t.definition,terms.filter(x=>x.term!==t.term).map(x=>x.definition),t.term+' — '+t.definition)));
@@ -231,7 +234,7 @@ const field = 'w-full rounded-xl p-3 border-2 text-white bg-slate-800 border-sla
 const action = 'w-full rounded-xl p-3 font-bold bg-emerald-500 text-slate-950 disabled:opacity-40';
 const dayText = t=>new Date(t).toLocaleDateString();
 export default function LanguageLessonFlow({unit,languageId,onComplete,onBack,userId,reviewOnly=false}){
- const original=useMemo(()=>buildSteps(unit,languageId),[unit,languageId]);
+ const original=useMemo(()=>{const steps=buildSteps(unit,languageId);return reviewOnly?steps.filter(isExercise):steps;},[unit,languageId,reviewOnly]);
  const [queue,setQueue]=useState(()=>original),[idx,setIdx]=useState(0),[hearts,setHearts]=useState(MAX_HEARTS),[selection,setSelection]=useState(''),[typed,setTyped]=useState(''),[pairs,setPairs]=useState({}),[left,setLeft]=useState(null),[feedback,setFeedback]=useState(null),[attempts,setAttempts]=useState(0),[firstCorrect,setFirstCorrect]=useState(0),[firstCount,setFirstCount]=useState(0),[cleared,setCleared]=useState(false),[checkpoint,setCheckpoint]=useState(false);
  const attempted=useRef(new Set()),locked=useRef(false),completeOnce=useRef(false);
  const step=queue[idx],done=!step,exerciseCount=original.filter(isExercise).length;
