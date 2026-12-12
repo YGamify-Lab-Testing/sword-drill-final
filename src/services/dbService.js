@@ -1,4 +1,4 @@
-import { doc, getDoc, updateDoc, arrayUnion, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, arrayUnion, serverTimestamp, runTransaction } from 'firebase/firestore';
 import { db } from './firebase';
 import { dayKey, mergeStreakData, streakFromHistory, countStreak, longestStreak } from './streakDays';
 import {
@@ -299,5 +299,39 @@ export const recordVerseOfDayRead = async (userId) => {
   } catch (error) {
     console.error('[dbService] Verse-of-day record FAILED:', error);
     return { success: false, error: error.message };
+  }
+};
+
+
+// Save geography rewards atomically, preserving previously spent points.
+export const saveGeoExpedition = async (userId, result, localDays) => {
+  try {
+    const { score, sessionId, mode } = result;
+    if (!Number.isInteger(score) || score < 0 || score > 5000 ||
+        !/^geo-\d+-[a-z0-9]+$/.test(sessionId) || !['map','trivia'].includes(mode)) {
+      return {success:false,error:'Invalid expedition result.'};
+    }
+    const timestamp = Date.now(), type = 'bible-geoguesser';
+    const ref = doc(db, 'userProgress', userId);
+    return await runTransaction(db, async tx => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists()) return {success:false,error:'Progress account not found.'};
+      const data = snapshot.data(), history = data.quizHistory || [];
+      const prior = history.find(q => q.type === type && q.reference === sessionId);
+      if (prior) return {success:true, points:prior.points, event:prior, totalPoints:data.totalPoints || 0, quizzesCompleted:data.quizzesCompleted || 0, streakData:data.streakData || {}, longestStreak:data.longestStreak || 0};
+      const input = {type, reference:sessionId, timestamp};
+      const validation = calculateValidatedPoints(input, Math.floor(score/100), history);
+      if (validation.denied) return {success:false,error:validation.errors.join('; ')};
+      const event = signEvent({type, reference:sessionId, verseId:sessionId, verseReference:sessionId, correct:score>0, timestamp, dateKey:dayKey(timestamp), points:validation.points, score, mode});
+      const days = mergeStreakData(mergeStreakData(data.streakData, localDays), streakFromHistory([event]));
+      const totalPoints = (Number(data.totalPoints)||0) + validation.points;
+      const quizzesCompleted = (Number(data.quizzesCompleted)||0) + 1;
+      const longest = Math.max(data.longestStreak || 0, longestStreak(days));
+      tx.update(ref,{quizHistory:arrayUnion(event),totalPoints,quizzesCompleted,streakData:days,currentStreak:countStreak(days),longestStreak:longest,lastActiveDate:serverTimestamp(),lastValidatedAt:serverTimestamp()});
+      return {success:true,points:validation.points,event,totalPoints,quizzesCompleted,streakData:days,longestStreak:longest};
+    });
+  } catch (err) {
+    console.error('Geography expedition save failed:',err);
+    return {success:false,error:'Unable to save rewards. Check your connection.'};
   }
 };
