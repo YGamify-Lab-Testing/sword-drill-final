@@ -1671,7 +1671,8 @@ const SwordDrillApp = () => {
   const [pullDistance, setPullDistance] = useState(0);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const onPullStart = (e) => {
-    if (currentView !== 'home' || pullRefreshing || e.touches.length !== 1 || window.scrollY > 1 || e.target.closest('button,input,textarea,select,[role="dialog"]')) return;
+    pullStart.current = null;
+    if (currentView !== 'home' || showMenu || pullRefreshing || e.touches.length !== 1 || window.scrollY > 1 || e.target.closest('button,input,textarea,select,[role="dialog"],[data-no-pull-refresh]')) return;
     pullStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, distance: 0 };
   };
   const onPullMove = (e) => {
@@ -9843,7 +9844,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       `}</style>
 
       <div
-        className="bg-slate-900/95 backdrop-blur border-b border-amber-500/30 fixed top-0 left-0 right-0 z-[9999] shadow-lg"
+        data-no-pull-refresh="true"
+        className="bg-slate-900/95 backdrop-blur border-b border-amber-500/30 fixed top-0 left-0 right-0 z-[10001] shadow-lg"
         style={{
           paddingTop: 'calc(max(env(safe-area-inset-top, 0px), var(--safe-top-fallback, 0px)) + 8px)',
           paddingBottom: '8px',
@@ -9863,9 +9865,15 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             </div>
           </div>
           <button
-            onClick={() => setShowMenu(!showMenu)}
-            className="text-amber-400 hover:text-amber-300 active:text-amber-200 transition-colors rounded-full p-2 sm:p-3 min-w-[44px] min-h-[44px] flex items-center justify-center"
-            aria-label="Toggle menu"
+            type="button"
+            onClick={(e) => { e.stopPropagation(); pullStart.current = null; setPullDistance(0); setShowMenu(open => !open); }}
+            onTouchStart={(e) => { e.stopPropagation(); pullStart.current = null; }}
+            onTouchEnd={(e) => e.stopPropagation()}
+            style={{ touchAction: 'manipulation', pointerEvents: 'auto' }}
+            className="relative z-10 text-amber-400 hover:text-amber-300 active:text-amber-200 transition-colors rounded-full p-2 sm:p-3 min-w-[48px] min-h-[48px] flex items-center justify-center cursor-pointer"
+            aria-expanded={showMenu}
+            aria-controls="sword-drill-navigation"
+            aria-label={showMenu ? 'Close menu' : 'Open menu'}
             data-tutorial="menu-button"
           >
             {showMenu ? <X size={24} className="sm:w-[26px] sm:h-[26px]" /> : <Menu size={24} className="sm:w-[26px] sm:h-[26px]" />}
@@ -9874,9 +9882,10 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       </div>
 
       {showMenu && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[60]" onClick={() => setShowMenu(false)}>
+        <div data-no-pull-refresh="true" className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[10000]" onClick={() => setShowMenu(false)}>
           <div
-            className="absolute right-0 top-0 h-full w-80 bg-slate-800 border-l border-slate-700 p-6 overflow-y-auto shadow-2xl animate-slide-in-right"
+            id="sword-drill-navigation" role="navigation" aria-label="Main menu"
+            className="absolute right-0 top-0 h-full w-80 max-w-[100vw] bg-slate-800 border-l border-slate-700 p-6 overflow-y-auto shadow-2xl animate-slide-in-right"
             style={{
               scrollbarWidth: 'thin',
               scrollbarColor: '#2d2d2d #0a0a0a',
