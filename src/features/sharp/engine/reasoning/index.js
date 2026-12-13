@@ -48,6 +48,25 @@ function family(a,b){
  }
  return unknown("the relationship between "+a+" and "+b);
 }
+function grandparent(a,b){
+ const paths=by("parent",a).flatMap(f=>by("parent",f.object).filter(g=>g.object===b).map(g=>[f,g]));
+ return paths.length?result("Yes. "+a+" is recorded as a grandparent of "+b+" through "+list(paths.map(p=>p[0].object))+".",paths.flat(),"two-generation-parent"):unknown("whether "+a+" is a grandparent of "+b);
+}
+function sharedSibling(a,b){
+ const direct=[...by("sibling",a).filter(f=>f.object===b),...by("sibling",b).filter(f=>f.object===a)];
+ if(direct.length)return result("Yes. "+a+" and "+b+" are recorded as siblings.",direct,"symmetric-sibling","explicit");
+ const common=inverse("parent",a).filter(f=>by("parent",f.subject).some(g=>g.object===b));
+ return common.length?result("Yes. "+a+" and "+b+" share a recorded parent: "+list(common.map(f=>f.subject))+". This does not establish that both parents are shared.",common.flatMap(f=>[f,...by("parent",f.subject).filter(g=>g.object===b)]),"shared-parent"):unknown("whether "+a+" and "+b+" were siblings");
+}
+function ancestorList(entity){
+ const visited=new Set([entity]),queue=[entity],facts=[],ancestors=[];
+ while(queue.length&&visited.size<48){
+   for(const f of inverse("parent",queue.shift())){
+     if(!visited.has(f.subject)){visited.add(f.subject);queue.push(f.subject);ancestors.push(f.subject);facts.push(f);}
+   }
+ }
+ return ancestors.length?result("The installed parent records trace "+entity+"'s ancestors through "+list(ancestors)+". This is a partial graph, not an exhaustive family history.",facts,"ancestor-traversal"):unknown("the ancestors of "+entity);
+}
 function ancestry(descendant,ancestor){
  const p=pathBetween(ancestor,descendant,"parent");
  if(p.length)return result("Yes. "+descendant+" is recorded as a descendant of "+ancestor+". The family line runs "+[ancestor,...p.map(f=>f.object)].join(" → ")+".",p,"ancestor-transitivity");
@@ -80,6 +99,14 @@ export function analyzeQuestion(question){
  return match(/^(?:how (?:were|are|was|is) (.+?) (?:and|related to) (.+?)(?: related)?|what is the relationship between (.+?) and (.+))$/,(a,b,c,d)=>two(a||c,b||d,family))
  ||match(/^(?:is|was) (.+?) (?:a descendant of|descended from|in the lineage of) (.+)$/,(a,b)=>two(a,b,ancestry))
  ||match(/^(?:is|was) (.+?) (?:an ancestor of|forefather of) (.+)$/,(a,b)=>two(a,b,(x,y)=>ancestry(y,x)))
+ ||match(/^(?:is|was) (.+?) (?:the |a )?parent of (.+)$/,(a,b)=>two(a,b,(x,y)=>namedRelation(x,y,"parent","is a recorded parent of")))
+ ||match(/^(?:is|was) (.+?) (?:the |a )?child of (.+)$/,(a,b)=>two(a,b,(x,y)=>{const p=by("parent",y).filter(f=>f.object===x);return p.length?result("Yes. "+x+" is recorded as a child of "+y+".",p,"inverse-parent"):unknown("whether "+x+" was a child of "+y);}))
+ ||match(/^(?:is|was) (.+?) (?:the |a )?grandparent of (.+)$/,(a,b)=>two(a,b,grandparent))
+ ||match(/^(?:is|was) (.+?) (?:the |a )?grandchild of (.+)$/,(a,b)=>two(a,b,(x,y)=>grandparent(y,x)))
+ ||match(/^(?:were|are) (.+?) and (.+?) siblings$/,(a,b)=>two(a,b,sharedSibling))
+ ||match(/^(?:is|was) (.+?) (?:the |a )?sibling of (.+)$/,(a,b)=>two(a,b,sharedSibling))
+ ||match(/^(?:were|are) (.+?) and (.+?) married$/,(a,b)=>two(a,b,(x,y)=>namedRelation(x,y,"spouse","is recorded as a spouse of",true)))
+ ||match(/^who (?:were|are) (?:the )?ancestors of (.+)$/,(a)=>one(a,ancestorList))
  ||match(/^(?:is|was|did) (.+?) (?:occur |happen |come |happened )?before (.+)$/,(a,b)=>two(a,b,chronological))
  ||match(/^(?:is|was|did) (.+?) (?:occur |happen |come |happened )?after (.+)$/,(a,b)=>two(a,b,(x,y)=>chronological(y,x)))
  ||match(/^(?:who|what) (?:were|are|was|is) (?:the )?(parents?|children|sons|siblings|brothers|sisters|spouse|wife|husband) of (.+)$/,(r,e)=>one(e,x=>familyList(r,x)))
