@@ -374,3 +374,5 @@
 }
 
 .sharp2-answer-heading{font-size:.85rem;font-weight:700;color:inherit;margin:10px 0 6px;letter-spacing:.015em}.sharp2-evidence-heading{border-top:1px solid rgba(148,163,184,.25);padding-top:12px;margin-top:16px}
+
+.sharp2-proof{margin:12px 0;border:1px solid rgba(148,163,184,.35);border-radius:10px;padding:10px;font-size:.85rem;line-height:1.5}.sharp2-proof summary{font-weight:700;cursor:pointer}.sharp2-proof-step{padding:10px 0;border-bottom:1px solid rgba(148,163,184,.2)}.sharp2-proof-step ol{list-style:decimal;padding-left:1.4rem}.sharp2-proof-step li{margin:5px 0;overflow-wrap:anywhere}
