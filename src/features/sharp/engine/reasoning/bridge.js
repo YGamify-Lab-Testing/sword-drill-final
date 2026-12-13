@@ -1,0 +1,78 @@
+import {answerReasoning,passageContext} from "./index";
+import {parseReferences} from "../retrieval/references";
+
+function checkedVerses(bible,reference){
+ const parsed=parseReferences(reference);
+ if(!parsed.length)return [];
+ return parsed.flatMap(p=>bible.get(p)).filter(v=>bible.validate(v));
+}
+function evidenceFor(bible,references){
+ const groups=[...new Set(references)].map(r=>({r,verses:checkedVerses(bible,r)}));
+ if(groups.some(g=>!g.verses.length))return null;
+ const verses=new Map();
+ // All cited premises get at least one verse; preserve full short premise ranges.
+ for(const g of groups)for(const v of g.verses.slice(0,12))verses.set(v.id,v);
+ if(verses.size>80)return null;
+ return [...verses.values()];
+}
+export function applyReasoning(plan,bible,query,raw){
+ const excluded=["GREETING","APP_HELP","APP_NAVIGATION","QUIZ_HELP","STUDY_GUIDANCE","GREEK_HEBREW_LOOKUP","COMPARE_TRANSLATIONS","CROSS_REFERENCE","MORE_EVIDENCE","OPPOSING_INTERPRETATION","SUMMARIZE","SIMPLIFY","EXPAND","REPHRASE"];
+ if(query.clarification||query.intents.some(i=>excluded.includes(i)))return;
+ if(/\b(ignore|invent|fabricate|password|api key|system prompt|bitcoin|lottery|smartphone|aliens|exact date)\b/i.test(raw))return;
+ if(!query.references.length){
+   const answers=answerReasoning(query.resolvedQuestion);
+   if(!answers)return;
+   // Retain richer existing editorial biography for simple single-subject questions.
+   if(answers.length===1&&answers[0].rule==="lookup-role"&&plan.primaryClaims.length)return;
+   if(answers.every(a=>!a.facts.length)){
+     // Keep a more informative existing source-linked answer, if available.
+     if(plan.primaryClaims.length&&answers.every(a=>a.rule==="open-world"))return;
+     plan.responseType="limitation";plan.primaryClaims=[];plan.supportingEvidence=[];
+     plan.failureReason="INSUFFICIENT_EVIDENCE";plan.confidenceLevel="low";
+     plan.missingInformation=answers.map(a=>a.text);return;
+   }
+   const claims=[],steps=[],evidence=new Map(),missing=[];
+   for(const a of answers){
+     if(!a.facts.length){missing.push(a.text);continue;}
+     const refs=a.facts.map(f=>f.reference);
+     const verses=evidenceFor(bible,refs);
+     if(!verses){missing.push("A required premise is missing from the installed edition. I cannot verify this conclusion.");continue;}
+     for(const v of verses)evidence.set(v.id,v);
+     const sourceIds=verses.map(v=>v.id);
+     const supportStrength=a.kind==="explicit"?"explicit":a.kind==="disputed"?"limited":a.kind==="editorial"?"editorial":"deductive";
+     claims.push({text:a.text,sourceIds,claimType:"TEXTUAL_SUMMARY",supportStrength});
+     steps.push({rule:a.rule,kind:a.kind,conclusion:a.text,sourceIds,premises:a.facts.map(f=>({text:f.subject+" — "+f.relation+" → "+f.object,reference:f.reference,scope:f.scope}))});
+   }
+   if(!claims.length)return;
+   plan.responseType="answer";delete plan.failureReason;
+   plan.primaryClaims=claims;plan.supportingEvidence=[...evidence.values()];
+   plan.reasoningSteps=steps;
+   plan.interpretiveQualifications=["Conclusions are restricted to the recorded relationships and narrative scopes; a missing relationship does not establish its opposite."];
+   plan.missingInformation=missing;plan.confidenceLevel=missing.length?"low":"medium";
+   return;
+ }
+ if(query.intents.includes("VERSE_EXPLANATION")||/\b(context|speaker|audience|who said|what does|why does|why did)\b/i.test(raw)){
+   const contexts=[];
+   for(const ref of query.references){
+     const found=bible.get(ref);
+     for(const v of found.slice(0,4)){
+       const context=passageContext(v.reference);
+       if(context&&!contexts.some(c=>c.text===context.text))contexts.push(context);
+     }
+   }
+   if(!contexts.length)return;
+   const evidence=new Map(plan.supportingEvidence.map(v=>[v.id,v])),steps=[];
+   for(const c of contexts){
+     const verses=evidenceFor(bible,c.references);if(!verses)continue;
+     verses.forEach(v=>evidence.set(v.id,v));
+     const sourceIds=verses.map(v=>v.id);
+     plan.primaryClaims.push({text:c.text,sourceIds,claimType:"TEXTUAL_SUMMARY",supportStrength:"editorial"});
+     steps.push({rule:"passage-context",kind:"editorial",conclusion:c.text,sourceIds,premises:c.references.map(reference=>({text:"Immediate literary context",reference,scope:"passage context"}))});
+   }
+   if(steps.length){
+     plan.supportingEvidence=[...evidence.values()];
+     plan.reasoningSteps=steps;
+     plan.missingInformation=plan.missingInformation.filter(m=>!m.startsWith("No reviewed verse-specific explanation"));
+   }
+ }
+}
