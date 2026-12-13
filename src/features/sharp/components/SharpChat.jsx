@@ -166,7 +166,7 @@ export default function SharpChat({
   }
   const last = messages.filter((m) => m.role === "assistant").at(-1);
   return (
-    <section className="sharp2" aria-label="S.H.A.R.P. 2.0 assistant">
+    <section className="sharp2" aria-label="S.H.A.R.P. 3.0 assistant">
       <header className="sharp2-header">
         <button
           onClick={onBack}
@@ -178,9 +178,9 @@ export default function SharpChat({
         <img src={`${process.env.PUBLIC_URL || ""}/sharp icon.png`} alt="" />
         <div>
           <h1>
-            S.H.A.R.P. <span>2.0</span>
+            S.H.A.R.P. <span>3.0</span>
           </h1>
-          <p>Scripture Help, Analysis, Research &amp; Personalization</p>
+          <p>Biblical Reasoning Engine · Scripture Help, Analysis, Research &amp; Personalization</p>
         </div>
         <span className="sharp2-local">
           <ShieldCheck size={15} /> Local only
@@ -286,14 +286,12 @@ export default function SharpChat({
             <BookOpen size={32} />
             <h2>Start with a question. Examine the evidence.</h2>
             <p>
-              I can retrieve passages, explain reviewed topics, follow up on
-              earlier answers, and help you use Sword Drill. Quotations come
-              directly from the installed Bible.
+              I can connect source-linked biblical facts, reason through recorded relationships and events, explain topics, and retrieve passages. Quotations come directly from the installed Bible.
             </p>
             <div className="sharp2-chips">
               {[
-                "Who was Moses?",
-                "Where does Jesus say I am the resurrection?",
+                "How were Moses and Aaron related?",
+                "Was Jesus a descendant of Abraham?",
                 "Explain John 1:1",
                 "How do I change translations?",
               ].map((q) => (
@@ -310,10 +308,23 @@ export default function SharpChat({
             className={`sharp2-message ${message.role}`}
           >
             <div className="sharp2-speaker">
-              {message.role === "user" ? "You" : "S.H.A.R.P. 2.0"}
+              {message.role === "user" ? "You" : "S.H.A.R.P. 3.0"}
             </div>
             {message.role === "assistant" && message.plan?.primaryClaims?.length > 0 && <h3 className="sharp2-answer-heading">Explanation</h3>}
             <div className="sharp2-response">{message.text}</div>
+            {message.plan?.reasoningSteps?.length > 0 && (
+              <details className="sharp2-proof">
+                <summary>How SHARP reached this conclusion</summary>
+                {message.plan.reasoningSteps.map((step,i)=>(
+                  <div key={i} className="sharp2-proof-step">
+                    <strong>{step.kind==="deductive"?"Deductively supported":step.kind==="explicit"?"Recorded fact":step.kind==="disputed"?"Conflicting evidence":"Editorial context"}</strong>
+                    <p>{step.rule.replaceAll("-"," ")}</p>
+                    <ol>{step.premises.map((p,j)=><li key={j}>{p.text} <span className="sharp2-source">({p.reference}; {p.scope})</span></li>)}</ol>
+                  </div>
+                ))}
+                <p className="sharp2-source">Rules are deterministic. An unrecorded fact is not treated as false.</p>
+              </details>
+            )}
             {message.citations?.length > 0 && <h3 className="sharp2-answer-heading sharp2-evidence-heading">{message.plan?.responseType === "limitation" ? "Related passages for further study" : "Supporting Scripture"}</h3>}
             {message.citations?.map((c) => (
               <blockquote className="sharp2-verse" key={c.id}>
@@ -436,9 +447,7 @@ export default function SharpChat({
         <summary>Knowledge packs, offline use &amp; limitations</summary>
         <p>
           Local English collection: 66 books. Apocrypha and unlockable
-          original-language collections are not silently added. Missing course
-          reviews, morphology, historical evidence, or interpretive positions
-          are reported rather than guessed. No embedding model is downloaded.
+          original-language collections are not silently added. The local fact graph supports bounded deductions. Missing course reviews, morphology, historical evidence, or interpretive positions are reported rather than guessed. No embedding model is downloaded.
         </p>
         <button
           className="sharp2-button"
