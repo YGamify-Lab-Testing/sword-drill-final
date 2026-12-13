@@ -3,6 +3,9 @@ import { loadBible, installed, getIndex, saveIndex } from "../adapters/storage";
 import { INDEX_VERSION } from "../engine/retrieval";
 import { makeLexicon } from "../adapters/lexicon";
 import { STUDY_DIAGNOSTICS } from "../adapters/knowledge";
+import { FACTS, CONTEXTS } from "../data/reasoningFacts";
+import { COMPARISONS, CONDITIONALS } from "../data/reasoningStudies";
+import { alignmentCount } from "../engine/reasoning/lexical";
 let engine: SharpEngine | null = null;
 const send = (requestId: number, ok: boolean, data?: unknown, error?: string) =>
   globalThis.postMessage({ requestId, ok, data, error });
@@ -18,7 +21,10 @@ globalThis.onmessage = (event: MessageEvent) => {
             installed: await installed(translation),
           })),
         );
-        send(requestId, true, { translations, diagnostics: STUDY_DIAGNOSTICS });
+        send(requestId, true, { translations, diagnostics: [
+          "SHARP 3.0 local reasoning pack: "+FACTS.length+" source-linked fact records, "+CONTEXTS.length+" passage contexts, "+COMPARISONS.length+" comparison studies, "+CONDITIONALS.length+" conditional studies and "+alignmentCount+" selected lexical alignments.",
+          ...STUDY_DIAGNOSTICS
+        ] });
         return;
       }
       if (action === "initialize") {
