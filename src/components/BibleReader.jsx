@@ -4,6 +4,7 @@ import { simplifyText } from '../services/simplifiedMode';
 import { getKjvStrongsChapter } from '../services/kjvStrongsProvider';
 import { ESV_TRANSLATION, getEsvChapter } from '../services/esvApiService';
 import AddVerseConfirmation from './AddVerseConfirmation';
+import { saveVocabulary, readVocabulary } from '../services/languageVocabulary';
 
 export const parseBibleReference = (reference, bibleBooks) => {
   const match = String(reference || '').trim().match(/^([1-3]?\s*[A-Za-z][A-Za-z\s]*?)\s+(\d+)(?::(\d+))?(?:\s*-\s*(\d+))?\s*$/i);
@@ -27,7 +28,7 @@ export const parseBibleReference = (reference, bibleBooks) => {
   return { book, chapter, verse, endVerse };
 };
 
-const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference = null, userData, onUpdateUserData }) => {
+const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference = null, userData, onUpdateUserData, userId }) => {
   const [selectedBook, setSelectedBook] = useState(null);
   const [selectedChapter, setSelectedChapter] = useState(1);
   const [chapterContent, setChapterContent] = useState([]);
@@ -43,6 +44,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
   const [selectedTopic, setSelectedTopic] = useState('');
   const strongsCache = useRef({});
   const [strongsPopover, setStrongsPopover] = useState(null);
+  const [vocabularyStatus,setVocabularyStatus]=useState('');
 
   // Track if this is the initial load
   const isInitialLoad = useRef(true);
@@ -96,7 +98,9 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
             title={tok.strongs}
             onClick={() => {
               const entry = getStrongsEntry(tok.strongs);
+              setVocabularyStatus('');
               setStrongsPopover({
+                lemma: entry?.lemma || '', pronunciation: entry?.pron || '', reference: selectedBook ? selectedBook.name+' '+selectedChapter : '',
                 code: tok.strongs,
                 def: entry?.strongs_def || 'Definition not available',
                 usage: entry?.kjv_def || '',
@@ -1094,8 +1098,13 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
                 <X size={18} />
               </button>
             </div>
+            {strongsPopover.lemma && <div dir="auto" className="text-3xl font-serif text-white mb-2">{strongsPopover.lemma}</div>}
+            {strongsPopover.pronunciation && <div className="text-xs text-slate-400 mb-1">Dictionary pronunciation: {strongsPopover.pronunciation}</div>}
             {strongsPopover.translit && <div className="text-slate-200 text-sm mb-1">Translit: {strongsPopover.translit}</div>}
             <div className="text-slate-100 text-base mb-2">{strongsPopover.def}</div>
+            <p className="text-xs text-slate-400 mb-3">Dictionary gloss, not contextual parsing. Strong’s numbers alone do not identify an inflected form.</p>
+            {strongsPopover.lemma && strongsPopover.def !== 'Definition not available' && <button className="w-full rounded-lg bg-emerald-600 text-white font-bold p-3 mb-2" onClick={()=>{const ok=saveVocabulary(userId,{...strongsPopover,definition:strongsPopover.def});setVocabularyStatus(ok?'Saved to language practice':'Could not save this word');}}>{readVocabulary(userId).some(x=>x.code===strongsPopover.code)?'Saved · update vocabulary card':'Add to language vocabulary'}</button>}
+            {vocabularyStatus&&<p role="status" className="text-sm text-emerald-300 mb-2">{vocabularyStatus}</p>
             {strongsPopover.usage && (
               <div className="text-slate-300 text-sm">
                 <span className="font-semibold text-emerald-300">Usage: </span>
