@@ -28,7 +28,8 @@ function migrate(uid){
    if(ownerId!==owner||!COURSES.includes(course))continue;
    const row=safeRead(key);if(row&&Number.isFinite(row.completedAt)&&Number.isFinite(row.reviewAt))device=putReview(device,course,unit,row);
  }}catch{}
- for(const row of safeRead('language-vocabulary-v1:'+JSON.stringify(owner))||[]){
+ const legacyVocabulary=safeRead('language-vocabulary-v1:'+JSON.stringify(owner));
+ for(const row of (Array.isArray(legacyVocabulary)?legacyVocabulary:[])){
    if(row&&/^[HG]\d{1,6}$/.test(row.code)&&row.lemma&&row.definition)device=putVocabulary(device,row.code,row,Number(row.savedAt)||0);
  }
  if(Object.keys(device.mastery).length&&device.revision===0)device.revision=1;
@@ -64,7 +65,7 @@ export function startLanguageProfileSync(uid){
  if(!uid)return ()=>{};
  const owner=account(uid);
  if(sessions.has(owner))return ()=>{};
- const ref=doc(db,'userProgress',uid);let stopped=false,busy=false,timer=null,unsubscribe=null,loaded=false;
+ const ref=doc(db,'userProgress',uid);let stopped=false,busy=false,timer=null,listenTimer=null,unsubscribe=null,loaded=false;
  const schedule=(delay=1200)=>{if(stopped)return;clearTimeout(timer);timer=setTimeout(flush,delay);};
  const flush=async()=>{
    if(stopped||busy||auth.currentUser?.uid!==uid)return;
@@ -75,7 +76,9 @@ export function startLanguageProfileSync(uid){
    const id=s.id,device=own(s);
    try{
      const remote=await runTransaction(db,async tx=>{
+       if(stopped||auth.currentUser?.uid!==uid)throw Error('Account session changed');
        const snap=await tx.get(ref);
+       if(stopped||auth.currentUser?.uid!==uid)throw Error('Account session changed');
        if(!snap.exists())throw Error('User progress not initialized');
        const old=snap.data().languageLearningProfile||emptyProfile();
        const next=mergeProfiles(old,{devices:{[id]:device}});
@@ -88,22 +91,27 @@ export function startLanguageProfileSync(uid){
    finally{busy=false;}
  };
  sessions.set(owner,{schedule});
+ const listen=()=>{
+ if(stopped||auth.currentUser?.uid!==uid)return;
+ clearTimeout(listenTimer);unsubscribe?.();
  unsubscribe=onSnapshot(ref,{includeMetadataChanges:true},snap=>{
    if(stopped||auth.currentUser?.uid!==uid)return;
    const s=stateFor(uid),remote=snap.data()?.languageLearningProfile;
    if(remote){s.profile=mergeProfiles(s.profile,remote);if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)s.ack=Math.max(s.ack,remote.devices?.[s.id]?.revision||0);persist(uid,s);}
    if(!snap.metadata.fromCache)loaded=true;
-   status(uid,pending(s)?'Sync pending':loaded?'Cloud synced':'Connecting');notify(uid);
+   status(uid,pending(s)?'Sync pending':!navigator.onLine?'Offline · saved on device':loaded?'Cloud synced':'Connecting');notify(uid);
    if(pending(s))schedule();
- },()=>{if(!stopped){status(uid,'Sync unavailable · retrying');schedule(15000);}});
- const online=()=>{if(!stopped){status(uid,'Connecting');schedule(0);}};
+ },()=>{if(!stopped){status(uid,'Sync unavailable · retrying');schedule(15000);listenTimer=setTimeout(listen,15000);}});
+ };
+ listen();
+ const online=()=>{if(!stopped){status(uid,'Connecting');listen();schedule(0);}};
  const offline=()=>status(uid,'Offline · saved on device');
  const storage=e=>{if(e.key===localKey(uid)){stateFor(uid);notify(uid);schedule();}};
  const visibility=()=>{if(document.visibilityState==='visible')schedule(0);};
  window.addEventListener('online',online);window.addEventListener('offline',offline);window.addEventListener('storage',storage);document.addEventListener('visibilitychange',visibility);
  const retry=setInterval(()=>{if(pending(stateFor(uid)))schedule(0);},30000);
  schedule(0);
- return ()=>{stopped=true;clearTimeout(timer);clearInterval(retry);unsubscribe?.();sessions.delete(owner);window.removeEventListener('online',online);window.removeEventListener('offline',offline);window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',visibility);};
+ return ()=>{stopped=true;clearTimeout(timer);clearTimeout(listenTimer);clearInterval(retry);unsubscribe?.();sessions.delete(owner);window.removeEventListener('online',online);window.removeEventListener('offline',offline);window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',visibility);};
 }
 export function useLanguageProfile(uid){
  const [,refresh]=useState(0);
