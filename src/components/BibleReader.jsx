@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Search, X, Columns, BookOpen } from 'lucide-react';
 import { simplifyText } from '../services/simplifiedMode';
 import { getKjvStrongsChapter } from '../services/kjvStrongsProvider';
-import { ESV_TRANSLATION, getEsvChapter } from '../services/esvApiService';
+import { ESV_TRANSLATION, getEsvChapter, searchEsv } from '../services/esvApiService';
 import AddVerseConfirmation from './AddVerseConfirmation';
 import { saveVocabulary, readVocabulary } from '../services/languageVocabulary';
 
@@ -32,6 +32,10 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
   const [selectedBook, setSelectedBook] = useState(null);
   const [selectedChapter, setSelectedChapter] = useState(1);
   const [chapterContent, setChapterContent] = useState([]);
+  const [chapterError,setChapterError]=useState('');
+  const [secondaryError,setSecondaryError]=useState('');
+  const [searchError,setSearchError]=useState('');
+  const primaryRequest=useRef(0), secondaryRequest=useRef(0), searchRequest=useRef(0);
   const [bookInput, setBookInput] = useState('');
   const [quickReference, setQuickReference] = useState('');
   const [filteredBooks, setFilteredBooks] = useState([]);
@@ -314,6 +318,10 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
   }, [selectedBook, selectedChapter, chapterContent]);
 
   const loadChapter = async (book, chapter) => {
+    const requestId=++primaryRequest.current;
+    const update=verses=>{if(requestId===primaryRequest.current)setChapterContent(verses);};
+    const finish=()=>{if(requestId===primaryRequest.current)setLoading(false);};
+    setChapterError('');setChapterContent([]);
     // Save current scroll position before loading new chapter
     if (contentRef.current && selectedBook) {
       const scrollKey = `bibleScroll_${selectedBook.name}_${selectedChapter}`;
@@ -327,25 +335,21 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
     try {
       if (activeTranslation === ESV_TRANSLATION) {
         const esvVerses = await getEsvChapter(book.name, chapter);
-        setChapterContent(
-          esvVerses && esvVerses.length > 0
-            ? esvVerses
-            : [{ verse: 1, text: `${book.name} ${chapter} was not returned by the ESV API.` }]
-        );
-        setLoading(false);
+        update(esvVerses);
+        finish();
         return;
       }
 
       if (activeTranslation === 'KJV_STRONGS') {
         const verses = await getKjvStrongsChapter(book.name, chapter);
         if (verses && verses.length > 0) {
-          setChapterContent(verses);
+          update(verses);
         } else {
-          setChapterContent([
+          update([
             { verse: 1, text: `No Strong's data for ${book.name} ${chapter}` }
           ]);
         }
-        setLoading(false);
+        finish();
         return;
       }
       // Load from local Bible files using the validated translation
@@ -385,52 +389,50 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
             };
           });
           console.log(`Loaded ${verses.length} verses for chapter ${chapter}`);
-          setChapterContent(verses);
+          update(verses);
         } else {
           console.error(`Chapter ${chapter} not found in ${book.name}`);
-          setChapterContent([
+          update([
             { verse: 1, text: `Chapter ${chapter} not found in ${book.name}. Available chapters: ${Object.keys(data.chapters).join(', ')}` }
           ]);
         }
       } else {
         console.error('Failed to fetch:', response.status, response.statusText);
-        setChapterContent([
+        update([
           { verse: 1, text: `${book.name} not found in ${activeTranslation}. Status: ${response.status}` }
         ]);
       }
     } catch (error) {
       console.error('Error loading chapter:', error);
-      setChapterContent([
-        { verse: 1, text: `Error: ${error.message}` }
-      ]);
+      if(requestId===primaryRequest.current){setChapterError(error.message||'Unable to load chapter.');update([]);}
     }
-    setLoading(false);
+    finish();
   };
 
   const loadSecondaryChapter = async (book, chapter, translation) => {
+    const requestId=++secondaryRequest.current;
+    const update=verses=>{if(requestId===secondaryRequest.current)setSecondaryChapterContent(verses);};
+    const finish=()=>{if(requestId===secondaryRequest.current)setLoadingSecondary(false);};
+    setSecondaryError('');setSecondaryChapterContent([]);
     setLoadingSecondary(true);
     try {
       if (translation === ESV_TRANSLATION) {
         const esvVerses = await getEsvChapter(book.name, chapter);
-        setSecondaryChapterContent(
-          esvVerses && esvVerses.length > 0
-            ? esvVerses
-            : [{ verse: 1, text: `${book.name} ${chapter} was not returned by the ESV API.` }]
-        );
-        setLoadingSecondary(false);
+        update(esvVerses);
+        finish();
         return;
       }
 
       if (translation === 'KJV_STRONGS') {
         const verses = await getKjvStrongsChapter(book.name, chapter);
         if (verses && verses.length > 0) {
-          setSecondaryChapterContent(verses);
+          update(verses);
         } else {
-          setSecondaryChapterContent([
+          update([
             { verse: 1, text: `No Strong's data for ${book.name} ${chapter}` }
           ]);
         }
-        setLoadingSecondary(false);
+        finish();
         return;
       }
       const url = `${process.env.PUBLIC_URL}/bible/${translation.toLowerCase()}/${book.name}.json`;
@@ -462,26 +464,24 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
               text: cleanedText
             };
           });
-          setSecondaryChapterContent(verses);
+          update(verses);
         } else {
           console.error(`Chapter ${chapter} not found in ${book.name} (${translation})`);
-          setSecondaryChapterContent([
+          update([
             { verse: 1, text: `Chapter ${chapter} not found in ${book.name}` }
           ]);
         }
       } else {
         console.error('Failed to fetch secondary translation:', response.status, response.statusText);
-        setSecondaryChapterContent([
+        update([
           { verse: 1, text: `${book.name} not found in ${translation}. Status: ${response.status}` }
         ]);
       }
     } catch (error) {
       console.error('Error loading secondary chapter:', error);
-      setSecondaryChapterContent([
-        { verse: 1, text: `Error: ${error.message}` }
-      ]);
+      if(requestId===secondaryRequest.current){setSecondaryError(error.message||'Unable to load chapter.');update([]);}
     }
-    setLoadingSecondary(false);
+    finish();
   };
 
   const handleBookSelect = (book) => {
@@ -524,10 +524,17 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
   const performSearch = async (query) => {
     if (!query.trim()) return;
 
-    setSearching(true);
-    setSearchResults([]);
-    setSearching(false);
-    return;
+    const requestId=++searchRequest.current;
+    setSearching(true);setSearchError('');setSearchResults([]);
+    if(activeTranslation===ESV_TRANSLATION){
+      try{
+        const data=await searchEsv(query);
+        const results=(data.results||[]).map(row=>{const parsed=parseBibleReference(row.reference,bibleBooks);return parsed?.verse&&row.content?{book:parsed.book.name,chapter:parsed.chapter,verse:parsed.verse,text:row.content,bookData:parsed.book}:null;}).filter(Boolean);
+        if(requestId===searchRequest.current)setSearchResults(results);
+      }catch(error){if(requestId===searchRequest.current)setSearchError(error.message||'ESV search unavailable.');}
+      finally{if(requestId===searchRequest.current)setSearching(false);}
+      return;
+    }
 
     const results = [];
     const searchTerms = query.toLowerCase().split(' ').filter(term => term.length > 2);
@@ -743,6 +750,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
         </div>
       </div>
 
+      {(activeTranslation===ESV_TRANSLATION||(parallelMode&&secondaryTranslation===ESV_TRANSLATION))&&<p className="text-xs text-slate-400 mb-2">Scripture from the ESV® Bible, © 2001 by Crossway. All rights reserved. <a href="https://www.esv.org/" target="_blank" rel="noreferrer" className="underline">ESV.org</a></p>}
       {/* Quick reference jump */}
       <div className="mb-3 flex items-center gap-2">
         <input
@@ -890,7 +898,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-400 mx-auto mb-4"></div>
               <p className="text-slate-400">Searching entire Bible...</p>
             </div>
-          ) : searchResults.length > 0 ? (
+          ) : searchError ? (<div role="alert" className="p-4 rounded-lg bg-slate-800 text-amber-300">{searchError}</div>) : searchResults.length > 0 ? (
             <div className="bg-slate-800/50 rounded-lg p-4 max-h-96 overflow-y-auto">
               <h3 className="text-lg font-bold text-amber-400 mb-4 sticky top-0 bg-slate-800 pb-2 border-b border-slate-700 z-10">
                 Found {searchResults.length} verses {searchResults.length === 100 && '(showing first 100)'}
@@ -994,7 +1002,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-400 mx-auto mb-4"></div>
               <p className="text-slate-400">Loading chapter...</p>
             </div>
-          ) : selectedBook && chapterContent.length > 0 ? (
+          ) : chapterError ? (<div role="alert" className="p-4 rounded-lg bg-slate-800 space-y-3"><p className="text-amber-300">{chapterError}</p><button className="bg-emerald-600 rounded-lg px-4 py-2 text-white" onClick={()=>loadChapter(selectedBook,selectedChapter)}>Retry chapter</button>{activeTranslation===ESV_TRANSLATION&&<a className="block text-sm text-sky-300 underline" href={'https://www.esv.org/'+encodeURIComponent(selectedBook.name+' '+selectedChapter)+'/'} target="_blank" rel="noreferrer">Read this passage on ESV.org</a>}</div>) : selectedBook && chapterContent.length > 0 ? (
             <div ref={contentRef} className="relative max-h-[70vh] overflow-y-auto overflow-x-hidden">
               {/* Removed sticky header - book/chapter shown in top navigation */}
 
@@ -1006,7 +1014,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
                       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-400 mx-auto mb-2"></div>
                       <p className="text-slate-400 text-sm">Loading secondary translation...</p>
                     </div>
-                  ) : (
+                  ) : secondaryError ? (<div role="alert" className="p-3 text-amber-300">{secondaryError}<button className="ml-2 underline" onClick={()=>loadSecondaryChapter(selectedBook,selectedChapter,secondaryTranslation)}>Retry</button></div>) : (
                     filteredVerses.map((verse, index) => {
                       const secondaryVerse = secondaryChapterContent.find(v => v.verse === verse.verse);
                       const inBank = isVerseInBank(verse);
