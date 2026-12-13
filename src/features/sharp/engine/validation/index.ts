@@ -16,7 +16,8 @@ export function validatePlan(
     ...plan,
     supportingEvidence: evidence,
     primaryClaims,
-    confidenceLevel: primaryClaims.some(c => c.supportStrength === "limited") ? "low" : primaryClaims.some(c => c.supportStrength === "editorial") ? "medium" : primaryClaims.length ? "high" : plan.confidenceLevel,
+    reasoningSteps: plan.reasoningSteps?.filter(step=>step.sourceIds.length>0&&step.sourceIds.every(id=>ids.has(id))&&primaryClaims.some(c=>c.text===step.conclusion)),
+    confidenceLevel: primaryClaims.some(c => c.supportStrength === "limited") ? "low" : primaryClaims.some(c => c.supportStrength === "editorial" || c.supportStrength === "deductive") ? "medium" : primaryClaims.length ? "high" : plan.confidenceLevel,
   };
 }
 export function fingerprint(plan: AnswerPlan): string {
