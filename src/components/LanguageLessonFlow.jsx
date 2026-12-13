@@ -236,7 +236,9 @@ export function buildGrammarSteps(unit,languageId){
  const out=[{type:'study',heading:'Grammar lab · '+topic,body:render(rule)+'\n\nWorked example: '+render(example),grammar:true}];
  for(let i=0;i<questions.length;i+=6){
    const [prompt,answer,w1,w2,w3,why]=questions.slice(i,i+6);
-   const item=select(render(prompt),'',render(answer),[w1,w2,w3].map(render),render(why));
+   // Context-dependent parsing questions must remain self-contained during spaced review.
+   const needsContext=/\b(identify|parse|which|what)\b/i.test(prompt)&&(/\b(here|in the example)\b/i.test(prompt)||(!native.test(prompt)&&/^(Identify|Which word|Which prefix|What makes|What does the spelling|What is the function)/i.test(prompt)));
+   const item=select(render(prompt),needsContext?render(example):'',render(answer),[w1,w2,w3].map(render),render(why));
    if(item)out.push({...item,grammar:true,topic});
  }
  return out;
