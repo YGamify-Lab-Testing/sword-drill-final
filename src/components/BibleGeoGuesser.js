@@ -23,12 +23,17 @@ const rivers=[[[30,31.2],[29,31],[27,31],[25,32.8]],[[31.5,30.2],[30,31.2],[31.4
 function Atlas({pin,setPin,answer,reveal}){
  const ref=useRef(null);
  const [zoom,setZoom]=useState(1);
+ const pinch=useRef(null), suppressClick=useRef(0);
+ const distance=(touches)=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
+ const pinchStart=(e)=>{if(reveal||e.touches.length!==2)return;pinch.current={distance:distance(e.touches),zoom};suppressClick.current=Date.now()+500;};
+ const pinchMove=(e)=>{if(reveal||e.touches.length!==2||!pinch.current)return;const initial=pinch.current;if(initial.distance>0)setZoom(Math.max(1,Math.min(16,initial.zoom*distance(e.touches)/initial.distance)));suppressClick.current=Date.now()+500;};
+ const pinchEnd=(e)=>{if(pinch.current&&e.touches.length<2){pinch.current=null;suppressClick.current=Date.now()+500;}};
  const center=pin?xy(...pin):[W/2,H/2];
  const vw=W/zoom,vh=H/zoom;
  const left=Math.max(0,Math.min(W-vw,center[0]-vw/2)),top=Math.max(0,Math.min(H-vh,center[1]-vh/2));
- const place=(e)=>{if(reveal)return;const rect=ref.current.getBoundingClientRect();const x=left+(e.clientX-rect.left)/rect.width*vw,y=top+(e.clientY-rect.top)/rect.height*vh;setPin([north-y/H*(north-south),west+x/W*(east-west)]);};
+ const place=(e)=>{if(reveal||Date.now()<suppressClick.current)return;const rect=ref.current.getBoundingClientRect();const x=left+(e.clientX-rect.left)/rect.width*vw,y=top+(e.clientY-rect.top)/rect.height*vh;setPin([north-y/H*(north-south),west+x/W*(east-west)]);};
  const mark=(p,color,label)=>{const [x,y]=xy(...p);return <g><circle cx={x} cy={y} r="8" fill={color} stroke="white" strokeWidth="2"/>{label&&<text x={Math.min(x+11,W-95)} y={Math.max(y-12,15)} fill="#17252a" stroke="#f8e6c4" strokeWidth="3" paintOrder="stroke" fontSize="14" fontWeight="bold">{label}</text>}</g>;};
- return <div><svg ref={ref} viewBox={reveal?'0 0 '+W+' '+H:[left,top,vw,vh].join(' ')} role="img" aria-label="Simplified map of the eastern Mediterranean and Near East" onClick={place} className="w-full rounded-xl cursor-crosshair border border-amber-700 bg-amber-100" style={{touchAction:'manipulation',display:'block'}}>
+ return <div><svg ref={ref} viewBox={reveal?'0 0 '+W+' '+H:[left,top,vw,vh].join(' ')} role="img" aria-label="Simplified map of the eastern Mediterranean and Near East" onClick={place} onTouchStart={pinchStart} onTouchMove={pinchMove} onTouchEnd={pinchEnd} onTouchCancel={pinchEnd} className="w-full rounded-xl cursor-crosshair border border-amber-700 bg-amber-100" style={{touchAction:'pan-y',display:'block'}}>
  <rect width={W} height={H} fill="#e6d0a5"/>
  {Array.from({length:8},(_,i)=><path key={'v'+i} d={'M'+i*100+' 0V'+H} stroke="#b7a37e" opacity=".3"/>)}
  {Array.from({length:5},(_,i)=><path key={'h'+i} d={'M0 '+i*100+'H'+W} stroke="#b7a37e" opacity=".3"/>)}
@@ -41,7 +46,7 @@ function Atlas({pin,setPin,answer,reveal}){
  <text x={W-20} y="25" textAnchor="middle" fill="#69522b" fontWeight="bold">N ↑</text>
  {reveal&&pin&&<line x1={xy(...pin)[0]} y1={xy(...pin)[1]} x2={xy(...answer)[0]} y2={xy(...answer)[1]} stroke="#543f2b" strokeWidth="2" strokeDasharray="5 4"/>}
  {pin&&mark(pin,'#b53b31','')}{reveal&&mark(answer,'#17864a','Target')}
- </svg>{!reveal&&<div className="flex items-center gap-2 mt-2"><button onClick={()=>setZoom(z=>Math.max(1,z/2))} className="bg-slate-700 rounded px-4 py-2" aria-label="Zoom out">−</button><span className="text-xs text-slate-300 flex-1 text-center">{zoom}× • tap to center and refine</span><button onClick={()=>setZoom(z=>Math.min(16,z*2))} className="bg-slate-700 rounded px-4 py-2" aria-label="Zoom in">+</button></div>}<p className="text-xs text-slate-400 mt-1">Simplified atlas • approximate city centers • no modern borders</p></div>;
+ </svg>{!reveal&&<div className="flex items-center gap-2 mt-2"><button onClick={()=>setZoom(z=>Math.max(1,z/2))} className="bg-slate-700 rounded px-4 py-2" aria-label="Zoom out">−</button><span className="text-xs text-slate-300 flex-1 text-center">{Number(zoom.toFixed(1))}× • pinch to zoom or tap to refine</span><button onClick={()=>setZoom(z=>Math.min(16,z*2))} className="bg-slate-700 rounded px-4 py-2" aria-label="Zoom in">+</button></div>}<p className="text-xs text-slate-400 mt-1">Simplified atlas • approximate city centers • no modern borders</p></div>;
 }
 export default function BibleGeoGuesser({onBack,onComplete,onFeedback}){
  const [mode,setMode]=useState(null),[pool,setPool]=useState([]),[index,setIndex]=useState(0),[score,setScore]=useState(0),[choice,setChoice]=useState(null),[pin,setPin]=useState(null),[result,setResult]=useState(null),[finished,setFinished]=useState(false),[saving,setSaving]=useState(false),[saved,setSaved]=useState(null),[hint,setHint]=useState(false);
