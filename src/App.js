@@ -540,7 +540,7 @@ const ProgressMeters = ({ userData, isEliChallenge = false }) => {
 const normalizeStreakData = (raw = {}) => {
   const out = {};
   Object.entries(raw).forEach(([k, v]) => {
-    const entry = { ...(v || {}) };
+    const entry = v === true ? { marked: true } : { ...(v || {}) };
     // Derive marked if missing but quizzes show any correct
     if (entry.marked === undefined && Array.isArray(entry.quizzes)) {
       entry.marked = entry.quizzes.some(q => q?.correct);
@@ -552,17 +552,22 @@ const normalizeStreakData = (raw = {}) => {
         key = localDateString(d);
       }
     }
-    out[key] = entry;
+    out[key] = { ...out[key], ...entry, marked: Boolean(out[key]?.marked || entry.marked || entry.verseOfDayRead) };
   });
   return out;
 };
 
 // Helper function to calculate current streak from localStorage
-// IMPORTANT: Streak only counts days where at least one quiz was answered correctly
-// Days are marked as streak days ONLY when a correct quiz answer is submitted
+// A correct quiz or a confirmed daily verse reading qualifies for a streak day.
 const calculateCurrentStreak = () => {
   const raw = JSON.parse(localStorage.getItem('streakData') || '{}');
   const streakData = normalizeStreakData(raw);
+  const verseReads = JSON.parse(localStorage.getItem('verseOfDayRead') || '{}');
+  Object.entries(verseReads).forEach(([date, read]) => {
+    if (read === true && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      streakData[date] = { ...streakData[date], marked: true, verseOfDayRead: true };
+    }
+  });
   // Persist normalized/derived data back to storage to avoid future drift
   try { localStorage.setItem('streakData', JSON.stringify(streakData)); } catch (_) {}
   let currentStreak = 0;
@@ -1903,6 +1908,8 @@ const SwordDrillApp = () => {
         localStorage.setItem('verseOfDayRead', JSON.stringify(verseReadData));
       }
       setVerseOfDayRead(true);
+      const currentStreak = calculateCurrentStreak();
+      setUserData(prev => prev.currentStreak === currentStreak ? prev : { ...prev, currentStreak });
     } else {
       setVerseOfDayRead(false);
     }
@@ -2748,6 +2755,7 @@ const handleVerseOfDayRead = async () => {
   verseReadData[todayString] = true;
   localStorage.setItem('verseOfDayRead', JSON.stringify(verseReadData));
   setVerseOfDayRead(true);
+  const currentStreak = calculateCurrentStreak();
 
   // Award points
   const pointsEarned = awardBonusPoints('verseOfDayChecked');
@@ -2757,13 +2765,14 @@ const handleVerseOfDayRead = async () => {
   setUserData(prev => ({
     ...prev,
     totalPoints: newTotalPoints,
-    lastVerseOfDayRead: now
+    lastVerseOfDayRead: now,
+    currentStreak
   }));
 
   if (currentUser?.uid) {
     try {
       await recordVerseOfDayRead(currentUser.uid);
-      await updateUserProgress(currentUser.uid, { totalPoints: newTotalPoints });
+      await updateUserProgress(currentUser.uid, { totalPoints: newTotalPoints, currentStreak, streakData: JSON.parse(localStorage.getItem('streakData') || '{}') });
     } catch (err) {
       console.error('[VerseOfDay] Failed to sync read status:', err);
     }
