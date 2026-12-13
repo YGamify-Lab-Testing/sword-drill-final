@@ -1,3 +1,4 @@
+import { startLanguageProfileSync } from './services/languageProfile';
 import { signUp, signIn, signInWithGoogle, signOut, onAuthChange, resetPassword } from './services/authService';
 import { getUserData, addQuizResult, updateUserProgress, purchaseUnlockable, recordVerseOfDayRead, saveGeoExpedition } from './services/dbService';
 import { simplifyText, TRANSLATION_STYLES, getComparisonLabel, isSimplificationRecommended } from './services/simplifiedMode';
@@ -1681,6 +1682,8 @@ const SwordDrillApp = () => {
   });
   const [verseDetectiveData, setVerseDetectiveData] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
+  const languageProfileUid = currentUser?.uid;
+  useEffect(() => startLanguageProfileSync(languageProfileUid), [languageProfileUid]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
