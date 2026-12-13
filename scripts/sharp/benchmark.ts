@@ -65,6 +65,8 @@ try {
     sourceLinkedClaims += response.plan.primaryClaims.filter(
       (c) => c.sourceIds.length && c.sourceIds.every((id) => ids.has(id)),
     ).length;
+    const answerText = response.text.normalize('NFKC').toLowerCase();
+    const answerTermsCorrect = item.expectedAnswerTerms ? item.expectedAnswerTerms.every(term => answerText.includes(term.normalize('NFKC').toLowerCase())) : undefined;
     const expected = item.expectedRefs;
     const hit = expected
       ? expected.some((ref) => top.includes(ref))
@@ -102,6 +104,8 @@ try {
       expectedRefs: expected,
       topReferences: top,
       retrievalHit: hit,
+      expectedAnswerTerms: item.expectedAnswerTerms,
+      answerTermsCorrect,
       intentCorrect: intent,
       expectedAbstention: item.abstain,
       abstained,
@@ -128,6 +132,8 @@ const report = {
   },
   metrics: {
     retrievalRecallAt5: goldHits / goldCount,
+    provisionalAnswerTermMatch: results.filter(r=>r.answerTermsCorrect===true).length / Math.max(1,results.filter(r=>typeof r.answerTermsCorrect==='boolean').length),
+    categoryBreakdown: Object.fromEntries([...new Set(results.map(r=>r.category))].map(category=>{const rows=results.filter(r=>r.category===category); const gold=rows.filter(r=>typeof r.retrievalHit==='boolean'); const terms=rows.filter(r=>typeof r.answerTermsCorrect==='boolean');return [category,{cases:rows.length,retrievalHits:gold.filter(r=>r.retrievalHit).length,retrievalCases:gold.length,answerTermHits:terms.filter(r=>r.answerTermsCorrect).length,answerTermCases:terms.length,abstentions:rows.filter(r=>r.abstained).length}]})),
     retrievalCases: goldCount,
     goldReferenceOverlapPrecisionAt5: goldOverlap / returnedForGold,
     citationValidity: validCitations / (citationCount || 1),
@@ -156,6 +162,7 @@ const report = {
     "Source-linked claim rate checks evidence identifiers; it does not replace independent human review of whether each source entails the claim.",
     "Coverage is non-abstention, not an assertion that all answers are complete. Distinct answer ratio is a mechanical diversity measure, not a human judgment of conversational quality.",
     "No semantic model is installed; semantic-model latency is not measured.",
+    "Candidate fact answer terms are provisional, and substring matching is not semantic correctness. Chapter lookup stress tests are reported separately from natural-language reasoning.",
   ],
   results,
 };
@@ -170,6 +177,7 @@ if (
   results.some(
     (r) =>
       r.retrievalHit === false ||
+      r.answerTermsCorrect === false ||
       r.intentCorrect === false ||
       (r.expectedAbstention && !r.abstained),
   )
@@ -184,6 +192,7 @@ console.log(
         .filter(
           (r) =>
             r.retrievalHit === false ||
+      r.answerTermsCorrect === false ||
             r.intentCorrect === false ||
             (r.expectedAbstention && !r.abstained),
         )
