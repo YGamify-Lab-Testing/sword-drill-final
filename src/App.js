@@ -1678,6 +1678,7 @@ const SwordDrillApp = () => {
   const onPullMove = (e) => {
     const start = pullStart.current;
     if (!start) return;
+    if (e.touches.length !== 1) { pullStart.current = null; setPullDistance(0); return; }
     const dy = e.touches[0].clientY - start.y;
     const dx = e.touches[0].clientX - start.x;
     if (window.scrollY > 1 || Math.abs(dx) > Math.max(20, dy)) {
@@ -2481,22 +2482,25 @@ useEffect(() => {
   syncVerseOfDayReadState(userData);
 }, [userData.lastVerseOfDayRead, hasHydratedProgress, syncVerseOfDayReadState]);
 
-// Enable pinch-to-zoom ONLY for Bible Reader and Bloodlines pages
+// Lock browser page zoom everywhere; GeoGuessr handles its own map pinch.
 useEffect(() => {
   const viewport = document.querySelector('meta[name="viewport"]');
-  if (!viewport) return;
-
-  // Allow pinch-to-zoom only on Bible Reader and Bloodlines pages
-  const shouldAllowZoom = currentView === 'bible-reader' || currentView === 'biblical-bloodlines' || currentView === 'crossword';
-
-  if (shouldAllowZoom) {
-    // Enable pinch-to-zoom
-    viewport.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover');
-  } else {
-    // Disable pinch-to-zoom on all other pages
-    viewport.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
-  }
-}, [currentView]);
+  viewport?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  const preventPinch = (event) => {
+    if (event.touches?.length > 1 || event.type.startsWith('gesture')) {
+      if (event.cancelable) event.preventDefault();
+    }
+  };
+  const options = { passive: false, capture: true };
+  document.addEventListener('touchmove', preventPinch, options);
+  document.addEventListener('gesturestart', preventPinch, options);
+  document.addEventListener('gesturechange', preventPinch, options);
+  return () => {
+    document.removeEventListener('touchmove', preventPinch, options);
+    document.removeEventListener('gesturestart', preventPinch, options);
+    document.removeEventListener('gesturechange', preventPinch, options);
+  };
+}, []);
 
 // Check for time decay and missed day tax on app load
 useEffect(() => {
