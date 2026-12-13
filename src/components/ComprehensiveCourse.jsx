@@ -17,6 +17,7 @@ import { updateUserProgress } from '../services/dbService';
 import { getLocalChapterRange } from '../services/localBibleProvider';
 import LanguageLessonFlow, { readLanguageReview, readLanguageMastery, LANGUAGE_SKILLS, skillAccuracy, buildSteps, skillFor } from './LanguageLessonFlow';
 import { SavedVocabulary, TracePractice, PronunciationPractice } from './LanguagePracticeExtras';
+import {useLanguageProfile} from '../services/languageProfile';
 import getCourseBibliography from '../data/courseBibliography';
 import applyAssociateProgramRigor from '../data/courses/rigorEnhancer';
 import { openReferenceInBibleReader } from '../services/referenceNavigation';
@@ -627,6 +628,7 @@ const ComprehensiveCourse = ({
   const quizPassPercentage = courseData.quizPassPercentage
     ?? (courseData.quizPassScore ? Math.round((courseData.quizPassScore / 5) * 100) : 80);
   const isLanguageCourse = /language course/i.test(courseData.subtitle || '');
+  const languageCloud = useLanguageProfile(isLanguageCourse ? userId : null);
   const bibliography = useMemo(() => getCourseBibliography(courseData), [courseData]);
   const rigorProfile = courseData.rigorProfile || null;
   const openRef = (ref) => openReferenceInBibleReader(ref, onCancel);
@@ -1989,8 +1991,8 @@ const ComprehensiveCourse = ({
           };
           const weakest=Object.keys(LANGUAGE_SKILLS).filter(k=>mastery[k]?.attempts>0).sort((a,b)=>skillAccuracy(mastery[a])-skillAccuracy(mastery[b]))[0];
           return <section className="rounded-xl p-4 mb-4 bg-slate-800 border border-indigo-500/40 space-y-3">
-            <h3 className="font-bold text-indigo-300">Language mastery profile</h3>
-            <p className="text-xs text-slate-400">First-try accuracy over the latest 30 attempts per skill. Unpracticed skills are not scored. Saved on this device.</p>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-indigo-300">Language mastery profile</h3><span role="status" className={"text-xs rounded-full px-2 py-1 "+(languageCloud.status==="Cloud synced"?"bg-emerald-900 text-emerald-300":"bg-slate-700 text-slate-300")}>{languageCloud.status}</span></div>
+            <p className="text-xs text-slate-400">First-try accuracy over the latest 30 attempts per skill. Unpracticed skills are not scored. {languageCloud.signedIn ? 'Linked to your signed-in account; offline practice syncs when connected.' : 'Sign in to use a cloud language profile. Guest practice remains on this device.'}</p>
             {Object.entries(LANGUAGE_SKILLS).map(([skill,label])=>{const accuracy=skillAccuracy(mastery[skill]);return <div key={skill}><div className="flex justify-between gap-2 text-sm"><span>{label}</span><span>{accuracy===null?'Not practiced':accuracy+'% · '+mastery[skill].attempts+' attempts'}</span></div><div className="h-2 rounded-full bg-slate-700 mt-1 overflow-hidden"><div className="h-full bg-emerald-500" style={{width:(accuracy||0)+'%'}}/></div></div>;})}
             {weakest&&<button className="w-full bg-indigo-600 rounded-lg p-3 font-bold text-white" onClick={()=>practice(weakest)}>Practice weakest skill · {LANGUAGE_SKILLS[weakest]}</button>}
           </section>;
