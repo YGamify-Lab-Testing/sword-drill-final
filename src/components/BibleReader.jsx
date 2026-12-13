@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Search, X, Columns, BookOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, X, Columns, BookOpen, Mic, MicOff } from 'lucide-react';
 import { simplifyText } from '../services/simplifiedMode';
 import { getKjvStrongsChapter } from '../services/kjvStrongsProvider';
 import { ESV_TRANSLATION, getEsvChapter, searchEsv } from '../services/esvApiService';
@@ -28,6 +28,23 @@ export const parseBibleReference = (reference, bibleBooks) => {
   return { book, chapter, verse, endVerse };
 };
 
+// Convert common dictated Bible references without changing the normal typed parser.
+export function normalizeSpokenReference(value) {
+  const units = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+  const tens = ['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+  let text = String(value || '').toLowerCase().trim()
+    .replace(/^(?:please\s+)?(?:look up|find|open|go to|read)\s+/, '')
+    .replace(/^(?:first|1st)\s+/, '1 ').replace(/^(?:second|2nd)\s+/, '2 ').replace(/^(?:third|3rd)\s+/, '3 ')
+    .replace(/\b(?:through|thru|to)\b/g, '-').replace(/\bcolon\b/g, ':').replace(/[,.!?]/g, ' ');
+  text = text.replace(/\b(one|two|three|four|five|six|seven|eight|nine)\s+hundred(?:\s+and)?(?:\s+(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)))?\b/g, phrase => {
+    const words = phrase.replace(/-/g,' ').split(/\s+/).filter(w=>w!=='and'); return String(units.indexOf(words[0])*100+words.slice(2).reduce((n,w)=>n+(tens.includes(w)?tens.indexOf(w)*10:Math.max(0,units.indexOf(w))),0));
+  });
+  text = text.replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](one|two|three|four|five|six|seven|eight|nine))?\b/g, (_,t,u)=>String(tens.indexOf(t)*10+(u?units.indexOf(u):0)));
+  text = text.replace(new RegExp('\\b('+units.join('|')+')\\b','g'), w=>String(units.indexOf(w)));
+  text = text.replace(/\bchapters?\s*/g,' ').replace(/\s+verses?\s*/g, ':').replace(/\s*:\s*/g,':').replace(/\s*-\s*/g,'-').replace(/\s+/g,' ').trim();
+  return text.replace(/^(.*?\s\d+)\s+(\d+)(?=-|$)/,'$1:$2');
+}
+
 const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference = null, userData, onUpdateUserData, userId }) => {
   const [selectedBook, setSelectedBook] = useState(null);
   const [selectedChapter, setSelectedChapter] = useState(1);
@@ -38,6 +55,17 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
   const primaryRequest=useRef(0), secondaryRequest=useRef(0), searchRequest=useRef(0);
   const [bookInput, setBookInput] = useState('');
   const [quickReference, setQuickReference] = useState('');
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState('');
+  const recognitionRef = useRef(null);
+  useEffect(() => () => {
+    const recognition = recognitionRef.current;
+    if (recognition) {
+      recognition.onresult = recognition.onerror = recognition.onend = null;
+      recognition.abort();
+      recognitionRef.current = null;
+    }
+  }, []);
   const [filteredBooks, setFilteredBooks] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -505,9 +533,9 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
     }
   };
 
-  const handleQuickReferenceGo = () => {
-    const parsed = parseBibleReference(quickReference, bibleBooks);
-    if (!parsed) return;
+  const navigateQuickReference = (reference) => {
+    const parsed = parseBibleReference(reference, bibleBooks);
+    if (!parsed) return false;
     const { book, chapter: chapterNum, verse: verseNum, endVerse } = parsed;
     setQuickReference('');
     setSelectedBook(book);
@@ -519,6 +547,56 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
     if (parallelMode) {
       loadSecondaryChapter(book, chapterNum, secondaryTranslation);
     }
+    setSearchMode(false);
+    return true;
+  };
+
+  const handleQuickReferenceGo = () => {
+    if (!navigateQuickReference(quickReference)) setVoiceStatus('Enter a valid reference, such as John 3:16.');
+    else setVoiceStatus('');
+  };
+
+  const startVoiceLookup = () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      return;
+    }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setVoiceStatus('Voice lookup is unavailable in this browser. You can still use your keyboard microphone or type a reference.');
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognitionRef.current = recognition;
+    recognition.lang = 'en-US';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 3;
+    setVoiceListening(true);
+    setVoiceStatus('Listening… Say a book, chapter and verse.');
+    recognition.onresult = (event) => {
+      const result = event.results[event.resultIndex || 0];
+      if (!result) return;
+      const alternatives = Array.from(result).map(item => normalizeSpokenReference(item.transcript));
+      const match = alternatives.find(reference => parseBibleReference(reference, bibleBooks));
+      if (match && navigateQuickReference(match)) setVoiceStatus('Opened ' + match + '.');
+      else {
+        setQuickReference(alternatives[0] || '');
+        setVoiceStatus('Reference not recognized. Edit the text or tap the microphone to try again.');
+      }
+    };
+    recognition.onerror = (event) => {
+      setVoiceStatus(event.error === 'not-allowed' || event.error === 'service-not-allowed'
+        ? 'Microphone access is blocked. Allow speech recognition in your browser settings or type your reference.'
+        : 'Voice lookup could not hear a reference. Try again or type it.');
+    };
+    recognition.onend = () => {
+      recognitionRef.current = null;
+      setVoiceListening(false);
+      setVoiceStatus(previous => previous.startsWith('Listening') ? 'No reference heard. Tap the microphone to try again.' : previous);
+    };
+    try { recognition.start(); }
+    catch (_) { recognitionRef.current = null; setVoiceListening(false); setVoiceStatus('Voice lookup could not start. Try typing your reference.'); }
   };
 
   const performSearch = async (query) => {
@@ -759,8 +837,11 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
           onChange={(e) => setQuickReference(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') handleQuickReferenceGo(); }}
           placeholder="Jump to reference (e.g., John 3:16)"
-          className="flex-1 px-3 py-2 bg-slate-700 text-white border border-slate-600 rounded-lg focus:border-emerald-500 focus:outline-none text-sm"
+          className="flex-1 min-w-0 px-3 py-2 bg-slate-700 text-white border border-slate-600 rounded-lg focus:border-emerald-500 focus:outline-none text-sm"
         />
+        <button type="button" onClick={startVoiceLookup} aria-label={voiceListening ? 'Stop voice lookup' : 'Speak Bible reference'} aria-pressed={voiceListening} title="Speak Bible reference" className={`shrink-0 min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center border ${voiceListening ? 'bg-red-700 border-red-400 text-white animate-pulse' : 'bg-slate-700 border-amber-500/60 text-amber-300 hover:bg-slate-600'}`}>
+          {voiceListening ? <MicOff size={20}/> : <Mic size={20}/>}
+        </button>
         <button
           onClick={handleQuickReferenceGo}
           className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg transition-all text-sm"
@@ -768,6 +849,8 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
           Go
         </button>
       </div>
+
+      {voiceStatus && <p role="status" aria-live="polite" className="text-xs text-amber-300 mb-3">{voiceStatus}</p>}
 
       {/* Collapsible Advanced Features */}
       <div className="mb-3">
