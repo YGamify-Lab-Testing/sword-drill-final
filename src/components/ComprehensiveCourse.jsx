@@ -16,6 +16,7 @@ import {
 import { updateUserProgress } from '../services/dbService';
 import { getLocalChapterRange } from '../services/localBibleProvider';
 import LanguageLessonFlow, { readLanguageReview, readLanguageMastery, LANGUAGE_SKILLS, skillAccuracy, buildSteps, skillFor } from './LanguageLessonFlow';
+import { SavedVocabulary, TracePractice, PronunciationPractice } from './LanguagePracticeExtras';
 import getCourseBibliography from '../data/courseBibliography';
 import applyAssociateProgramRigor from '../data/courses/rigorEnhancer';
 import { openReferenceInBibleReader } from '../services/referenceNavigation';
@@ -1994,6 +1995,11 @@ const ComprehensiveCourse = ({
             {weakest&&<button className="w-full bg-indigo-600 rounded-lg p-3 font-bold text-white" onClick={()=>practice(weakest)}>Practice weakest skill · {LANGUAGE_SKILLS[weakest]}</button>}
           </section>;
         })()}
+        {isLanguageCourse && <div className="space-y-3 mb-4">
+          <SavedVocabulary userId={userId} languageId={courseData.id}/>
+          <TracePractice languageId={courseData.id}/>
+          <PronunciationPractice languageId={courseData.id}/>
+        </div>}
         {isLanguageCourse && <div className="rounded-xl p-4 mb-4 bg-emerald-900/30 border border-emerald-600/50">
           <h3 className="font-bold text-emerald-300">Practice &amp; review</h3>
           <p className="text-sm text-slate-300 mt-1">Learn in short checkpoints, correct missed items and revisit completed units on a spaced schedule. Review never spends points or repeats course rewards.</p>
