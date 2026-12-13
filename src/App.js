@@ -541,7 +541,11 @@ const ProgressMeters = ({ userData, isEliChallenge = false }) => {
 
 // Use the same dated records as Firebase, including legacy boolean records.
 const readStreakData = () => {
-  try { return normalizeStreakData(JSON.parse(localStorage.getItem('streakData') || '{}')); }
+  try {
+    const readings = JSON.parse(localStorage.getItem('verseOfDayRead') || '{}');
+    const readingDays = Object.fromEntries(Object.entries(readings).filter(([date, read]) => read === true && /^\d{4}-\d{2}-\d{2}$/.test(date)).map(([date]) => [date, { marked: true, verseOfDayRead: true }]));
+    return mergeStreakData(JSON.parse(localStorage.getItem('streakData') || '{}'), readingDays);
+  }
   catch (_) { return {}; }
 };
 
@@ -1663,6 +1667,33 @@ const SwordDrillApp = () => {
   };
 
   const [currentView, setCurrentView] = useState('home');
+  const pullStart = useRef(null);
+  const [pullDistance, setPullDistance] = useState(0);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+  const onPullStart = (e) => {
+    if (currentView !== 'home' || pullRefreshing || e.touches.length !== 1 || window.scrollY > 1 || e.target.closest('button,input,textarea,select,[role="dialog"]')) return;
+    pullStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, distance: 0 };
+  };
+  const onPullMove = (e) => {
+    const start = pullStart.current;
+    if (!start) return;
+    const dy = e.touches[0].clientY - start.y;
+    const dx = e.touches[0].clientX - start.x;
+    if (window.scrollY > 1 || Math.abs(dx) > Math.max(20, dy)) {
+      pullStart.current = null; setPullDistance(0); return;
+    }
+    start.distance = Math.max(0, Math.min(110, dy * 0.55));
+    setPullDistance(start.distance);
+  };
+  const onPullEnd = () => {
+    const ready = (pullStart.current?.distance || 0) >= 65;
+    pullStart.current = null;
+    setPullDistance(0);
+    if (ready) {
+      setPullRefreshing(true);
+      window.location.reload();
+    }
+  };
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showWalkthrough, setShowWalkthrough] = useState(false);
@@ -1838,6 +1869,15 @@ const SwordDrillApp = () => {
     const todayString = localDateString();
     const verseReadData = JSON.parse(localStorage.getItem('verseOfDayRead') || '{}');
     const remoteMs = normalizeTimestampValue(progress?.lastVerseOfDayRead);
+    if (remoteMs) {
+      const date = localDateString(new Date(remoteMs));
+      verseReadData[date] = true;
+      localStorage.setItem('verseOfDayRead', JSON.stringify(verseReadData));
+    }
+    const days = readStreakData();
+    localStorage.setItem('streakData', JSON.stringify(days));
+    const streak = countStreak(days);
+    setUserData(prev => prev.currentStreak === streak ? prev : { ...prev, currentStreak: streak });
     const remoteToday = remoteMs ? localDateString(new Date(remoteMs)) === todayString : false;
     const alreadyRead = verseReadData[todayString] === true || remoteToday;
 
@@ -2711,6 +2751,9 @@ const handleVerseOfDayRead = async () => {
   verseReadData[todayString] = true;
   localStorage.setItem('verseOfDayRead', JSON.stringify(verseReadData));
   setVerseOfDayRead(true);
+  const days = readStreakData();
+  localStorage.setItem('streakData', JSON.stringify(days));
+  const currentStreak = countStreak(days);
 
   // Award points
   const pointsEarned = awardBonusPoints('verseOfDayChecked');
@@ -2720,7 +2763,8 @@ const handleVerseOfDayRead = async () => {
   setUserData(prev => ({
     ...prev,
     totalPoints: newTotalPoints,
-    lastVerseOfDayRead: now
+    lastVerseOfDayRead: now,
+    currentStreak
   }));
 
   if (currentUser?.uid) {
@@ -9723,7 +9767,16 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
     <div
       className="min-h-screen bg-gradient-to-br from-slate-800 to-slate-900 pb-0"
       style={{ overscrollBehavior: 'none', paddingTop: 0 }}
+      onTouchStart={onPullStart}
+      onTouchMove={onPullMove}
+      onTouchEnd={onPullEnd}
+      onTouchCancel={() => { pullStart.current = null; setPullDistance(0); }}
     >
+      {(pullDistance > 8 || pullRefreshing) && (
+        <div role="status" className="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] bg-slate-900 text-amber-300 border border-amber-500 rounded-full px-4 py-2 shadow-lg text-sm pointer-events-none">
+          {pullRefreshing ? 'Refreshing…' : pullDistance >= 65 ? 'Release to refresh' : 'Pull down to refresh'}
+        </div>
+      )}
       <CorrectToast points={toastPoints} show={showCorrectToast} />
       <IncorrectToast show={showIncorrectToast} points={toastPoints} />
       <GenericToast show={showGenericToast} message={genericToastMessage} type={genericToastType} onClose={() => setShowGenericToast(false)} />
