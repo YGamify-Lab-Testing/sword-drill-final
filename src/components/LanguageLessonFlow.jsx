@@ -260,6 +260,20 @@ export function buildMorphSteps(unit,id){
  {type:'match',prompt:'Label each grammatical part',left:pieces,right:shuffle(labels),answer:labels,display:render(word),skill:'morphology',explanation:why}];
 }
 
+
+const TABLE_BANK = {"g":[["λόγος · masculine singular",["Nominative","Genitive","Dative","Accusative","Vocative"],["λόγος","λόγου","λόγῳ","λόγον","λόγε"],"Second declension."],["γράφω · present active indicative",["I","You (singular)","He/she","We","You (plural)","They"],["γράφω","γράφεις","γράφει","γράφομεν","γράφετε","γράφουσιν"],"Present active endings; movable nu is included."],["γράφω · aorist active indicative",["I","You (singular)","He/she","We","You (plural)","They"],["ἔγραψα","ἔγραψας","ἔγραψεν","ἐγράψαμεν","ἐγράψατε","ἔγραψαν"],"First aorist; movable nu included."]],"h":[["כתב · Qal qatal",["I wrote","You (m.sg.) wrote","He wrote","She wrote","We wrote"],["כָּתַבְתִּי","כָּתַבְתָּ","כָּתַב","כָּתְבָה","כָּתַבְנוּ"],"Subject suffixes distinguish person."],["סוּס · possession",["My horse","His horse","Your (m.sg.) horse"],["סוּסִי","סוּסוֹ","סוּסְךָ"],"Possessive suffixes."],["טוֹב · adjective agreement",["Masculine singular","Feminine singular","Masculine plural","Feminine plural"],["טוֹב","טוֹבָה","טוֹבִים","טוֹבוֹת"],"Gender and number."]],"a":[["Biblical Aramaic independent pronouns",["I","You (m.sg.)","He","They (m.)"],["אֲנָה","אַנְתְּ","הוּא","אִנּוּן"],"Independent pronouns."],["King · noun states",["Absolute plural","Determined singular","Construct plural"],["מַלְכִין","מַלְכָּא","מַלְכֵי"],"Noun states distinguish forms."]],"m":[["Amharic affirmative copula",["I am","He is","She is","We are"],["ነኝ","ነው","ናት","ነን"],"Subject agreement."],["Reading · habitual verb",["He reads","She reads","I read"],["ያነባል","ታነባለች","አነባለሁ"],"Subject agreement."],["Independent pronouns",["I","He","She","We"],["እኔ","እሱ","እሷ","እኛ"],"Independent pronouns."]],"p":[["Consonantal suffixes of כתב",["I wrote","He wrote","She wrote","We wrote"],["כתבתי","כתב","כתבה","כתבנו"],"Reconstructed consonantal forms; vocalization not shown."],["Attached prefixes",["King","The king","To the king"],["מלך","המלך","למלך"],"Consonantal forms; exact vocalization is context-dependent."]]};
+
+export function buildTableSteps(unit,id){
+ const bank=TABLE_BANK[skillFamily(id)]||[];if(!bank.length)return [];
+ const index=(Math.max(0,(Number(unit.id)||1)-1)+(id==='greekII'?2:0))%bank.length;
+ const [title,rows,forms,note]=bank[index];
+ const render=v=>id==='paleoHebrew'?sentenceForm(v,id):v;
+ const answer=forms.map(render);
+ return [{type:'study',heading:'Form table · '+title,body:rows.map((label,i)=>label+' — '+answer[i]).join('\n')+'\n'+note,skill:'forms'},
+ {type:'table',prompt:'Complete the form table',display:render(title),left:rows,answer,options:shuffle(unique(answer)),skill:'forms',explanation:note}];
+}
+export function tableMatches(answer,pairs){return answer.every((v,i)=>pairs[i]===v);}
+
 function chunks(a,n){const out=[];for(let i=0;i<a.length;i+=n)out.push(a.slice(i,i+n));return out;}
 export function buildSteps(unit,languageId){
  const steps=[],push=x=>{if(x)steps.push(x);};
@@ -302,6 +316,7 @@ export function buildSteps(unit,languageId){
  }
  for(const grammarStep of buildGrammarSteps(unit,languageId))push(grammarStep);
  for(const morphStep of buildMorphSteps(unit,languageId))push(morphStep);
+ for(const tableStep of buildTableSteps(unit,languageId))push(tableStep);
  for(const sentenceStep of buildSentenceSteps(unit,languageId))push(sentenceStep);
  // Use a separate authored quiz as the formal assessment; these are ungraded guided checks.
  for(const q of unit.quiz||[]){
@@ -310,7 +325,7 @@ export function buildSteps(unit,languageId){
  }
  return steps.map((s,i)=>({...s,id:i}));
 }
-const isExercise = s=>['select','type','match','sentence'].includes(s?.type);
+const isExercise = s=>['select','type','match','sentence','table'].includes(s?.type);
 const direction = value => /[\u0590-\u05ff\u{10900}-\u{1091f}]/u.test(value||'')?'rtl':'auto';
 const field = 'w-full rounded-xl p-3 border-2 text-white bg-slate-800 border-slate-600';
 const action = 'w-full rounded-xl p-3 font-bold bg-emerald-500 text-slate-950 disabled:opacity-40';
@@ -327,7 +342,7 @@ export default function LanguageLessonFlow({unit,languageId,onComplete,onBack,us
  const advance=()=>{reset();setIdx(i=>i+1);if((idx+1)%12===0&&idx+1<queue.length)setCheckpoint(true);};
  const submit=()=>{
    if(locked.current||!isExercise(step))return;
-   const correct=step.type==='sentence'?sentenceMatches(step.tiles,sentenceTiles,step.answer):step.type==='match'?step.answer.every((answer,i)=>pairs[i]===answer):norm(step.type==='type'?typed:selection)===norm(step.answer);
+   const correct=step.type==='sentence'?sentenceMatches(step.tiles,sentenceTiles,step.answer):['match','table'].includes(step.type)?tableMatches(step.answer,pairs):norm(step.type==='type'?typed:selection)===norm(step.answer);
    locked.current=true;setFeedback(correct);setAttempts(n=>n+1);
    if(!attempted.current.has(step.id)){attempted.current.add(step.id);setFirstCount(n=>n+1);if(correct)setFirstCorrect(n=>n+1);}
    if(!correct){setHearts(h=>Math.max(0,h-1));setQueue(q=>[...q,{...step,options:step.options?shuffle(step.options):undefined,right:step.right?shuffle(step.right):undefined,tiles:step.tiles?sentenceOrder(step.tiles):undefined,retry:true}]);}
@@ -335,7 +350,7 @@ export default function LanguageLessonFlow({unit,languageId,onComplete,onBack,us
  const recover=()=>{setHearts(MAX_HEARTS);advance();};
  useEffect(()=>{if(done&&exerciseCount>0&&!completeOnce.current){completeOnce.current=true;writeReview(userId,languageId,unit.id,accuracy);setCleared(true);}},[done,exerciseCount,userId,languageId,unit.id,accuracy]);
  const prior=readLanguageReview(userId,languageId,unit.id);
- const ready=step?.type==='sentence'?sentenceTiles.length===step.wordCount:step?.type==='match'?Object.keys(pairs).length===step.left.length:step?.type==='type'?!!typed.trim():!!selection;
+ const ready=step?.type==='sentence'?sentenceTiles.length===step.wordCount:['match','table'].includes(step?.type)?Object.keys(pairs).length===step.left.length:step?.type==='type'?!!typed.trim():!!selection;
  const pickRight=value=>{if(left===null||feedback!==null)return;setPairs(prev=>{const n={...prev};Object.keys(n).forEach(k=>{if(n[k]===value)delete n[k];});n[left]=value;return n;});setLeft(null);};
  const nextLabel=hearts===0?'Recover hearts & continue':'Continue';
  return <div className="min-h-[75vh] bg-slate-900 flex flex-col text-white max-w-3xl mx-auto">
@@ -362,9 +377,10 @@ export default function LanguageLessonFlow({unit,languageId,onComplete,onBack,us
      </div>
    </div>}
    {step.type==='type'&&<><input aria-label="Transliteration" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={feedback!==null} value={typed} onChange={e=>setTyped(e.target.value)} className={field} placeholder="Type the taught form"/><div className="flex flex-wrap gap-2">{Array.from(new Set(Array.from(step.answer).filter(c=>/[^\x00-\x7f]/.test(c)))).map(c=><button key={c} disabled={feedback!==null} onClick={()=>setTyped(t=>t+c)} className="p-2 bg-slate-700 rounded">{c}</button>)}</div></>}
+   {step.type==='table'&&<div className="space-y-2">{step.left.map((label,i)=><label key={i} className="grid grid-cols-2 gap-2 items-center text-sm bg-slate-800 p-2 rounded-lg"><span>{label}</span><select aria-label={label} dir={direction(step.answer[i])} disabled={feedback!==null} value={pairs[i]||''} onChange={e=>setPairs(prev=>({...prev,[i]:e.target.value}))} className={field+' '+(feedback!==null?(pairs[i]===step.answer[i]?'!border-emerald-500':'!border-red-500'):'')}><option value="" disabled>Choose form</option>{step.options.map(v=><option key={v} value={v}>{v}</option>)}</select></label>)}</div>}
    {step.skill==='morphology'&&<p className="text-xs text-sky-300">Word anatomy · match the grammatical roles</p>}
    {step.type==='match'&&<div className="grid grid-cols-2 gap-2"><div className="space-y-2">{step.left.map((v,i)=><button key={i} disabled={feedback!==null} onClick={()=>setLeft(i)} dir={direction(v)} className={field+' text-sm '+(left===i?'!border-sky-400':pairs[i]!==undefined?'!border-indigo-400':'')}>{v}{pairs[i]!==undefined&&<span className="block text-xs text-indigo-300 mt-1">{pairs[i]}</span>}</button>)}</div><div className="space-y-2">{step.right.map(v=><button key={v} disabled={feedback!==null||left===null} onClick={()=>pickRight(v)} className={field+' text-sm '+(Object.values(pairs).includes(v)?'opacity-60':'')}>{v}</button>)}</div></div>}
-   {feedback===null?<button disabled={!ready} onClick={submit} className={action}>Check</button>:<div role="status" className={'rounded-xl p-4 border space-y-3 '+(feedback?'bg-emerald-950 border-emerald-500':'bg-red-950 border-red-500')}><h3 className="font-bold text-lg">{feedback?'Correct!':'Not quite — review the answer'}</h3>{step.type==='match'?<div className="text-sm space-y-1">{step.left.map((v,i)=><p key={i} dir="auto">{v} — {step.answer[i]}</p>)}</div>:<><p dir="auto" className="font-semibold">{step.answer}</p>{step.explanation&&<p dir="auto" className="text-sm">{step.explanation}</p>}</>}{!feedback&&<p className="text-xs">This exercise will return before the lesson ends.</p>}{hearts===0&&<p className="text-sm">Restore your hearts for free and keep learning.</p>}<button onClick={hearts===0?recover:advance} className={action}>{nextLabel}</button></div>}
+   {feedback===null?<button disabled={!ready} onClick={submit} className={action}>Check</button>:<div role="status" className={'rounded-xl p-4 border space-y-3 '+(feedback?'bg-emerald-950 border-emerald-500':'bg-red-950 border-red-500')}><h3 className="font-bold text-lg">{feedback?'Correct!':'Not quite — review the answer'}</h3>{['match','table'].includes(step.type)?<div className="text-sm space-y-1">{step.left.map((v,i)=><p key={i} dir="auto">{v} — {step.answer[i]}</p>)}{step.explanation&&<p>{step.explanation}</p>}</div>:<><p dir="auto" className="font-semibold">{step.answer}</p>{step.explanation&&<p dir="auto" className="text-sm">{step.explanation}</p>}</>}{!feedback&&<p className="text-xs">This exercise will return before the lesson ends.</p>}{hearts===0&&<p className="text-sm">Restore your hearts for free and keep learning.</p>}<button onClick={hearts===0?recover:advance} className={action}>{nextLabel}</button></div>}
    </div>}
   </>}
   </main>
