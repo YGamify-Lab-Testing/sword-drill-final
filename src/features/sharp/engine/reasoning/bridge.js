@@ -55,14 +55,14 @@ export function applyReasoning(plan,bible,query,raw,priorQuestion=""){
    const claims=[],steps=[],evidence=new Map(),missing=[];
    for(const a of answers){
      if(!a.facts.length){missing.push(a.text);continue;}
-     const refs=a.facts.map(f=>f.reference);
+     const refs=a.facts.flatMap(f=>[f.reference,...(f.extraReferences||[])]);
      const verses=evidenceFor(bible,refs);
      if(!verses){missing.push("A required premise is missing from the installed edition. I cannot verify this conclusion.");continue;}
      for(const v of verses)evidence.set(v.id,v);
      const sourceIds=verses.map(v=>v.id);
      const supportStrength=a.kind==="explicit"?"explicit":a.kind==="disputed"?"limited":a.kind==="editorial"?"editorial":"deductive";
      claims.push({text:a.text,sourceIds,claimType:"TEXTUAL_SUMMARY",supportStrength});
-     steps.push({rule:a.rule,kind:a.kind,conclusion:a.text,sourceIds,premises:a.facts.map(f=>({text:f.subject+" — "+f.relation+" → "+f.object,reference:f.reference,scope:f.scope}))});
+     steps.push({rule:a.rule,kind:a.kind,conclusion:a.text,sourceIds,premises:a.facts.flatMap(f=>[f.reference,...(f.extraReferences||[])].map(reference=>({text:f.subject+" — "+f.relation+" → "+f.object,reference,scope:f.scope})))});
    }
    if(!claims.length)return;
    plan.responseType="answer";delete plan.failureReason;
