@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { updateUserProgress } from '../services/dbService';
 import { getLocalChapterRange } from '../services/localBibleProvider';
-import LanguageLessonFlow, { readLanguageReview } from './LanguageLessonFlow';
+import LanguageLessonFlow, { readLanguageReview, readLanguageMastery, LANGUAGE_SKILLS, skillAccuracy, buildSteps, skillFor } from './LanguageLessonFlow';
 import getCourseBibliography from '../data/courseBibliography';
 import applyAssociateProgramRigor from '../data/courses/rigorEnhancer';
 import { openReferenceInBibleReader } from '../services/referenceNavigation';
@@ -510,6 +510,7 @@ const ComprehensiveCourse = ({
   const [currentView, setCurrentView] = useState('list');
   const [selectedUnit, setSelectedUnit] = useState(null);
   const [languageReviewOnly, setLanguageReviewOnly] = useState(false);
+  const [focusSkill, setFocusSkill] = useState(null);
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
@@ -1328,13 +1329,14 @@ const ComprehensiveCourse = ({
       };
       return (
         <LanguageLessonFlow
-          key={courseData.id + ':' + unitId + ':' + languageReviewOnly}
+          key={courseData.id + ':' + unitId + ':' + languageReviewOnly + ':' + focusSkill}
+          focusSkill={focusSkill}
           languageId={courseData.id}
           unit={unit}
           userId={userId}
           reviewOnly={languageReviewOnly}
-          onComplete={languageReviewOnly ? () => { setLanguageReviewOnly(false); setCurrentView('list'); window.scrollTo(0, 0); } : startQuiz}
-          onBack={() => { setLanguageReviewOnly(false); setCurrentView('list'); window.scrollTo(0, 0); }}
+          onComplete={languageReviewOnly ? () => { setLanguageReviewOnly(false); setFocusSkill(null); setCurrentView('list'); window.scrollTo(0, 0); } : startQuiz}
+          onBack={() => { setLanguageReviewOnly(false); setFocusSkill(null); setCurrentView('list'); window.scrollTo(0, 0); }}
           userData={userData}
           onBuyHeart={handleBuyHeart}
         />
@@ -1975,6 +1977,23 @@ const ComprehensiveCourse = ({
             {completedLessons.length} lessons read | {completedQuizzes.length} quizzes passed{requiredWorkUnitCount > 0 ? ` | ${completedRequiredWorkCount}/${requiredWorkUnitCount} action-assessment units passed` : ''} | {examCompleted ? 'Exam passed' : 'Exam pending'}
           </div>
         </div>
+        {isLanguageCourse && (() => {
+          const mastery = readLanguageMastery(userId, courseData.id);
+          const available = courseData.units.map((unit,idx)=>({unit,idx})).filter(({unit,idx})=>idx===0||completedLessons.includes(normalizeUnitId(unit.id))||completedQuizzes.includes(normalizeUnitId(courseData.units[idx-1].id)));
+          const practice = skill => {
+            const candidates = available.filter(({unit})=>buildSteps(unit,courseData.id).some(s=>['select','type','match','sentence','table'].includes(s.type)&&skillFor(s)===skill));
+            if (!candidates.length) return;
+            const candidate=candidates[candidates.length-1];
+            setFocusSkill(skill); setLanguageReviewOnly(true); setSelectedUnit(candidate.idx); setCurrentView('lesson'); window.scrollTo(0,0);
+          };
+          const weakest=Object.keys(LANGUAGE_SKILLS).filter(k=>mastery[k]?.attempts>0).sort((a,b)=>skillAccuracy(mastery[a])-skillAccuracy(mastery[b]))[0];
+          return <section className="rounded-xl p-4 mb-4 bg-slate-800 border border-indigo-500/40 space-y-3">
+            <h3 className="font-bold text-indigo-300">Language mastery profile</h3>
+            <p className="text-xs text-slate-400">First-try accuracy over the latest 30 attempts per skill. Unpracticed skills are not scored. Saved on this device.</p>
+            {Object.entries(LANGUAGE_SKILLS).map(([skill,label])=>{const accuracy=skillAccuracy(mastery[skill]);return <div key={skill}><div className="flex justify-between gap-2 text-sm"><span>{label}</span><span>{accuracy===null?'Not practiced':accuracy+'% · '+mastery[skill].attempts+' attempts'}</span></div><div className="h-2 rounded-full bg-slate-700 mt-1 overflow-hidden"><div className="h-full bg-emerald-500" style={{width:(accuracy||0)+'%'}}/></div></div>;})}
+            {weakest&&<button className="w-full bg-indigo-600 rounded-lg p-3 font-bold text-white" onClick={()=>practice(weakest)}>Practice weakest skill · {LANGUAGE_SKILLS[weakest]}</button>}
+          </section>;
+        })()}
         {isLanguageCourse && <div className="rounded-xl p-4 mb-4 bg-emerald-900/30 border border-emerald-600/50">
           <h3 className="font-bold text-emerald-300">Practice &amp; review</h3>
           <p className="text-sm text-slate-300 mt-1">Learn in short checkpoints, correct missed items and revisit completed units on a spaced schedule. Review never spends points or repeats course rewards.</p>
@@ -1982,7 +2001,7 @@ const ComprehensiveCourse = ({
             const record = readLanguageReview(userId, courseData.id, unit.id);
             if (!record && !completedLessons.includes(normalizeUnitId(unit.id))) return null;
             const due = !record || record.reviewAt <= Date.now();
-            return <button key={'review-'+unit.id} onClick={() => { setLanguageReviewOnly(true); setSelectedUnit(idx); setCurrentView('lesson'); window.scrollTo(0, 0); }} className="w-full flex justify-between gap-2 items-center text-left mt-2 p-2 rounded-lg bg-slate-800 text-sm"><span>{unit.title}</span><span className={due?'text-amber-300':'text-slate-400'}>{due?'Review due':new Date(record.reviewAt).toLocaleDateString()}</span></button>;
+            return <button key={'review-'+unit.id} onClick={() => { setLanguageReviewOnly(true); setFocusSkill(null); setSelectedUnit(idx); setCurrentView('lesson'); window.scrollTo(0, 0); }} className="w-full flex justify-between gap-2 items-center text-left mt-2 p-2 rounded-lg bg-slate-800 text-sm"><span>{unit.title}</span><span className={due?'text-amber-300':'text-slate-400'}>{due?'Review due':new Date(record.reviewAt).toLocaleDateString()}</span></button>;
           })}
         </div>}
         <div className="space-y-3 mb-6">
@@ -1996,7 +2015,7 @@ const ComprehensiveCourse = ({
             const previous = courseData.units[idx-1];
             const locked = isLanguageCourse && idx > 0 && !lessonDone && !quizDone && !(completedQuizzes.includes(normalizeUnitId(previous.id)) && isUnitRequiredWorkComplete(previous));
             return (
-              <button key={unitId} disabled={locked} onClick={() => { setLanguageReviewOnly(false); setSelectedUnit(idx); setCurrentView('lesson'); window.scrollTo(0, 0); }}
+              <button key={unitId} disabled={locked} onClick={() => { setLanguageReviewOnly(false); setFocusSkill(null); setSelectedUnit(idx); setCurrentView('lesson'); window.scrollTo(0, 0); }}
                 className={`w-full text-left p-4 rounded-xl border-2 transition-all ${rowComplete ? 'bg-gradient-to-r from-emerald-900/40 to-teal-900/40 border-emerald-500/50 hover:border-emerald-400' : 'bg-slate-800/50 border-blue-500/30 hover:border-blue-400 hover:bg-slate-800/70'}`}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
