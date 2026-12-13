@@ -274,6 +274,19 @@ export function buildTableSteps(unit,id){
 }
 export function tableMatches(answer,pairs){return answer.every((v,i)=>pairs[i]===v);}
 
+
+const READING_BANK = {"g":[["ἐν ἀρχῇ ἦν ὁ λόγος","In the beginning was the Word","John 1:1 (excerpt)","The prepositional phrase gives the setting."],["ὁ λόγος ἦν πρὸς τὸν θεόν","The Word was with God","John 1:1 (excerpt)","πρός takes the accusative."],["πάντα δι’ αὐτοῦ ἐγένετο","All things came into being through him","John 1:3 (excerpt)","διά with genitive expresses agency."],["ἐν αὐτῷ ζωὴ ἦν","In him was life","John 1:4 (excerpt)","ζωή is nominative."],["καὶ τὸ φῶς ἐν τῇ σκοτίᾳ φαίνει","And the light shines in the darkness","John 1:5 (excerpt)","The subject is τὸ φῶς."],["ἐν τῷ κόσμῳ ἦν καὶ ὁ κόσμος δι’ αὐτοῦ ἐγένετο","He was in the world, and the world came into being through him","John 1:10 (excerpt)","Two coordinated clauses."]],"h":[["יְהִי אוֹר","Let there be light","Genesis 1:3 (excerpt)","Jussive."],["וַיְהִי אוֹר","And there was light","Genesis 1:3 (excerpt)","Narrative verb."],["וַיַּרְא אֱלֹהִים","And God saw","Genesis 1:4 (excerpt)","The subject follows the verb."],["וַיִּקְרָא אֱלֹהִים לָאוֹר יוֹם","And God called the light Day","Genesis 1:5 (excerpt)","Naming construction."],["וַיֹּאמֶר אֱלֹהִים יְהִי אוֹר וַיְהִי אוֹר","And God said, Let there be light, and there was light","Genesis 1:3","Speech followed by narrative."],["וַיְהִי עֶרֶב וַיְהִי בֹקֶר יוֹם אֶחָד","And there was evening and there was morning, one day","Genesis 1:5 (excerpt)","Parallel clauses."]],"a":[["מַלְכָּא לְעָלְמִין חֱיִי","O king, live forever","Daniel 2:4 (excerpt)","Imperative."],["עָנֵה דָנִיֵּאל וְאָמַר","Daniel answered and said","Daniel 2:20 (excerpt)","Speech introduction."],["שְׁמֵהּ דִּי אֱלָהָא","The name of God","Daniel 2:20 (excerpt)","Genitive linker."],["מִן עָלְמָא וְעַד עָלְמָא","From age to age","Daniel 2:20 (excerpt)","Time expressions."],["לֶהֱוֵא שְׁמֵהּ דִּי אֱלָהָא מְבָרַךְ","May the name of God be blessed","Daniel 2:20 (excerpt)","Wish construction."],["מִן עָלְמָא וְעַד עָלְמָא דִּי חָכְמְתָא וּגְבוּרְתָא דִּי לֵהּ הִיא","From age to age, for wisdom and might belong to him","Daniel 2:20 (excerpt)","Read the connected clauses."]],"m":[["እኔ ተማሪ ነኝ","I am a student","Modern Amharic teaching sentence","First-person copula."],["እሷ ተማሪ ናት","She is a student","Modern Amharic teaching sentence","Feminine copula."],["እኔ ውሃ እጠጣለሁ","I drink water","Modern Amharic teaching sentence","Object before verb."],["እሱ መጽሐፍ ያነባል","He reads a book","Modern Amharic teaching sentence","Subject agreement."],["እኔ ዳቦ እበላለሁ። እኔ ውሃ እጠጣለሁ።","I eat bread. I drink water.","Modern Amharic teaching passage","Two first-person clauses."],["እሱ አስተማሪ ነው። እሷ ተማሪ ናት።","He is a teacher. She is a student.","Modern Amharic teaching passage","Compare copulas."]]};
+
+export function buildReadingSteps(unit,id){
+ const family=skillFamily(id),bank=READING_BANK[family==='p'?'h':family];if(!bank)return [];
+ const index=Math.min(bank.length-1,Math.max(0,(Number(unit.id)||1)-1)+(id==='greekII'||id==='hebrewII'?2:0));
+ const [source,gloss,ref,note]=bank[index];
+ const form=id==='paleoHebrew'?sentenceForm(source,id):source;
+ const label=id==='paleoHebrew'?ref+' · reconstructed consonantal spelling':ref;
+ const question=select('Read the passage and choose its meaning',form,gloss,bank.filter((_,i)=>i!==index).map(x=>x[1]),label+' · '+note);
+ return [{type:'study',heading:'Reading workshop · '+label,body:'Read the original text slowly, identify familiar forms, and infer its meaning. The next exercise asks you to select the teaching translation.',skill:'reading'}, {...question,skill:'reading',reference:label}];
+}
+
 function chunks(a,n){const out=[];for(let i=0;i<a.length;i+=n)out.push(a.slice(i,i+n));return out;}
 export function buildSteps(unit,languageId){
  const steps=[],push=x=>{if(x)steps.push(x);};
@@ -318,6 +331,7 @@ export function buildSteps(unit,languageId){
  for(const morphStep of buildMorphSteps(unit,languageId))push(morphStep);
  for(const tableStep of buildTableSteps(unit,languageId))push(tableStep);
  for(const sentenceStep of buildSentenceSteps(unit,languageId))push(sentenceStep);
+ for(const readingStep of buildReadingSteps(unit,languageId))push(readingStep);
  // Use a separate authored quiz as the formal assessment; these are ungraded guided checks.
  for(const q of unit.quiz||[]){
    if(!Array.isArray(q.options)||!q.options[q.correct])continue;
@@ -364,6 +378,7 @@ export default function LanguageLessonFlow({unit,languageId,onComplete,onBack,us
    {step.retry&&<p className="text-amber-300 text-sm font-bold">Mistake review · try this again</p>}
    {['study','intro'].includes(step.type)?<div className="space-y-4"><p className="text-emerald-300 text-xs font-bold uppercase tracking-widest">{step.type==='study'?'Learn':'New item'}</p><h2 className="text-xl font-bold">{step.heading}</h2>{step.display&&<p dir={direction(step.display)} className="text-4xl text-center font-serif p-5 bg-slate-800 rounded-xl">{step.display}</p>}<p dir="auto" className="whitespace-pre-wrap break-words text-slate-200 leading-relaxed bg-slate-800 rounded-xl p-4">{step.body}</p><button onClick={advance} className={action}>Continue</button></div>:
    <div className="space-y-4">{step.grammar&&<p className="text-xs uppercase tracking-widest font-bold text-sky-300">Grammar lab · {step.topic}</p>}<h2 dir="auto" className="text-xl font-bold">{step.prompt}</h2>{step.display&&<p dir={direction(step.display)} className="text-2xl font-semibold text-center bg-slate-800 p-4 rounded-xl break-words">{step.display}</p>}
+   {step.skill==='reading'&&<p className="text-xs text-sky-300">Reading workshop · {step.reference}</p>}
    {step.type==='select'&&<div className="grid gap-2">{step.options.map(o=><button key={o} dir={direction(o)} disabled={feedback!==null} onClick={()=>setSelection(o)} className={field+' '+(feedback!==null&&o===step.answer?'!border-emerald-400 !bg-emerald-900':feedback===false&&selection===o?'!border-red-400 !bg-red-900':selection===o?'!border-sky-400 !bg-sky-900':'')}>{o}</button>)}</div>}
    {step.type==='sentence'&&<div className="space-y-3">
      <p className="text-xs text-slate-400">{step.reference} · {step.rtl?'Read and build from right to left':'Read and build from left to right'}. Reproduce the taught order, not every possible grammatical translation.</p>
