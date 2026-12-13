@@ -43,7 +43,7 @@ export function recognize(
   );
   add(/prophe|fulfill/.test(q), "PROPHECY_ANALYSIS");
   add(
-    /greek|hebrew|lemma|strong'?s|morpholog|transliterat|\b[gh]\d{1,5}\b|elohim|logos/.test(
+    /greek|hebrew|aramaic|lemma|strong'?s|morpholog|transliterat|\b[gh]\d{1,5}\b|elohim|logos/.test(
       q,
     ),
     "GREEK_HEBREW_LOOKUP",
