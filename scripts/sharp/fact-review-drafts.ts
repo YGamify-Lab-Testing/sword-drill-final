@@ -38,7 +38,7 @@ export const FACT_DRAFTS = [
   },
   {
     "id": "draft-005",
-    "question": "Who was sold by his brothers?",
+    "question": "Which son of Jacob was sold to the merchants?",
     "answer": "Joseph",
     "reference": "Genesis 37:28",
     "source": "KJV",
@@ -56,7 +56,7 @@ export const FACT_DRAFTS = [
   },
   {
     "id": "draft-007",
-    "question": "Who was Moses' brother?",
+    "question": "Who was Moses' brother mentioned in Exodus 4?",
     "answer": "Aaron",
     "reference": "Exodus 4:14",
     "source": "KJV",
@@ -317,7 +317,7 @@ export const FACT_DRAFTS = [
   },
   {
     "id": "draft-036",
-    "question": "Who were Job's three visiting friends?",
+    "question": "Which of Job's visiting friends was a Temanite?",
     "answer": "Eliphaz",
     "reference": "Job 2:11",
     "source": "KJV",
@@ -452,7 +452,7 @@ export const FACT_DRAFTS = [
   },
   {
     "id": "draft-051",
-    "question": "Who appeared with Jesus at the transfiguration?",
+    "question": "Which figure associated with the law appeared with Jesus at the transfiguration?",
     "answer": "Moses",
     "reference": "Matthew 17:3",
     "source": "KJV",
@@ -542,7 +542,7 @@ export const FACT_DRAFTS = [
   },
   {
     "id": "draft-061",
-    "question": "Who was the centurion visited by Peter?",
+    "question": "What was the name of the centurion in Caesarea?",
     "answer": "Cornelius",
     "reference": "Acts 10:1",
     "source": "KJV",
