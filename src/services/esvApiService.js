@@ -34,7 +34,9 @@ export async function fetchEsvPassage(reference,options={}){
 export async function getEsvVerseByReference(reference){return fetchEsvPassage(reference);}
 export async function getEsvVersesRange(reference){return fetchEsvPassage(reference);}
 export async function getEsvChapter(book,chapter){
- const passage=await fetchEsvPassage(book+' '+chapter);
+ const singleChapterEnds={Obadiah:21,Philemon:25,'2 John':13,'3 John':15,Jude:25};
+ const reference=book+' '+chapter+(Number(chapter)===1&&singleChapterEnds[book]?':1-'+singleChapterEnds[book]:'');
+ const passage=await fetchEsvPassage(reference);
  if(!passage?.verses.length)throw Error('The ESV chapter returned no numbered verses.');
  return passage.verses;
 }
