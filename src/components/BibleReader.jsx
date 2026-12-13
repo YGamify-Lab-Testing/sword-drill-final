@@ -1104,7 +1104,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
             <div className="text-slate-100 text-base mb-2">{strongsPopover.def}</div>
             <p className="text-xs text-slate-400 mb-3">Dictionary gloss, not contextual parsing. Strong’s numbers alone do not identify an inflected form.</p>
             {strongsPopover.lemma && strongsPopover.def !== 'Definition not available' && <button className="w-full rounded-lg bg-emerald-600 text-white font-bold p-3 mb-2" onClick={()=>{const ok=saveVocabulary(userId,{...strongsPopover,definition:strongsPopover.def});setVocabularyStatus(ok?'Saved to language practice':'Could not save this word');}}>{readVocabulary(userId).some(x=>x.code===strongsPopover.code)?'Saved · update vocabulary card':'Add to language vocabulary'}</button>}
-            {vocabularyStatus&&<p role="status" className="text-sm text-emerald-300 mb-2">{vocabularyStatus}</p>
+            {vocabularyStatus&&<p role="status" className="text-sm text-emerald-300 mb-2">{vocabularyStatus}</p>}
             {strongsPopover.usage && (
               <div className="text-slate-300 text-sm">
                 <span className="font-semibold text-emerald-300">Usage: </span>
