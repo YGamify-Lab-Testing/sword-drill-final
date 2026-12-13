@@ -1668,6 +1668,7 @@ const SwordDrillApp = () => {
 
   const [currentView, setCurrentView] = useState('home');
   const pullStart = useRef(null);
+  const headerRef = useRef(null);
   const [pullDistance, setPullDistance] = useState(0);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const onPullStart = (e) => {
@@ -1690,12 +1691,11 @@ const SwordDrillApp = () => {
   const onPullEnd = () => {
     const ready = (pullStart.current?.distance || 0) >= 65;
     pullStart.current = null;
-    setPullDistance(0);
     if (ready) {
       setPullRefreshing(true);
       // Allow the loading indicator to paint before starting navigation.
-      window.setTimeout(() => window.location.reload(), 400);
-    }
+      window.setTimeout(() => window.location.reload(), 650);
+    } else { setPullDistance(0); }
   };
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -5062,7 +5062,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
       {/* Bible Reader Button */}
       <button
-        onClick={() => setCurrentView('bible-reader')}
+        type="button"
+        style={{ touchAction: 'manipulation' }}
+        onClick={() => { pullStart.current = null; setPullDistance(0); setPendingReference(null); setSharpReaderTranslation(null); setCurrentView('bible-reader'); }}
         className="w-full bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-700 hover:to-yellow-700 active:from-amber-800 active:to-yellow-800 text-white p-3 sm:p-4 rounded-xl border-2 border-amber-500 hover:border-amber-400 transition-all shadow-lg min-h-[64px]"
       >
         <div className="font-bold text-base sm:text-lg flex items-center justify-center gap-2">
@@ -9783,7 +9785,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       onTouchCancel={() => { pullStart.current = null; setPullDistance(0); }}
     >
       {(pullDistance > 8 || pullRefreshing) && (
-        <div role="status" aria-live="polite" className="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] bg-slate-900 text-amber-300 border border-amber-500 rounded-full px-4 py-2 shadow-lg text-sm pointer-events-none flex items-center gap-2">
+        <div role="status" aria-live="polite" style={{ top: (headerRef.current?.getBoundingClientRect().bottom || 120) + 10, zIndex: 10005 }} className="fixed left-1/2 -translate-x-1/2 bg-slate-900 text-amber-300 border border-amber-500 rounded-full px-4 py-2 shadow-lg text-sm pointer-events-none flex items-center gap-2 whitespace-nowrap">
           <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" className={pullRefreshing ? 'animate-spin shrink-0' : 'shrink-0'} style={pullRefreshing ? undefined : { transform: 'rotate(' + Math.min(360, pullDistance * 5) + 'deg)' }}>
             {Array.from({ length: 12 }, (_, i) => (
               <line key={i} x1="12" y1="2" x2="12" y2="6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity={(i + 1) / 12} transform={'rotate(' + (i * 30) + ' 12 12)'} />
@@ -9852,8 +9854,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       `}</style>
 
       <div
+        ref={headerRef}
         data-no-pull-refresh="true"
-        className="bg-slate-900/95 backdrop-blur border-b border-amber-500/30 fixed top-0 left-0 right-0 z-[10001] shadow-lg"
+        className="bg-slate-900 border-b border-amber-500/30 fixed top-0 left-0 right-0 z-[10001] shadow-lg"
         style={{
           paddingTop: 'calc(max(env(safe-area-inset-top, 0px), var(--safe-top-fallback, 0px)) + 8px)',
           paddingBottom: '8px',
@@ -10644,7 +10647,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
           paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 60px)'
         }}
       >
-        {currentView === 'home' && <HomeView />}
+        {currentView === 'home' && HomeView()}
         {currentView === 'quiz' && quizState?.type === 'verse-scramble' && (
           <VerseScrambleQuiz
             key={`verse-scramble-${quizState.verse.reference}`}
