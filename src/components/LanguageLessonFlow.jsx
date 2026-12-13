@@ -244,6 +244,22 @@ export function buildGrammarSteps(unit,languageId){
  return out;
 }
 
+
+const MORPH_BANK = {"g":[["λόγος",["λόγ","ος"],["Noun stem (with accent)","Nominative singular ending"],"Second declension."],["γράφεις",["γράφ","εις"],["Present stem","Second singular ending"],"Present active indicative."],["ἐπιστεύσαμεν",["ἐ","πιστεύ","σα","μεν"],["Augment","Verb stem","Aorist formative","First plural ending"],"Aorist active indicative; introductory segmentation."],["γράφειν",["γράφ","ειν"],["Present stem","Infinitive ending"],"Present active infinitive."],["γράφομεν",["γράφ","ομεν"],["Present stem","First plural ending"],"Present active indicative."]],"h":[["הַמֶּלֶךְ",["הַ","מֶּלֶךְ"],["Definite article","Noun"],"The article triggers doubling of the following consonant here."],["כָּתַבְתִּי",["כָּתַבְ","תִּי"],["Qal verbal base","First singular suffix"],"Qal qatal, I wrote."],["סוּסִי",["סוּסִ","י"],["Noun base with suffix vowel","Possessive yod"],"First singular possession; the suffix is -î."],["לִכְתֹּב",["לִ","כְתֹּב"],["Prefixed preposition","Infinitive construct"],"To write."],["מְלָכִים",["מְלָכִ","ים"],["Noun base with suffix vowel","Plural ending letters"],"The masculine plural ending is -îm."]],"a":[["דִּי",["דִּי"],["Relative or genitive particle"],"Function depends on context."],["מַלְכִין",["מַלְכִ","ין"],["Noun base with suffix vowel","Plural ending letters"],"The absolute masculine plural ending is -în."],["בִּשְׁמַיָּא",["בִּ","שְׁמַיָּא"],["Preposition (in)","Determined noun"],"In heaven."]],"m":[["ተማሪዎች",["ተማሪ","ዎች"],["Noun (student)","Plural suffix"],"Students."],["የእኔ",["የ","እኔ"],["Possessive marker","Independent pronoun"],"My / of me."],["እኔ ነኝ",["እኔ","ነኝ"],["First singular pronoun","First singular copula"],"I am. This is phrase analysis rather than word segmentation."]],"p":[["המלך",["ה","מלך"],["Definite article","Noun"],"Consonantal reconstruction."],["למלך",["ל","מלך"],["Preposition","Noun"],"LMLK seal formula."],["יכתב",["י","כתב"],["Verbal prefix","Root consonants"],"Vocalization and exact interpretation require context."]]};
+
+function skillFamily(id){return /greek/i.test(id)?'g':id==='paleoHebrew'?'p':/hebrew/i.test(id)?'h':id==='aramaic'?'a':id==='amharic'?'m':null;}
+export function buildMorphSteps(unit,id){
+ const family=skillFamily(id), bank=MORPH_BANK[family]||[];
+ if(!bank.length)return [];
+ const index=Math.max(0,(Number(unit.id)||1)-1);
+ const row=bank[index%bank.length];
+ const [word,segments,labels,why]=row;
+ const render=v=>id==='paleoHebrew'?sentenceForm(v,id):v;
+ const pieces=segments.map(render);
+ return [{type:'study',heading:'Word anatomy · '+render(word),body:pieces.map((p,i)=>p+' — '+labels[i]).join('\n')+'\n'+why,skill:'morphology'},
+ {type:'match',prompt:'Label each grammatical part',left:pieces,right:shuffle(labels),answer:labels,display:render(word),skill:'morphology',explanation:why}];
+}
+
 function chunks(a,n){const out=[];for(let i=0;i<a.length;i+=n)out.push(a.slice(i,i+n));return out;}
 export function buildSteps(unit,languageId){
  const steps=[],push=x=>{if(x)steps.push(x);};
@@ -285,6 +301,7 @@ export function buildSteps(unit,languageId){
    push(match(group));
  }
  for(const grammarStep of buildGrammarSteps(unit,languageId))push(grammarStep);
+ for(const morphStep of buildMorphSteps(unit,languageId))push(morphStep);
  for(const sentenceStep of buildSentenceSteps(unit,languageId))push(sentenceStep);
  // Use a separate authored quiz as the formal assessment; these are ungraded guided checks.
  for(const q of unit.quiz||[]){
@@ -345,6 +362,7 @@ export default function LanguageLessonFlow({unit,languageId,onComplete,onBack,us
      </div>
    </div>}
    {step.type==='type'&&<><input aria-label="Transliteration" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={feedback!==null} value={typed} onChange={e=>setTyped(e.target.value)} className={field} placeholder="Type the taught form"/><div className="flex flex-wrap gap-2">{Array.from(new Set(Array.from(step.answer).filter(c=>/[^\x00-\x7f]/.test(c)))).map(c=><button key={c} disabled={feedback!==null} onClick={()=>setTyped(t=>t+c)} className="p-2 bg-slate-700 rounded">{c}</button>)}</div></>}
+   {step.skill==='morphology'&&<p className="text-xs text-sky-300">Word anatomy · match the grammatical roles</p>}
    {step.type==='match'&&<div className="grid grid-cols-2 gap-2"><div className="space-y-2">{step.left.map((v,i)=><button key={i} disabled={feedback!==null} onClick={()=>setLeft(i)} dir={direction(v)} className={field+' text-sm '+(left===i?'!border-sky-400':pairs[i]!==undefined?'!border-indigo-400':'')}>{v}{pairs[i]!==undefined&&<span className="block text-xs text-indigo-300 mt-1">{pairs[i]}</span>}</button>)}</div><div className="space-y-2">{step.right.map(v=><button key={v} disabled={feedback!==null||left===null} onClick={()=>pickRight(v)} className={field+' text-sm '+(Object.values(pairs).includes(v)?'opacity-60':'')}>{v}</button>)}</div></div>}
    {feedback===null?<button disabled={!ready} onClick={submit} className={action}>Check</button>:<div role="status" className={'rounded-xl p-4 border space-y-3 '+(feedback?'bg-emerald-950 border-emerald-500':'bg-red-950 border-red-500')}><h3 className="font-bold text-lg">{feedback?'Correct!':'Not quite — review the answer'}</h3>{step.type==='match'?<div className="text-sm space-y-1">{step.left.map((v,i)=><p key={i} dir="auto">{v} — {step.answer[i]}</p>)}</div>:<><p dir="auto" className="font-semibold">{step.answer}</p>{step.explanation&&<p dir="auto" className="text-sm">{step.explanation}</p>}</>}{!feedback&&<p className="text-xs">This exercise will return before the lesson ends.</p>}{hearts===0&&<p className="text-sm">Restore your hearts for free and keep learning.</p>}<button onClick={hearts===0?recover:advance} className={action}>{nextLabel}</button></div>}
    </div>}
