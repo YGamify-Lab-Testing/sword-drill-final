@@ -26,7 +26,7 @@ export function compose(plan: AnswerPlan, state: ConversationState): string {
     "Here is the passage from the selected translation. The quotation is shown separately below.";
   if (plan.preferredLength === "BRIEF")
     body =
-      claims.slice(0, 1).join(" ") || "The matching scripture is quoted below.";
+      claims.slice(0, plan.primaryClaims[0]?.supportStrength === "limited" ? 2 : 1).join(" ") || opening || "The matching scripture is quoted below.";
   if (plan.preferredLength === "BEGINNER")
     body = plan.primaryClaims.length
       ? `Read it in small steps:\n\n${claims.join("\n\n")}\n\nThe Bible words are quoted below. A summary helps you read them; it does not replace them.`
@@ -47,7 +47,7 @@ export function compose(plan: AnswerPlan, state: ConversationState): string {
         ? `Another way to organize the same evidence:\n\n${claims.slice().reverse().join("\n\n") || "Begin with the cited passage, then read the surrounding chapter. No new factual claims have been added."}`
         : `Keeping the same claims and citations:\n\n${claims.join("\n\n") || "Read the cited wording first, and use its chapter to examine the context."}`;
   }
-  if (plan.responseType === "comparison" && scripture.length)
+  if (plan.responseType === "comparison" && scripture.length && !body.includes(opening))
     body = opening + "\n\n" + body;
   return [body, ...plan.interpretiveQualifications, ...plan.missingInformation]
     .filter(Boolean)
