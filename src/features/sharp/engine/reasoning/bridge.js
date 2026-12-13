@@ -11,19 +11,21 @@ function evidenceFor(bible,references){
  const groups=[...new Set(references)].map(r=>({r,verses:checkedVerses(bible,r)}));
  if(groups.some(g=>!g.verses.length))return null;
  const verses=new Map();
- // All cited premises get at least one verse; preserve full short premise ranges.
+ // Keep the whole premise range; refuse an oversized proof rather than silently dropping sources.
  for(const g of groups)for(const v of g.verses)verses.set(v.id,v);
  if(verses.size>80)return null;
  return [...verses.values()];
 }
-export function applyReasoning(plan,bible,query,raw){
- const excluded=["GREETING","APP_HELP","APP_NAVIGATION","QUIZ_HELP","STUDY_GUIDANCE","GREEK_HEBREW_LOOKUP","COMPARE_TRANSLATIONS","CROSS_REFERENCE","MORE_EVIDENCE","OPPOSING_INTERPRETATION","SUMMARIZE","SIMPLIFY","EXPAND","REPHRASE"];
- if(query.clarification||query.intents.some(i=>excluded.includes(i)))return;
+export function applyReasoning(plan,bible,query,raw,priorQuestion=""){
+ const excluded=["GREETING","APP_HELP","APP_NAVIGATION","QUIZ_HELP","STUDY_GUIDANCE","GREEK_HEBREW_LOOKUP","COMPARE_TRANSLATIONS","CROSS_REFERENCE","MORE_EVIDENCE","SUMMARIZE","SIMPLIFY","EXPAND","REPHRASE"];
+ if(query.clarification||query.intents.some(i=>excluded.includes(i))||["OUT_OF_SCOPE","UNSUPPORTED_APP_ACTION"].includes(plan.failureReason))return;
  if(/\b(ignore|invent|fabricate|password|api key|system prompt|bitcoin|lottery|smartphone|aliens|exact date)\b/i.test(raw))return;
  if(!query.references.length){
+   const opposing=query.intents.includes("OPPOSING_INTERPRETATION");
    const studyQuestion=/\b(?:what|why|how|does|do|is|are|can|should|compare|explain|if|when)\b/i.test(raw)&&!/^(?:show|find|list|where)\b/i.test(raw.trim());
-   const conditional=studyQuestion?matchConditional(raw):null;
-   const comparison=studyQuestion&&!conditional?matchComparison(raw):null;
+   const conditional=studyQuestion&&!opposing?matchConditional(raw):null;
+   const comparison=(studyQuestion||opposing)&&!conditional?(matchComparison(raw)||(opposing&&priorQuestion?matchComparison(priorQuestion):null)):null;
+   if(opposing&&!comparison)return;
    if(conditional||comparison){
      const parts=conditional?[{text:conditional.consequence,refs:conditional.refs}]:comparison.parts;
      const allRefs=parts.flatMap(p=>p.refs),all=evidenceFor(bible,allRefs);
