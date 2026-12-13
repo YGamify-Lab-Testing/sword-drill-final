@@ -1,7 +1,7 @@
 import { AnswerPlan, ConversationState } from "../../types";
 export function compose(plan: AnswerPlan, state: ConversationState): string {
   if (plan.responseType === "greeting")
-    return "I’m S.H.A.R.P. 2.0. Ask about a passage, a Bible topic, or how to use Sword Drill. I search installed local sources and show the evidence.";
+    return "I’m S.H.A.R.P. 3.0, the local biblical reasoning engine. Ask about a passage, a relationship, a Bible topic, or Sword Drill. I connect installed sources and explain supported conclusions.";
   if (
     plan.responseType === "clarification" ||
     plan.responseType === "limitation"
