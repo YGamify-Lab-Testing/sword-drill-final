@@ -2482,10 +2482,14 @@ useEffect(() => {
   syncVerseOfDayReadState(userData);
 }, [userData.lastVerseOfDayRead, hasHydratedProgress, syncVerseOfDayReadState]);
 
-// Lock browser page zoom everywhere; GeoGuessr handles its own map pinch.
+// Allow page pinch only in Biblical Bloodlines; GeoGuessr handles map pinch internally.
 useEffect(() => {
   const viewport = document.querySelector('meta[name="viewport"]');
-  viewport?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  const allowPageZoom = currentView === 'biblical-bloodlines';
+  viewport?.setAttribute('content', allowPageZoom
+    ? 'width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover'
+    : 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+  if (allowPageZoom) return;
   const preventPinch = (event) => {
     if (event.touches?.length > 1 || event.type.startsWith('gesture')) {
       if (event.cancelable) event.preventDefault();
@@ -2500,7 +2504,7 @@ useEffect(() => {
     document.removeEventListener('gesturestart', preventPinch, options);
     document.removeEventListener('gesturechange', preventPinch, options);
   };
-}, []);
+}, [currentView]);
 
 // Check for time decay and missed day tax on app load
 useEffect(() => {
