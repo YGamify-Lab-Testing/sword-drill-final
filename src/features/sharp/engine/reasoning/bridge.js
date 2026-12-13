@@ -64,7 +64,7 @@ export function applyReasoning(plan,bible,query,raw,priorQuestion=""){
      claims.push({text:a.text,sourceIds,claimType:"TEXTUAL_SUMMARY",supportStrength});
      steps.push({rule:a.rule,kind:a.kind,conclusion:a.text,sourceIds,premises:a.facts.flatMap(f=>[f.reference,...(f.extraReferences||[])].map(reference=>({text:f.subject+" — "+f.relation+" → "+f.object,reference,scope:f.scope})))});
    }
-   if(!claims.length)return;
+   if(!claims.length){plan.responseType="limitation";plan.failureReason="INSUFFICIENT_EVIDENCE";plan.primaryClaims=[];plan.supportingEvidence=[];plan.reasoningSteps=[];plan.missingInformation=missing;plan.confidenceLevel="low";return;}
    plan.responseType="answer";delete plan.failureReason;
    plan.primaryClaims=claims;plan.supportingEvidence=[...evidence.values()];
    plan.reasoningSteps=steps;
