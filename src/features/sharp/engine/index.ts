@@ -16,6 +16,7 @@ import { compose } from "./composition";
 import { APP_RECORDS } from "../adapters/commands";
 import { missingLexicon } from "../adapters/lexicon";
 import { ANCHOR_RECORDS } from "../data/anchors";
+import { addGroundedExplanation } from "./composition/explanation";
 
 export class SharpEngine {
   state: ConversationState;
@@ -268,7 +269,7 @@ export class SharpEngine {
             : "answer";
         plan.primaryClaims = [];
         plan.confidenceLevel = "high";
-        if (intents.includes("VERSE_EXPLANATION")) {
+        if (intents.includes("VERSE_EXPLANATION") || /\b(what|why|how|does|did|is|was)\b/i.test(raw)) {
           const refs = new Set(evidence.map((r) => r.reference));
           const anchor = ANCHOR_RECORDS.find((r) =>
             r.references.some((x) => refs.has(x)),
@@ -298,7 +299,7 @@ export class SharpEngine {
                     .map((r) => r.id),
                 ],
                 claimType: "TEXTUAL_SUMMARY",
-                supportStrength: "explicit",
+                supportStrength: "editorial",
               },
             ];
           } else
@@ -354,7 +355,7 @@ export class SharpEngine {
             text: anchor.text,
             sourceIds: [anchor.id, ...scriptures.map((r) => r.id)],
             claimType: "TEXTUAL_SUMMARY",
-            supportStrength: "explicit",
+            supportStrength: "editorial",
           },
         ];
       } else {
@@ -374,6 +375,7 @@ export class SharpEngine {
           "I have no additional validated passages to show without repeating the evidence already presented. Try a narrower topic or a new reference.",
         );
     }
+    addGroundedExplanation(plan, this.retrieval.bible);
     const validated = validatePlan(plan, [...this.translations.values()]);
     const citations = validated.supportingEvidence.filter(
       (r) => r.type === "scripture",
