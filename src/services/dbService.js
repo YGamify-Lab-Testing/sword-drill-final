@@ -110,7 +110,21 @@ export const addQuizResult = async (userId, quizData) => {
 
     // RECOMPUTE totals from history (don't trust client)
     const updatedHistory = [...existingQuizHistory, signedEvent];
-    const recomputedStreak = recomputeStreakFromHistory(updatedHistory);
+    const readingDays = Object.entries(existingData.streakData || {})
+      .filter(([, day]) => day?.verseOfDayRead === true)
+      .map(([date]) => ({ correct: true, timestamp: new Date(date + 'T12:00:00').toISOString() }));
+    const lastRead = existingData.lastVerseOfDayRead;
+    const lastReadDate = typeof lastRead?.toDate === 'function' ? lastRead.toDate() : new Date(lastRead || 0);
+    if (lastRead && !isNaN(lastReadDate.getTime())) {
+      readingDays.push({ correct: true, timestamp: lastReadDate.toISOString() });
+    }
+    const recomputedStreak = recomputeStreakFromHistory([...updatedHistory, ...readingDays]);
+    // Preserve reading metadata so future quiz submissions retain every reading day.
+    for (const [date, day] of Object.entries(existingData.streakData || {})) {
+      if (day?.verseOfDayRead === true) {
+        recomputedStreak.streakData[date] = { ...day, marked: true };
+      }
+    }
     const recomputedTotalPoints = recomputeTotalPoints(updatedHistory);
 
     const updateData = {
