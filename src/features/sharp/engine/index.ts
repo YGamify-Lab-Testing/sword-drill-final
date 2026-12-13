@@ -18,6 +18,7 @@ import { missingLexicon } from "../adapters/lexicon";
 import { ANCHOR_RECORDS } from "../data/anchors";
 import { addGroundedExplanation } from "./composition/explanation";
 import { applyReasoning } from "./reasoning/bridge";
+import { mentionedPeople } from "./reasoning";
 
 export class SharpEngine {
   state: ConversationState;
@@ -413,8 +414,12 @@ export class SharpEngine {
     ) {
       if (!transform)
         this.state.lastResolvedQuestion = query.resolvedQuestion.slice(0, 600);
-      if (query.entityIds.length) this.state.activeEntityIds = query.entityIds;
-      else if (query.references.length) this.state.activeEntityIds = [];
+      if (!transform) {
+        const mentioned = mentionedPeople(query.resolvedQuestion);
+        if (mentioned.length) this.state.activeEntityIds = mentioned;
+        else if (query.entityIds.length) this.state.activeEntityIds = query.entityIds;
+        else this.state.activeEntityIds = [];
+      }
       this.state.activeDomain = validated.commandIds.length ? "app" : "bible";
       this.state.activeTopicIds = validated.supportingEvidence
         .flatMap((r) => r.topicIds)
