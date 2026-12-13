@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ArrowLeft, Heart, RotateCcw, CheckCircle, BookOpen } from 'lucide-react';
+import {profileReview,profileMastery,saveProfileReview,saveProfileAttempt} from '../services/languageProfile';
 
 const MAX_HEARTS = 5;
 
@@ -145,10 +146,8 @@ const amharicSamples = [
  ['ሌሊት','lelit','night'],['መጽሐፍ','mäṣḥaf','book']
 ];
 export function lessonStorageKey(userId,languageId,unitId){return 'language-practice-v2:'+JSON.stringify([userId||'guest',languageId,String(unitId)]);}
-export function readLanguageReview(userId,languageId,unitId){try{return JSON.parse(localStorage.getItem(lessonStorageKey(userId,languageId,unitId))||'null')||null;}catch{return null;}}
-function writeReview(userId,languageId,unitId,accuracy){
- try{const prior=readLanguageReview(userId,languageId,unitId);const level=accuracy>=90?Math.min(5,(prior?.level||0)+1):accuracy>=80?Math.max(1,prior?.level||0):0;const days=[1,1,3,7,14,30][level];localStorage.setItem(lessonStorageKey(userId,languageId,unitId),JSON.stringify({level,accuracy,reviewAt:Date.now()+days*86400000,completedAt:Date.now()}));}catch{}
-}
+export function readLanguageReview(userId,languageId,unitId){return profileReview(userId,languageId,unitId);}
+function writeReview(userId,languageId,unitId,accuracy){saveProfileReview(userId,languageId,unitId,accuracy);}
 function letterItems(unit,id){
  if(Array.isArray(unit.letters)&&unit.letters.length)return unit.letters.filter(l=>l.char&&l.name);
  if(!/alphabet|script|fidel|pronunciation|letter forms/i.test(unit.title||''))return [];
@@ -349,14 +348,8 @@ export function skillFor(step){
  if(/character|final form/i.test(step.prompt||'')||(step.type==='match'&&step.left?.every(x=>Array.from(x).length===1)))return 'alphabet';
  return /check your understanding/i.test(step.prompt||'')?'grammar':'vocabulary';
 }
-const masteryKey=(uid,id)=>'language-mastery-v1:'+JSON.stringify([uid||'guest',id]);
-export function readLanguageMastery(uid,id){try{return JSON.parse(localStorage.getItem(masteryKey(uid,id))||'{}')||{};}catch{return {};}}
-export function mergeSkillResult(data,skill,correct){
- const old=data[skill]||{attempts:0,correct:0,recent:[]};
- const recent=[...(Array.isArray(old.recent)?old.recent:[]),correct?1:0].slice(-30);
- return {...data,[skill]:{attempts:(Number(old.attempts)||0)+1,correct:(Number(old.correct)||0)+(correct?1:0),recent,lastPracticed:Date.now()}};
-}
-function recordSkill(uid,id,skill,correct){try{const next=mergeSkillResult(readLanguageMastery(uid,id),skill,correct);localStorage.setItem(masteryKey(uid,id),JSON.stringify(next));}catch{}}
+export function readLanguageMastery(uid,id){return profileMastery(uid,id);}
+function recordSkill(uid,id,skill,correct){saveProfileAttempt(uid,id,skill,correct);}
 export function skillAccuracy(record){return record?.recent?.length?Math.round(record.recent.reduce((a,b)=>a+b,0)/record.recent.length*100):null;}
 
 const isExercise = s=>['select','type','match','sentence','table'].includes(s?.type);
