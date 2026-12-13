@@ -1,0 +1,41 @@
+name: SHARP expansion validation
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/sharp-3-expansion"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run sharp:typecheck
+      - name: Unit tests
+        run: npm run sharp:test
+      - name: Benchmark
+        if: ${{ !cancelled() }}
+        run: npm run sharp:benchmark
+      - name: Production build
+        if: ${{ !cancelled() }}
+        run: npm run build
+      - name: Browser dependencies
+        if: ${{ !cancelled() }}
+        run: npx playwright install --with-deps chromium
+      - name: Browser integration
+        if: ${{ !cancelled() }}
+        run: npm run sharp:browser
+      - name: Save benchmark report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sharp-benchmark
+          path: docs/sharp/benchmark-results.json
+          if-no-files-found: warn
