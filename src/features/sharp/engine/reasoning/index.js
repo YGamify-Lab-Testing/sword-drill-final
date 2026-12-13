@@ -85,7 +85,7 @@ export function analyzeQuestion(question){
  ||match(/^(?:who|what) (?:were|are|was|is) (?:the )?(parents?|children|sons|siblings|brothers|sisters|spouse|wife|husband) of (.+)$/,(r,e)=>one(e,x=>familyList(r,x)))
  ||match(/^(?:who|what) (?:were|are|was|is) (.+?)'s (parents?|children|sons|siblings|brothers|sisters|spouse|wife|husband)$/,(e,r)=>one(e,x=>familyList(r,x)))
  ||match(/^who (?:was|is) (?:the )?(father|mother) of (.+)$/,(r,e)=>one(e,x=>genderedParent(r,x)))
- ||match(/^who (?:was|is) (.+?)'s (father|mother)$/,(e,r)=>one(e,x=>genderedParent(r,x)))
+ ||match(/^who (?:was|is) (.+?)(?:'s|')? (father|mother)$/,(e,r)=>one(e,x=>genderedParent(r,x)))
  ||match(/^where (?:was|is) (.+?) (born|raised|called)$/,(e,r)=>one(e,x=>directList(x,{born:"bornAt",raised:"raisedAt",called:"calledAt"}[r],false,(n,v)=>n+" is recorded as "+r+" at "+v+".")))
  ||match(/^who (?:succeeded|replaced|came after) (.+)$/,(e)=>one(e,x=>directList(x,"succeeded",true,(n,v)=>v+" is recorded as succeeding "+n+".")))
  ||match(/^who (?:was|is) (.+)$/,(e)=>one(e,x=>by("role",x).length?directList(x,"role",false,(n,v)=>n+" is identified in the biblical account as "+v+"."):null))
@@ -119,6 +119,6 @@ export function decomposeQuestion(q){
 }
 export function answerReasoning(q){
  const parts=decomposeQuestion(q),answers=parts.map(analyzeQuestion);
- return answers.every(Boolean)?answers:null;
+ return answers.some(Boolean)?answers.map((a,i)=>a||({text:"I could not resolve this part of the question from the installed rules: "+parts[i],facts:[],rule:"unsupported-subquestion",kind:"insufficient"})):null;
 }
 export function passageContext(reference){const row=CONTEXTS.find(x=>x[0]===reference);return row?{text:row[1],references:row.slice(2)}:null;}
