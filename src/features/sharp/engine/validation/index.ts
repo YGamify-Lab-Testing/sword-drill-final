@@ -16,7 +16,7 @@ export function validatePlan(
     ...plan,
     supportingEvidence: evidence,
     primaryClaims,
-    confidenceLevel: primaryClaims.length ? "high" : plan.confidenceLevel,
+    confidenceLevel: primaryClaims.some(c => c.supportStrength === "limited") ? "low" : primaryClaims.some(c => c.supportStrength === "editorial") ? "medium" : primaryClaims.length ? "high" : plan.confidenceLevel,
   };
 }
 export function fingerprint(plan: AnswerPlan): string {
