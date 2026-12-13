@@ -17,6 +17,7 @@ import { APP_RECORDS } from "../adapters/commands";
 import { missingLexicon } from "../adapters/lexicon";
 import { ANCHOR_RECORDS } from "../data/anchors";
 import { addGroundedExplanation } from "./composition/explanation";
+import { applyReasoning } from "./reasoning/bridge";
 
 export class SharpEngine {
   state: ConversationState;
@@ -375,6 +376,7 @@ export class SharpEngine {
           "I have no additional validated passages to show without repeating the evidence already presented. Try a narrower topic or a new reference.",
         );
     }
+    applyReasoning(plan, this.retrieval.bible, query, raw);
     addGroundedExplanation(plan, this.retrieval.bible);
     const validated = validatePlan(plan, [...this.translations.values()]);
     const citations = validated.supportingEvidence.filter(
