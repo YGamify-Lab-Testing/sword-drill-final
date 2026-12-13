@@ -1,5 +1,6 @@
 import {answerReasoning,passageContext} from "./index";
 import {parseReferences} from "../retrieval/references";
+import {matchComparison,matchConditional} from "../../data/reasoningStudies";
 
 function checkedVerses(bible,reference){
  const parsed=parseReferences(reference);
@@ -20,6 +21,24 @@ export function applyReasoning(plan,bible,query,raw){
  if(query.clarification||query.intents.some(i=>excluded.includes(i)))return;
  if(/\b(ignore|invent|fabricate|password|api key|system prompt|bitcoin|lottery|smartphone|aliens|exact date)\b/i.test(raw))return;
  if(!query.references.length){
+   const studyQuestion=/\b(?:what|why|how|does|do|is|are|can|should|compare|explain|if|when)\b/i.test(raw)&&!/^(?:show|find|list|where)\b/i.test(raw.trim());
+   const conditional=studyQuestion?matchConditional(raw):null;
+   const comparison=studyQuestion&&!conditional?matchComparison(raw):null;
+   if(conditional||comparison){
+     const parts=conditional?[{text:conditional.consequence,refs:conditional.refs}]:comparison.parts;
+     const allRefs=parts.flatMap(p=>p.refs),all=evidenceFor(bible,allRefs);
+     if(all){
+       const claims=parts.map(p=>({text:p.text,sourceIds:evidenceFor(bible,p.refs).map(v=>v.id),claimType:"TEXTUAL_SUMMARY",supportStrength:"editorial"}));
+       const conclusion=conditional?"The stated condition is: "+conditional.condition+". The passage supports the stated response, not an unlimited promise outside its context.":comparison.conclusion;
+       const ids=all.map(v=>v.id);
+       claims.push({text:conclusion,sourceIds:ids,claimType:"INTERPRETATION",supportStrength:"editorial"});
+       plan.primaryClaims=claims;plan.supportingEvidence=all;
+       plan.reasoningSteps=[{rule:conditional?"conditional-reading":"contextual-comparison",kind:"editorial",conclusion,sourceIds:ids,premises:parts.flatMap(p=>p.refs.map(reference=>({text:p.text,reference,scope:"textual study note"})))}];
+       plan.responseType="answer";delete plan.failureReason;plan.missingInformation=[];
+       plan.interpretiveQualifications=comparison?[comparison.qualification]:[];
+       plan.confidenceLevel="medium";return;
+     }
+   }
    const answers=answerReasoning(query.resolvedQuestion);
    if(!answers)return;
    // Retain richer existing editorial biography for simple single-subject questions.
