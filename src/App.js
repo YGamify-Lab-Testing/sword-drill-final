@@ -1691,7 +1691,8 @@ const SwordDrillApp = () => {
     setPullDistance(0);
     if (ready) {
       setPullRefreshing(true);
-      window.location.reload();
+      // Allow the loading indicator to paint before starting navigation.
+      window.setTimeout(() => window.location.reload(), 400);
     }
   };
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -9773,8 +9774,13 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       onTouchCancel={() => { pullStart.current = null; setPullDistance(0); }}
     >
       {(pullDistance > 8 || pullRefreshing) && (
-        <div role="status" className="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] bg-slate-900 text-amber-300 border border-amber-500 rounded-full px-4 py-2 shadow-lg text-sm pointer-events-none">
-          {pullRefreshing ? 'Refreshing…' : pullDistance >= 65 ? 'Release to refresh' : 'Pull down to refresh'}
+        <div role="status" aria-live="polite" className="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] bg-slate-900 text-amber-300 border border-amber-500 rounded-full px-4 py-2 shadow-lg text-sm pointer-events-none flex items-center gap-2">
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" className={pullRefreshing ? 'animate-spin shrink-0' : 'shrink-0'} style={pullRefreshing ? undefined : { transform: 'rotate(' + Math.min(360, pullDistance * 5) + 'deg)' }}>
+            {Array.from({ length: 12 }, (_, i) => (
+              <line key={i} x1="12" y1="2" x2="12" y2="6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity={(i + 1) / 12} transform={'rotate(' + (i * 30) + ' 12 12)'} />
+            ))}
+          </svg>
+          <span>{pullRefreshing ? 'Refreshing…' : pullDistance >= 65 ? 'Release to refresh' : 'Pull down to refresh'}</span>
         </div>
       )}
       <CorrectToast points={toastPoints} show={showCorrectToast} />
