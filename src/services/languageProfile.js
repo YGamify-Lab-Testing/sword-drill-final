@@ -7,7 +7,7 @@ const localKey=uid=>'language-cloud-v1:'+JSON.stringify(uid||'guest');
 const cache=new Map(),listeners=new Map(),sessions=new Map();
 const account=uid=>uid||'guest';
 const safeRead=key=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}};
-const identifier=()=>globalThis.crypto?.randomUUID?.()||'device-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+const identifier=()=>(typeof window!=='undefined'&&window.crypto?.randomUUID?.())||'device-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
 const notify=uid=>{for(const fn of listeners.get(account(uid))||[])fn();};
 function persist(uid,state){cache.set(account(uid),state);try{localStorage.setItem(localKey(uid),JSON.stringify({id:state.id,profile:state.profile,ack:state.ack}));state.durable=true;}catch{state.durable=false;}return state;}
 function migrate(uid){
