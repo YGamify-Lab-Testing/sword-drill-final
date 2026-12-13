@@ -1,0 +1,43 @@
+[
+  {
+    "id": "historical-cyrus-cylinder",
+    "claim": "The Cyrus Cylinder is a Babylonian foundation inscription commemorating restoration under Cyrus; it is not a direct quotation of the decree in Ezra.",
+    "source": "Encyclopaedia Iranica, Cyrus IV",
+    "url": "https://www.iranicaonline.org/articles/cyrus-iv/",
+    "relatedRefs": [
+      "Ezra 1:1-4"
+    ],
+    "reviewStatus": "pending"
+  },
+  {
+    "id": "historical-sennacherib-prism",
+    "claim": "An Akkadian prism in the Israel Museum dated to 691 BCE describes Sennacherib's campaign in Judah in 701 BCE during Hezekiah's reign.",
+    "source": "Israel Museum, Sennacherib Prism, IMJ 71.72.249",
+    "url": "https://www.imj.org.il/en/exhibitions/special-display-assyrian-campaign-judah-told-sennacherib-prism",
+    "relatedRefs": [
+      "2 Kings 18:13",
+      "Isaiah 36:1"
+    ],
+    "reviewStatus": "pending"
+  },
+  {
+    "id": "historical-house-of-david",
+    "claim": "The Israel Museum identifies the House of David in an ancient commemorative inscription; this is evidence for a dynastic designation, not a verification of every account about David.",
+    "source": "Israel Museum, Archaeology of the Land of Israel",
+    "url": "https://www.imj.org.il/en/node/130",
+    "relatedRefs": [
+      "2 Samuel 7:16"
+    ],
+    "reviewStatus": "pending"
+  },
+  {
+    "id": "historical-heliodorus-stele",
+    "claim": "The Israel Museum presents the Heliodorus Stele as evidence relevant to the Hellenistic administration of the region and the historical context of 2 Maccabees.",
+    "source": "Israel Museum, Heliodorus Stele",
+    "url": "https://www.imj.org.il/en/exhibitions/heliodorus-stele",
+    "relatedRefs": [
+      "2 Maccabees 3"
+    ],
+    "reviewStatus": "pending"
+  }
+]
