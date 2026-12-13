@@ -378,7 +378,7 @@ export class SharpEngine {
           "I have no additional validated passages to show without repeating the evidence already presented. Try a narrower topic or a new reference.",
         );
     }
-    applyReasoning(plan, this.retrieval.bible, query, raw);
+    applyReasoning(plan, this.retrieval.bible, query, raw, this.state.lastResolvedQuestion);
     applyLexicalAlignment(plan, this.retrieval.bible, this.lexicon, query, raw);
     addGroundedExplanation(plan, this.retrieval.bible);
     const validated = validatePlan(plan, [...this.translations.values()]);
