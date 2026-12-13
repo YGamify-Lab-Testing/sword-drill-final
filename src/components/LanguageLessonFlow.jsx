@@ -339,13 +339,33 @@ export function buildSteps(unit,languageId){
  }
  return steps.map((s,i)=>({...s,id:i}));
 }
+
+export const LANGUAGE_SKILLS={alphabet:'Script recognition',vocabulary:'Vocabulary',grammar:'Grammar',sentence:'Sentence construction',morphology:'Morphological parsing',forms:'Conjugation & declension',reading:'Reading comprehension'};
+export function skillFor(step){
+ if(step.skill)return step.skill;
+ if(step.grammar)return 'grammar';
+ if(step.type==='sentence')return 'sentence';
+ if(step.type==='type')return 'vocabulary';
+ if(/character|final form/i.test(step.prompt||'')||(step.type==='match'&&step.left?.every(x=>Array.from(x).length===1)))return 'alphabet';
+ return /check your understanding/i.test(step.prompt||'')?'grammar':'vocabulary';
+}
+const masteryKey=(uid,id)=>'language-mastery-v1:'+JSON.stringify([uid||'guest',id]);
+export function readLanguageMastery(uid,id){try{return JSON.parse(localStorage.getItem(masteryKey(uid,id))||'{}')||{};}catch{return {};}}
+export function mergeSkillResult(data,skill,correct){
+ const old=data[skill]||{attempts:0,correct:0,recent:[]};
+ const recent=[...(Array.isArray(old.recent)?old.recent:[]),correct?1:0].slice(-30);
+ return {...data,[skill]:{attempts:(Number(old.attempts)||0)+1,correct:(Number(old.correct)||0)+(correct?1:0),recent,lastPracticed:Date.now()}};
+}
+function recordSkill(uid,id,skill,correct){try{const next=mergeSkillResult(readLanguageMastery(uid,id),skill,correct);localStorage.setItem(masteryKey(uid,id),JSON.stringify(next));}catch{}}
+export function skillAccuracy(record){return record?.recent?.length?Math.round(record.recent.reduce((a,b)=>a+b,0)/record.recent.length*100):null;}
+
 const isExercise = s=>['select','type','match','sentence','table'].includes(s?.type);
 const direction = value => /[\u0590-\u05ff\u{10900}-\u{1091f}]/u.test(value||'')?'rtl':'auto';
 const field = 'w-full rounded-xl p-3 border-2 text-white bg-slate-800 border-slate-600';
 const action = 'w-full rounded-xl p-3 font-bold bg-emerald-500 text-slate-950 disabled:opacity-40';
 const dayText = t=>new Date(t).toLocaleDateString();
-export default function LanguageLessonFlow({unit,languageId,onComplete,onBack,userId,reviewOnly=false}){
- const original=useMemo(()=>{const steps=buildSteps(unit,languageId);return reviewOnly?steps.filter(isExercise):steps;},[unit,languageId,reviewOnly]);
+export default function LanguageLessonFlow({unit,languageId,onComplete,onBack,userId,reviewOnly=false,focusSkill=null}){
+ const original=useMemo(()=>{const steps=buildSteps(unit,languageId);return focusSkill?steps.filter(x=>isExercise(x)&&skillFor(x)===focusSkill):reviewOnly?steps.filter(isExercise):steps;},[unit,languageId,reviewOnly,focusSkill]);
  const [queue,setQueue]=useState(()=>original),[idx,setIdx]=useState(0),[hearts,setHearts]=useState(MAX_HEARTS),[selection,setSelection]=useState(''),[typed,setTyped]=useState(''),[pairs,setPairs]=useState({}),[left,setLeft]=useState(null),[feedback,setFeedback]=useState(null),[attempts,setAttempts]=useState(0),[firstCorrect,setFirstCorrect]=useState(0),[firstCount,setFirstCount]=useState(0),[cleared,setCleared]=useState(false),[checkpoint,setCheckpoint]=useState(false);
  const [sentenceTiles,setSentenceTiles]=useState([]);
  const attempted=useRef(new Set()),locked=useRef(false),completeOnce=useRef(false);
@@ -358,11 +378,11 @@ export default function LanguageLessonFlow({unit,languageId,onComplete,onBack,us
    if(locked.current||!isExercise(step))return;
    const correct=step.type==='sentence'?sentenceMatches(step.tiles,sentenceTiles,step.answer):['match','table'].includes(step.type)?tableMatches(step.answer,pairs):norm(step.type==='type'?typed:selection)===norm(step.answer);
    locked.current=true;setFeedback(correct);setAttempts(n=>n+1);
-   if(!attempted.current.has(step.id)){attempted.current.add(step.id);setFirstCount(n=>n+1);if(correct)setFirstCorrect(n=>n+1);}
+   if(!attempted.current.has(step.id)){attempted.current.add(step.id);recordSkill(userId,languageId,skillFor(step),correct);setFirstCount(n=>n+1);if(correct)setFirstCorrect(n=>n+1);}
    if(!correct){setHearts(h=>Math.max(0,h-1));setQueue(q=>[...q,{...step,options:step.options?shuffle(step.options):undefined,right:step.right?shuffle(step.right):undefined,tiles:step.tiles?sentenceOrder(step.tiles):undefined,retry:true}]);}
  };
  const recover=()=>{setHearts(MAX_HEARTS);advance();};
- useEffect(()=>{if(done&&exerciseCount>0&&!completeOnce.current){completeOnce.current=true;writeReview(userId,languageId,unit.id,accuracy);setCleared(true);}},[done,exerciseCount,userId,languageId,unit.id,accuracy]);
+ useEffect(()=>{if(done&&exerciseCount>0&&!completeOnce.current){completeOnce.current=true;if(!focusSkill)writeReview(userId,languageId,unit.id,accuracy);setCleared(true);}},[done,exerciseCount,userId,languageId,unit.id,accuracy,focusSkill]);
  const prior=readLanguageReview(userId,languageId,unit.id);
  const ready=step?.type==='sentence'?sentenceTiles.length===step.wordCount:['match','table'].includes(step?.type)?Object.keys(pairs).length===step.left.length:step?.type==='type'?!!typed.trim():!!selection;
  const pickRight=value=>{if(left===null||feedback!==null)return;setPairs(prev=>{const n={...prev};Object.keys(n).forEach(k=>{if(n[k]===value)delete n[k];});n[left]=value;return n;});setLeft(null);};
@@ -372,7 +392,7 @@ export default function LanguageLessonFlow({unit,languageId,onComplete,onBack,us
    <div className="flex items-center gap-3"><button onClick={onBack} aria-label="Back to course" className="p-2 text-slate-300"><ArrowLeft size={22}/></button><div className="flex-1"><div className="text-xs text-slate-400 mb-1">{unit.title} · {Math.min(idx,queue.length)}/{queue.length}</div><div role="progressbar" aria-valuenow={queue.length?Math.round(idx/queue.length*100):0} aria-valuemin={0} aria-valuemax={100} className="h-3 rounded-full bg-slate-700 overflow-hidden"><div className="h-full bg-emerald-500 transition-all" style={{width:(queue.length?idx/queue.length*100:0)+'%'}}/></div></div><div className="flex gap-1 items-center text-red-400"><Heart size={21} fill="currentColor"/><b>{hearts}</b></div></div>
   </header>
   <main className="p-4 sm:p-6 flex-1 space-y-4">
-  {done?<div className="text-center space-y-4 py-6"><CheckCircle size={52} className="mx-auto text-emerald-400"/><h2 className="text-3xl font-bold">{exerciseCount?'Practice complete!':'Study complete'}</h2><p className="text-slate-300">{exerciseCount?firstCorrect+'/'+firstCount+' first-try correct · '+accuracy+'% accuracy · '+attempts+' attempts':'No graded practice items were available for this unit.'}</p>{cleared&&prior?.reviewAt&&<p className="text-emerald-300">Next suggested review: {dayText(prior.reviewAt)}</p>}<button onClick={onComplete} className={action}>{reviewOnly?'Back to course':'Take unit quiz'}</button><button onClick={restart} className={field}><RotateCcw size={16} className="inline mr-2"/>Practice again</button></div>:
+  {done?<div className="text-center space-y-4 py-6"><CheckCircle size={52} className="mx-auto text-emerald-400"/><h2 className="text-3xl font-bold">{exerciseCount?'Practice complete!':'Study complete'}</h2><p className="text-slate-300">{exerciseCount?firstCorrect+'/'+firstCount+' first-try correct · '+accuracy+'% accuracy · '+attempts+' attempts':'No graded practice items were available for this unit.'}</p>{cleared&&!focusSkill&&prior?.reviewAt&&<p className="text-emerald-300">Next suggested review: {dayText(prior.reviewAt)}</p>}<button onClick={onComplete} className={action}>{reviewOnly?'Back to course':'Take unit quiz'}</button><button onClick={restart} className={field}><RotateCcw size={16} className="inline mr-2"/>Practice again</button></div>:
   checkpoint?<div className="space-y-4 text-center py-8"><BookOpen size={40} className="mx-auto text-emerald-400"/><h2 className="text-xl font-bold">Practice checkpoint</h2><p className="text-slate-300">{idx} activities complete. Take a short break or keep going.</p><button onClick={()=>setCheckpoint(false)} className={action}>Continue lesson</button></div>:
   <>
    {step.retry&&<p className="text-amber-300 text-sm font-bold">Mistake review · try this again</p>}
