@@ -272,36 +272,28 @@ export const purchaseUnlockable = async (userId, unlockableId, pointsCost, talen
  */
 export const recordVerseOfDayRead = async (userId) => {
   try {
-    const userDoc = await getDoc(doc(db, 'userProgress', userId));
-    const existingData = userDoc.data() || {};
-    const rawLastRead = existingData.lastVerseOfDayRead || 0;
-    const lastRead = typeof rawLastRead?.toMillis === 'function'
-      ? rawLastRead.toMillis()
-      : rawLastRead;
-
-    // Validate cooldown
-    const validation = validateCooldown(lastRead, RATE_LIMITS.VERSE_OF_DAY_COOLDOWN);
-
-    if (!validation.valid) {
-      return {
-        success: false,
-        error: validation.error,
-        cooldownRemaining: validation.cooldownRemaining
-      };
-    }
-
-    // Record timestamp
-    await updateDoc(doc(db, 'userProgress', userId), {
-      lastVerseOfDayRead: serverTimestamp()
+    return await runTransaction(db, async tx => {
+      const ref = doc(db, 'userProgress', userId);
+      const snapshot = await tx.get(ref);
+      const data = snapshot.data() || {};
+      const today = dayKey();
+      const lastRead = data.lastVerseOfDayRead;
+      const priorDay = lastRead ? dayKey(lastRead) : null;
+      const days = mergeStreakData(data.streakData, streakFromHistory(data.quizHistory || []),
+        priorDay ? { [priorDay]: { marked: true, verseOfDayRead: true } } : {},
+        { [today]: { marked: true, verseOfDayRead: true } });
+      const currentStreak = countStreak(days);
+      tx.update(ref, { streakData: days, currentStreak,
+        longestStreak: Math.max(data.longestStreak || 0, longestStreak(days)),
+        lastActiveDate: serverTimestamp(),
+        ...(priorDay === today ? {} : { lastVerseOfDayRead: serverTimestamp() }) });
+      return { success: true, currentStreak, streakData: days };
     });
-
-    return { success: true };
   } catch (error) {
     console.error('[dbService] Verse-of-day record FAILED:', error);
     return { success: false, error: error.message };
   }
 };
-
 
 // Save geography rewards atomically, preserving previously spent points.
 export const saveGeoExpedition = async (userId, result, localDays) => {
