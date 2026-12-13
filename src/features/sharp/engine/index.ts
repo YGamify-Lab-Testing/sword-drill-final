@@ -19,6 +19,7 @@ import { ANCHOR_RECORDS } from "../data/anchors";
 import { addGroundedExplanation } from "./composition/explanation";
 import { applyReasoning } from "./reasoning/bridge";
 import { mentionedPeople } from "./reasoning";
+import { applyLexicalAlignment } from "./reasoning/lexical";
 
 export class SharpEngine {
   state: ConversationState;
@@ -378,6 +379,7 @@ export class SharpEngine {
         );
     }
     applyReasoning(plan, this.retrieval.bible, query, raw);
+    applyLexicalAlignment(plan, this.retrieval.bible, this.lexicon, query, raw);
     addGroundedExplanation(plan, this.retrieval.bible);
     const validated = validatePlan(plan, [...this.translations.values()]);
     const citations = validated.supportingEvidence.filter(
