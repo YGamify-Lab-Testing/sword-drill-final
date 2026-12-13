@@ -18,7 +18,7 @@ export function addGroundedExplanation(plan: AnswerPlan,bible: BibleRepository):
   if(!["answer","search"].includes(plan.responseType)||plan.primaryClaims.length||!explanatory.test(plan.resolvedQuestion))return;
   if(plan.userIntent.some(i=>["MORE_EVIDENCE","CROSS_REFERENCE","COMPARE_TRANSLATIONS","GREEK_HEBREW_LOOKUP"].includes(i)))return;
   const passages=plan.supportingEvidence.filter((r):r is Scripture=>r.type==="scripture"&&bible.validate(r as Scripture));
-  const topic=matchEditorialTopic(plan.resolvedQuestion,TOPICS);
+  const topic=plan.userIntent.includes("VERSE_LOOKUP")?undefined:matchEditorialTopic(plan.resolvedQuestion,TOPICS);
   if(topic){
     const groups=topic.references.map(ref=>parseReferences(ref).flatMap(p=>bible.get(p)).filter(v=>bible.validate(v)));
     const sources: Scripture[]=[];
