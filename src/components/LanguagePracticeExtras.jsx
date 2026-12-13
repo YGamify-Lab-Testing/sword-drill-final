@@ -1,19 +1,21 @@
 
 import React,{useState,useEffect,useRef} from 'react';
 import { vocabularyForLanguage, removeVocabulary } from '../services/languageVocabulary';
+import {useLanguageProfile} from '../services/languageProfile';
 const button='px-3 py-2 rounded-lg bg-slate-700 text-white font-semibold disabled:opacity-40';
 export function SavedVocabulary({userId,languageId}){
- const [rows,setRows]=useState(()=>vocabularyForLanguage(userId,languageId));
+ const cloud=useLanguageProfile(userId);
+ const rows=vocabularyForLanguage(userId,languageId);
  const [index,setIndex]=useState(0),[revealed,setRevealed]=useState(false);
- useEffect(()=>{setRows(vocabularyForLanguage(userId,languageId));setIndex(0);setRevealed(false);},[userId,languageId]);
+ useEffect(()=>{setIndex(0);setRevealed(false);},[userId,languageId]);
  if(!rows.length)return null;
  const card=rows[index%rows.length];
  const next=()=>{setIndex(i=>(i+1)%rows.length);setRevealed(false);};
  return <section className="rounded-xl bg-slate-800 border border-emerald-600/40 p-4 space-y-3">
  <div className="flex justify-between gap-2"><h3 className="font-bold text-emerald-300">Bible Reader vocabulary</h3><span className="text-xs text-slate-400">{index%rows.length+1}/{rows.length}</span></div>
- <p className="text-xs text-slate-400">Recall the dictionary gloss, then flip the card. Saved words are local to this device and account.</p>
+ <p className="text-xs text-slate-400">Recall the dictionary gloss, then flip the card. {cloud.signedIn ? 'Saved words sync across signed-in devices.' : 'Guest words are saved on this device.'}</p>
  <button className="w-full min-h-[100px] rounded-xl bg-slate-900 p-3 text-white" onClick={()=>setRevealed(r=>!r)}><span dir="auto" className="block text-3xl font-serif">{card.lemma}</span><span className="block text-xs mt-2 text-slate-400">{card.code} · {revealed?'Tap to hide':'Tap to reveal'}</span>{revealed&&<span className="block mt-3 text-sm">{card.translit} — {card.definition}</span>}</button>
- <div className="flex gap-2"><button className={button+' flex-1'} onClick={next}>Next word</button><button className={button} onClick={()=>{if(removeVocabulary(userId,card.code)){setRows(vocabularyForLanguage(userId,languageId));setIndex(0);setRevealed(false);}}}>Remove</button></div>
+ <div className="flex gap-2"><button className={button+' flex-1'} onClick={next}>Next word</button><button className={button} onClick={()=>{if(removeVocabulary(userId,card.code)){setIndex(0);setRevealed(false);}}}>Remove</button></div>
  </section>;
 }
 const alphabets={
