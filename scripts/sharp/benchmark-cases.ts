@@ -6,6 +6,7 @@ export interface BenchmarkCase {
   expectedRefs?: string[];
   expectedIntent?: string;
   abstain?: boolean;
+  expectedAnswerTerms?: string[];
 }
 const books = [
   "Genesis",
@@ -291,4 +292,24 @@ followups.forEach(([setup, question, expectedRefs], i) =>
     question,
   }),
 );
+
+import { FACT_DRAFTS } from "./fact-review-drafts";
+// Separate factual probes from exact-reference stress tests. Draft questions are
+// provisional gold labels until an independent reviewer approves them.
+for (const f of FACT_DRAFTS) {
+  cases.push({id: f.id+"-natural",category:"fact candidate (unreviewed)",question:f.question,expectedRefs:[f.reference],expectedAnswerTerms:[f.answer]});
+  cases.push({id: f.id+"-grounded",category:"fact candidate with supplied evidence",question:f.question+" Use "+f.reference+".",expectedRefs:[f.reference],expectedAnswerTerms:[f.answer]});
+}
+// Round-robin chapter coverage, excluding the chapter-one verses already tested.
+const chapterCounts = [50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22];
+let extra = 0;
+for (let chapter=2; chapter<=150 && cases.length<1000; chapter++) {
+  for (let i=0;i<books.length && cases.length<1000;i++) {
+    if(chapter>chapterCounts[i]) continue;
+    const ref=books[i].replace("1Thessalonians","1 Thessalonians")+" "+chapter+":1";
+    cases.push({id:"chapter-stress-"+(++extra),category:"chapter reference stress",question:"Show "+ref,expectedRefs:[ref],expectedIntent:"VERSE_LOOKUP"});
+  }
+}
+if(cases.length!==1000 || new Set(cases.map(c=>c.id)).size!==1000 || new Set(cases.map(c=>JSON.stringify([c.setup||[],c.question]))).size!==1000) throw Error("Benchmark must contain 1000 distinct cases");
+
 export const BENCHMARK_CASES = cases;
