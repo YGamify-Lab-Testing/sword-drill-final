@@ -91,7 +91,7 @@ export interface Claim {
   text: string;
   sourceIds: string[];
   claimType: ClaimType;
-  supportStrength: "explicit" | "editorial" | "limited";
+  supportStrength: "explicit" | "editorial" | "limited" | "deductive";
   interpretationId?: string;
 }
 export interface GraphEdge {
@@ -120,7 +120,15 @@ export interface QueryPlan {
   translation: string;
   compareTranslations: string[];
 }
+export interface ReasoningStep {
+  rule: string;
+  kind: string;
+  conclusion: string;
+  sourceIds: string[];
+  premises: {text:string;reference:string;scope:string}[];
+}
 export interface AnswerPlan {
+  reasoningSteps?: ReasoningStep[];
   responseType:
     | "answer"
     | "search"
