@@ -37,7 +37,7 @@ export function resolveContext(
   const explicitSubject =
     /\b(moses|paul|jesus|abraham|david|peter|judas|mary)\b/i.exec(query)?.[1];
   if (
-    /\b(other john|which john|who (is|was) john)\b/i.test(query) ||
+    /\b(other john|which john)\b/i.test(query) || /^who (is|was) john\??$/i.test(query) ||
     /^john\??$/i.test(query)
   )
     return {
@@ -51,7 +51,7 @@ export function resolveContext(
     return {
       question: query.replace(
         /\b(he|him|his|she|her)\b/gi,
-        state.activeEntityIds[0],
+        (pronoun) => /^(his|her)$/i.test(pronoun) ? state.activeEntityIds[0] + "\'s" : state.activeEntityIds[0],
       ),
     };
   }
