@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
-import BibleReader, { parseBibleReference } from './BibleReader';
+import BibleReader, { parseBibleReference, normalizeSpokenReference } from './BibleReader';
 import exodus from '../../public/bible/kjv/Exodus.json';
 
 const books = [
@@ -41,4 +41,15 @@ describe('parseBibleReference', () => {
       expect(parseBibleReference(reference, books)).toBeNull();
     }
   );
+});
+
+
+test.each([
+ ['John chapter three verse sixteen', 'john 3:16'],
+ ['First Corinthians thirteen four through seven', '1 corinthians 13:4-7'],
+ ['Psalm one hundred and nineteen verse one hundred five', 'psalm 119:105'],
+ ['John 3 16', 'john 3:16'],
+ ['Song of Solomon chapter two verse one', 'song of solomon 2:1']
+])('normalizes spoken reference %s', (spoken, expected) => {
+ expect(normalizeSpokenReference(spoken)).toBe(expected);
 });
