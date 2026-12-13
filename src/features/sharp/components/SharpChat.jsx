@@ -312,7 +312,9 @@ export default function SharpChat({
             <div className="sharp2-speaker">
               {message.role === "user" ? "You" : "S.H.A.R.P. 2.0"}
             </div>
+            {message.role === "assistant" && message.plan?.primaryClaims?.length > 0 && <h3 className="sharp2-answer-heading">Explanation</h3>}
             <div className="sharp2-response">{message.text}</div>
+            {message.citations?.length > 0 && <h3 className="sharp2-answer-heading sharp2-evidence-heading">{message.plan?.responseType === "limitation" ? "Related passages for further study" : "Supporting Scripture"}</h3>}
             {message.citations?.map((c) => (
               <blockquote className="sharp2-verse" key={c.id}>
                 <p>{c.text}</p>
