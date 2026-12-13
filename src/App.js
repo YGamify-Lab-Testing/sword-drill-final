@@ -10626,6 +10626,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               <span>Back to Home</span>
             </button>
             <BibleReader
+              userId={currentUser?.uid}
               selectedTranslation={sharpReaderTranslation || userData.selectedTranslation}
               initialReference={pendingReference}
               userData={userData}
