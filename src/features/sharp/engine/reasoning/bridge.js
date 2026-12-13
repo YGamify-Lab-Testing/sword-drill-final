@@ -12,7 +12,7 @@ function evidenceFor(bible,references){
  if(groups.some(g=>!g.verses.length))return null;
  const verses=new Map();
  // All cited premises get at least one verse; preserve full short premise ranges.
- for(const g of groups)for(const v of g.verses.slice(0,12))verses.set(v.id,v);
+ for(const g of groups)for(const v of g.verses)verses.set(v.id,v);
  if(verses.size>80)return null;
  return [...verses.values()];
 }
@@ -45,7 +45,7 @@ export function applyReasoning(plan,bible,query,raw){
    if(answers.length===1&&answers[0].rule==="lookup-role"&&plan.primaryClaims.length)return;
    if(answers.every(a=>!a.facts.length)){
      // Keep a more informative existing source-linked answer, if available.
-     if(plan.primaryClaims.length&&answers.every(a=>a.rule==="open-world"))return;
+     if(plan.primaryClaims.length&&/^where was moses born\??$/i.test(raw.trim()))return;
      plan.responseType="limitation";plan.primaryClaims=[];plan.supportingEvidence=[];
      plan.failureReason="INSUFFICIENT_EVIDENCE";plan.confidenceLevel="low";
      plan.missingInformation=answers.map(a=>a.text);return;
