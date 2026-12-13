@@ -4,7 +4,7 @@ const norm=s=>String(s||"").toLowerCase().replace(/[’‘]/g,"'").replace(/[^\p
 const aliases={"abram":"Abraham","israel":"Jacob","saul of tarsus":"Paul","simon peter":"Peter","cephas":"Peter","jesus christ":"Jesus","christ":"Jesus","john baptist":"John the Baptist","the flood":"flood","noah's flood":"flood","the exodus":"Exodus from Egypt","exodus":"Exodus from Egypt","giving of the law":"giving of the law at Sinai","sinai":"giving of the law at Sinai","jesus' baptism":"baptism of Jesus","jesus' resurrection":"resurrection of Jesus","jesus' crucifixion":"crucifixion of Jesus","jesus' ascension":"ascension of Jesus","the resurrection":"resurrection of Jesus","the crucifixion":"crucifixion of Jesus","the ascension":"ascension of Jesus"};
 const names=unique(FACTS.flatMap(f=>[f.subject,f.object]));
 const namesByKey=new Map(names.map(n=>[norm(n),n]));
-export function resolveEntity(value){const s=norm(value).replace(/^(the |biblical )/,"");return aliases[s]||namesByKey.get(s)||null;}
+export function resolveEntity(value){const s=norm(value).replace(/^(the |biblical )/,"");return aliases[s]||aliases["the "+s]||namesByKey.get(s)||null;}
 const by=(relation,subject)=>FACTS.filter(f=>f.relation===relation&&f.subject===subject);
 const inverse=(relation,object)=>FACTS.filter(f=>f.relation===relation&&f.object===object);
 const dedupFacts=fs=>[...new Map(fs.map(f=>[JSON.stringify(f),f])).values()];
@@ -87,10 +87,10 @@ export function analyzeQuestion(question){
  ||match(/^who (?:was|is) (.+?)'s (father|mother)$/,(e,r)=>one(e,x=>genderedParent(r,x)))
  ||match(/^where (?:was|is) (.+?) (born|raised|called)$/,(e,r)=>one(e,x=>directList(x,{born:"bornAt",raised:"raisedAt",called:"calledAt"}[r],false,(n,v)=>n+" is recorded as "+r+" at "+v+".")))
  ||match(/^who (?:succeeded|replaced|came after) (.+)$/,(e)=>one(e,x=>directList(x,"succeeded",true,(n,v)=>v+" is recorded as succeeding "+n+".")))
- ||match(/^who (?:was|is) (.+)$/,(e)=>one(e,x=>directList(x,"role",false,(n,v)=>n+" is identified in the biblical account as "+v+".")))
+ ||match(/^who (?:was|is) (.+)$/,(e)=>one(e,x=>by("role",x).length?directList(x,"role",false,(n,v)=>n+" is identified in the biblical account as "+v+"."):null))
  ||null;
 }
-const female=new Set(["Sarah","Hagar","Rebekah","Leah","Rachel","Bilhah","Zilpah","Tamar","Jochebed","Ruth","Bathsheba","Elizabeth","Mary"]);
+const female=new Set(["Sarah","Hagar","Rebekah","Leah","Rachel","Bilhah","Zilpah","Tamar","Jochebed","Ruth","Bathsheba","Elizabeth","Mary","Miriam","Mary of Bethany","Martha","Michal"]);
 function genderedParent(role,entity){
  const facts=inverse("parent",entity).filter(f=>role==="mother"?female.has(f.subject):!female.has(f.subject));
  return facts.length?result(list(facts.map(f=>f.subject))+" is recorded as "+entity+"'s "+role+".",facts,"gendered-parent-lookup","explicit"):unknown(entity+"'s "+role);
@@ -98,7 +98,14 @@ function genderedParent(role,entity){
 function familyList(relation,entity){
  if(relation==="siblings")return siblings(entity);
  // A sex-specific list requires verified sex attributes; don't silently convert generic siblings/children into sons or daughters.
- if(["sons","brothers","sisters","wife","husband"].includes(relation))return null;
+ if(["sons","brothers","sisters","wife","husband"].includes(relation)){
+   const candidates=relation==="sons"?by("parent",entity):["wife","husband"].includes(relation)?[...by("spouse",entity),...inverse("spouse",entity)]:[...by("sibling",entity),...inverse("sibling",entity)];
+   const name=f=>f.subject===entity?f.object:f.subject;
+   const wantFemale=["sisters","wife"].includes(relation);
+   const knownMale=new Set(FACTS.filter(f=>f.relation==="parent"&&!female.has(f.subject)).map(f=>f.subject).concat(["Aaron","Moses","Gershom","Eliezer","Nadab","Abihu","Eleazar","Ithamar","Peter","Andrew","James son of Zebedee","John son of Zebedee","Lazarus","Jonathan","John the Baptist","Jesus","Ishmael","Isaac","Jacob","Esau","Reuben","Simeon","Levi","Judah","Issachar","Zebulun","Joseph","Benjamin","Dan","Naphtali","Gad","Asher","Manasseh","Ephraim"]));
+   const found=candidates.filter(f=>wantFemale?female.has(name(f)):knownMale.has(name(f)));
+   return found.length?result("Recorded "+relation+" of "+entity+" include "+list(found.map(name))+". This list is limited to the installed records.",found,"typed-family-lookup","editorial"):null;
+ }
  if(relation==="children")return directList(entity,"parent",false,(n,v)=>"Recorded children of "+n+" include "+v+". This may not be an exhaustive list.");
  if(relation.startsWith("parent"))return directList(entity,"parent",true,(n,v)=>"Recorded parents of "+n+" include "+v+".");
  if(relation==="spouse"){const facts=[...by("spouse",entity),...inverse("spouse",entity)];return facts.length?result(entity+"'s recorded spouse relationships include "+list(facts.map(f=>f.subject===entity?f.object:f.subject))+".",facts,"symmetric-spouse","explicit"):unknown("spouse information for "+entity);}
