@@ -20,6 +20,7 @@ import { addGroundedExplanation } from "./composition/explanation";
 import { applyReasoning } from "./reasoning/bridge";
 import { mentionedPeople } from "./reasoning";
 import { applyLexicalAlignment } from "./reasoning/lexical";
+import { applyStudySafeguards } from "./reasoning/studySafeguards";
 
 export class SharpEngine {
   state: ConversationState;
@@ -381,6 +382,7 @@ export class SharpEngine {
     applyReasoning(plan, this.retrieval.bible, query, raw, this.state.lastResolvedQuestion);
     applyLexicalAlignment(plan, this.retrieval.bible, this.lexicon, query, raw);
     addGroundedExplanation(plan, this.retrieval.bible);
+    applyStudySafeguards(plan, raw);
     const validated = validatePlan(plan, [...this.translations.values()]);
     const citations = validated.supportingEvidence.filter(
       (r) => r.type === "scripture",
