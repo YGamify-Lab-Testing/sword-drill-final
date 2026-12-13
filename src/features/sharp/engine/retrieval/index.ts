@@ -8,7 +8,7 @@ import {
 import { expand, tokens, stem } from "../normalize";
 import { parseReferences } from "./references";
 import { KNOWLEDGE, makeGraph } from "../../adapters/knowledge";
-export const INDEX_VERSION = "sharp2-bm25-2.0.0";
+export const INDEX_VERSION = "sharp2-bm25-2.1.0";
 export const INDEX_OPTIONS = {
   fields: ["title", "text", "keywords"],
   idField: "id",
@@ -126,6 +126,9 @@ export class Retrieval {
       !/born again|born anew|new birth|nicodemus|spirit/i.test(query)
     )
       return 0;
+    if (record.id === "anchor:faith-works" && !/works|salvation|saved|grace|justifi/i.test(query)) return 0;
+    if (record.id === "anchor:trinity" && /(?:is jesus god|deity of christ|divinity of christ)/i.test(query) && !/trinity|godhead/i.test(query)) return 0;
+    if (record.id === "anchor:divinity-christ" && /trinity|godhead/i.test(query)) return 0;
     const titleMatch = directWho
       ? tokens(record.title).filter(
           (t) => entities.has(t) && tokens(query).includes(t),
