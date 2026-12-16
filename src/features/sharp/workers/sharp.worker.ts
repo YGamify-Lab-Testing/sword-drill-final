@@ -2,7 +2,7 @@ import { SharpEngine } from "../engine";
 import {ARCHAEOLOGY,TEXTUAL_STUDIES,findHistoricalStudy} from "../data/historicalIntelligence";
 import {loadGenealogyCatalog,lookupGenealogy} from "../engine/genealogyCatalog";
 import {runReasoningBenchmark} from "../engine/reasoning/benchmark";
-import {evaluateArgument} from "../engine/reasoning/formalLogic";
+import {evaluateEnglishArgument,formatEnglishArgument} from "../engine/reasoning/englishArgument";
 import {getInterlinearVerse} from "../../../services/assistant/retrieval/interlinearProvider";
 import { researchGraph } from "../engine/researchGraph";
 import { parseReferences, CANON } from "../engine/retrieval/references";
@@ -122,16 +122,12 @@ globalThis.onmessage = (event: MessageEvent) => {
       }
       if(action==="answer"){
         const question=String(payload.question||"").trim();
-        if(/^evaluate argument:/i.test(question)){
-          const match=question.match(/^evaluate argument:\s*(.+?)\s*;\s*therefore\s+(.+)$/is);
-          const suggestion="Evaluate argument: A -> B; A; therefore B";
+        if(/^(?:evaluate|check|test) (?:this |the )?argument:/i.test(question)){
+          const suggestion="Evaluate argument: If a person repents, then a person turns; a person repents; therefore a person turns";
           let answer:string;
-          try{
-            if(!match||question.length>1000)throw Error("Format: "+suggestion);
-            const result=evaluateArgument(match[1].split(";").map(s=>s.trim()).join("\n"),match[2].trim());
-            answer=[result.status+".",result.models+" consistent assignments; "+result.negative+" countermodels.",result.counterexample?"Countermodel: "+JSON.stringify(result.counterexample):"",result.qualification].filter(Boolean).join("\n\n");
-          }catch(error){answer=error instanceof Error?error.message:"Invalid argument.";}
-          send(requestId,true,{id:"logic-"+Date.now(),text:answer,citations:[],suggestions:[suggestion,"Investigate claim All suffering is punishment for personal sin"],diagnostics:{localOnly:true}});return;
+          try{const result=evaluateEnglishArgument(question);if(!result)throw Error("Use an explicit argument.");answer=formatEnglishArgument(result);}
+          catch(error){answer=error instanceof Error?error.message:"Invalid argument.";}
+          send(requestId,true,{id:"logic-"+Date.now(),text:answer,citations:[],suggestions:[suggestion,"Evaluate argument: A -> B; A; therefore B"],diagnostics:{localOnly:true}});return;
         }
       }
       if (action === "answer") {
