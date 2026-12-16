@@ -58,12 +58,15 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState('');
   const recognitionRef = useRef(null);
+  const voiceTimerRef = useRef(null);
   useEffect(() => () => {
+    clearTimeout(voiceTimerRef.current);
     const recognition = recognitionRef.current;
+    recognitionRef.current = null;
     if (recognition) {
-      recognition.onresult = recognition.onerror = recognition.onend = null;
-      recognition.abort();
-      recognitionRef.current = null;
+      recognition.onstart = recognition.onaudiostart = recognition.onresult =
+        recognition.onerror = recognition.onend = null;
+      try { recognition.abort(); } catch (_) {}
     }
   }, []);
   const [filteredBooks, setFilteredBooks] = useState([]);
@@ -558,7 +561,8 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
 
   const startVoiceLookup = () => {
     if (recognitionRef.current) {
-      recognitionRef.current.stop();
+      clearTimeout(voiceTimerRef.current);
+      try { recognitionRef.current.stop(); } catch (_) {}
       return;
     }
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -570,33 +574,100 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
     recognitionRef.current = recognition;
     recognition.lang = 'en-US';
     recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
     recognition.maxAlternatives = 3;
+    let pending = null;
+    let completed = false;
+    let heard = false;
+
+    const isCurrent = () => recognitionRef.current === recognition;
+    const clearPendingTimer = () => {
+      clearTimeout(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    };
+    const openReference = (reference) => {
+      if (!isCurrent() || completed || !reference) return false;
+      if (!navigateQuickReference(reference)) return false;
+      completed = true;
+      clearPendingTimer();
+      recognitionRef.current = null;
+      setVoiceListening(false);
+      setVoiceStatus('Opened ' + reference + '.');
+      // Abort after navigation so late browser events cannot reopen a different verse.
+      try { recognition.abort(); } catch (_) {}
+      return true;
+    };
+
     setVoiceListening(true);
-    setVoiceStatus('Listening… Say a book, chapter and verse.');
+    setVoiceStatus('Starting microphone…');
+    const markListening = () => {
+      if (isCurrent() && !heard) setVoiceStatus('Listening… Say a book, chapter and verse.');
+    };
+    recognition.onstart = recognition.onaudiostart = markListening;
     recognition.onresult = (event) => {
-      const result = event.results[event.resultIndex || 0];
+      if (!isCurrent() || completed) return;
+      clearPendingTimer();
+      const results = Array.from(event.results || []);
+      const result = results[results.length - 1];
       if (!result) return;
-      const alternatives = Array.from(result).map(item => normalizeSpokenReference(item.transcript));
-      const match = alternatives.find(reference => parseBibleReference(reference, bibleBooks));
-      if (match && navigateQuickReference(match)) setVoiceStatus('Opened ' + match + '.');
-      else {
-        setQuickReference(alternatives[0] || '');
+      heard = true;
+      // Most engines replace interim hypotheses rather than appending them.
+      const prefix = results.slice(0, -1).map(item => item[0]?.transcript || '').join(' ');
+      const alternatives = Array.from(result).map(item =>
+        normalizeSpokenReference((prefix + ' ' + item.transcript).trim())
+      );
+      const primary = alternatives[0] || '';
+      const allFinal = results.every(item => item.isFinal);
+      const match = allFinal
+        ? alternatives.find(reference => parseBibleReference(reference, bibleBooks))
+        : (parseBibleReference(primary, bibleBooks) ? primary : null);
+      pending = match || null;
+      setQuickReference(primary);
+      if (allFinal && match && openReference(match)) return;
+      if (allFinal) {
         setVoiceStatus('Reference not recognized. Edit the text or tap the microphone to try again.');
+        return;
+      }
+      setVoiceStatus('Listening… ' + primary);
+      // A chapter alone may be the beginning of a verse request. Only fast-track
+      // a complete verse/range after a short quiet interval to allow corrections.
+      const parsed = match && parseBibleReference(match, bibleBooks);
+      if (parsed && parsed.verse !== null) {
+        voiceTimerRef.current = setTimeout(() => {
+          if (pending === match) openReference(match);
+        }, 500);
       }
     };
     recognition.onerror = (event) => {
-      setVoiceStatus(event.error === 'not-allowed' || event.error === 'service-not-allowed'
-        ? 'Microphone access is blocked. Allow speech recognition in your browser settings or type your reference.'
-        : 'Voice lookup could not hear a reference. Try again or type it.');
-    };
-    recognition.onend = () => {
+      if (!isCurrent() || completed) return;
+      clearPendingTimer();
+      pending = null;
       recognitionRef.current = null;
       setVoiceListening(false);
-      setVoiceStatus(previous => previous.startsWith('Listening') ? 'No reference heard. Tap the microphone to try again.' : previous);
+      setVoiceStatus(event.error === 'not-allowed' || event.error === 'service-not-allowed'
+        ? 'Microphone access is blocked. Allow speech recognition in your browser settings or type your reference.'
+        : event.error === 'network'
+          ? 'Speech recognition network unavailable. Try again or type your reference.'
+          : 'Voice lookup could not hear a reference. Try again or type it.');
     };
+    recognition.onend = () => {
+      if (!isCurrent() || completed) return;
+      clearPendingTimer();
+      if (pending && openReference(pending)) return;
+      recognitionRef.current = null;
+      setVoiceListening(false);
+      setVoiceStatus(previous => previous.startsWith('Listening') || previous.startsWith('Starting')
+        ? (heard ? 'Reference not recognized. Edit the text or try again.' : 'No reference heard. Tap the microphone to try again.')
+        : previous);
+    };
+    // Start inside the original tap, without awaiting permission checks or network calls.
     try { recognition.start(); }
-    catch (_) { recognitionRef.current = null; setVoiceListening(false); setVoiceStatus('Voice lookup could not start. Try typing your reference.'); }
+    catch (_) {
+      clearPendingTimer();
+      recognitionRef.current = null;
+      setVoiceListening(false);
+      setVoiceStatus('Voice lookup could not start. Try typing your reference.');
+    }
   };
 
   const performSearch = async (query) => {
