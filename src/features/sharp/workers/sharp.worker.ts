@@ -1,6 +1,7 @@
 import { SharpEngine } from "../engine";
 import {ARCHAEOLOGY,TEXTUAL_STUDIES,MANUSCRIPTS} from "../data/historicalIntelligence";
 import {manuscriptAnswer} from "../engine/reasoning/manuscript";
+import {runManuscriptAudit} from "../engine/reasoning/manuscriptAudit";
 import {loadGenealogyCatalog,lookupGenealogy} from "../engine/genealogyCatalog";
 import {runLanguageBenchmark} from "../engine/reasoning/languageBenchmark";
 import {evaluateEnglishArgument,formatEnglishArgument} from "../engine/reasoning/englishArgument";
@@ -72,6 +73,7 @@ globalThis.onmessage = (event: MessageEvent) => {
       }
       if (action === "reasoningBenchmark") {send(requestId,true,{reasoningBenchmark:runLanguageBenchmark()});return;}
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
+      if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runManuscriptAudit()});return;}
       if (action === "historicalStudyCatalog") {send(requestId,true,{historicalStudies:[...ARCHAEOLOGY,...TEXTUAL_STUDIES,...MANUSCRIPTS]});return;}
       if (action === "researchGraphStats") { send(requestId,true,researchGraph().counts); return; }
       if (!engine)
