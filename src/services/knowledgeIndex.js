@@ -2,6 +2,10 @@ import {BIBLICAL_LOCATIONS} from '../data/biblicalGeography';
 import {GOSPEL_HARMONY} from '../data/gospelHarmony';
 import {NT_QUOTES_OT} from '../data/ntUsesOT';
 import {TOPICAL_CHAINS} from '../data/topicalChains';
+import {CHRISTOLOGICAL_PROPHECIES} from '../data/christologicalProphecies';
+import {THEMATIC_CROSS_REFS} from '../data/thematicCrossRefs';
+import {PASSAGE_OUTLINES} from '../data/passageOutlines';
+import {BIBLICAL_CONTEXT} from '../data/biblicalContext';
 import {KNOWLEDGE_LINKS} from './academyWorkspace';
 
 const normalize=s=>String(s||'').toLowerCase().replace(/[–—]/g,'-').replace(/\bpsalms?\b/g,'psalm').replace(/\s+/g,' ').trim();
@@ -19,12 +23,16 @@ export function referencesOverlap(a,b){
  const x=referenceInterval(a),y=referenceInterval(b);
  return Boolean(x&&y&&x.book===y.book&&x.chapter===y.chapter&&x.start<=y.end&&y.start<=x.end);
 }
-export function buildKnowledgeIndex({base=KNOWLEDGE_LINKS,locations=BIBLICAL_LOCATIONS,gospels=GOSPEL_HARMONY,quotes=NT_QUOTES_OT,topics=TOPICAL_CHAINS}={}){
+export function buildKnowledgeIndex({base=KNOWLEDGE_LINKS,locations=BIBLICAL_LOCATIONS,gospels=GOSPEL_HARMONY,quotes=NT_QUOTES_OT,topics=TOPICAL_CHAINS,prophecies=CHRISTOLOGICAL_PROPHECIES,themes=THEMATIC_CROSS_REFS,outlines=PASSAGE_OUTLINES,books=BIBLICAL_CONTEXT.books}={}){
  const nodes=base.map(n=>({...n,source:'Curated Sword Drill connections',refs:refs(n.refs||[])}));
  for(const [id,l] of Object.entries(locations||{}))nodes.push({id:'geo:'+id,name:l.biblicalName||id,kind:'Place',refs:refs(l.keyVerses||[]),description:l.description||'',aliases:l.aliases||[],source:'Existing biblical geography dataset',view:'bible-geoguesser',links:[]});
  for(const [i,g] of (gospels||[]).entries())nodes.push({id:'gospel:'+i,name:g.event,kind:'Gospel event',refs:refs([g.matthew,g.mark,g.luke,g.john]),description:g.category||'',order:g.chronology,source:'Existing Gospel harmony (suggested sequence)',view:'storyline-quiz',links:[]});
  for(const [i,q] of (quotes||[]).entries())nodes.push({id:'echo:'+i,name:q.context||q.nt,kind:q.type==='quote'?'OT quotation':'OT allusion',refs:refs([...splitRef(q.nt),...splitRef(q.ot)]),description:'NT: '+q.nt+' · OT: '+q.ot,source:'Existing NT quotations and allusions dataset; classifications are editorial',view:'sharp-assistant',links:[]});
  for(const [id,t] of Object.entries(topics||{}))nodes.push({id:'topic:'+id,name:t.title||id,kind:'Topical study',refs:refs((t.verses||[]).map(v=>v.ref)),description:t.description||'',source:'Existing topical chains (curated study themes)',view:'bible-study-plans',links:[]});
+ for(const p of prophecies||[])nodes.push({id:'prophecy:'+p.id,name:p.title,kind:'Christological prophecy',refs:refs([...p.ot,...p.nt]),description:p.kind+' — '+p.explanation+' '+p.context,source:'Christological Prophecies Fulfilled · editorial study',view:'sharp-assistant',links:[]});
+ for(const [id,t] of Object.entries(themes||{}))nodes.push({id:'theme:'+id,name:id.replaceAll('-',' '),kind:'Scripture cross-reference',refs:refs(t.verses||[]),description:t.description||'',source:'Existing thematic cross-reference dataset',view:'bible-study-plans',links:[]});
+ for(const [id,t] of Object.entries(outlines||{}))nodes.push({id:'outline:'+id,name:t.title||id,kind:'Passage outline',refs:refs([id,...(t.keyVerses||[])]),description:[t.literaryType,...Object.values(t.structure||{})].filter(Boolean).join(' · '),source:'Existing passage outlines',view:'bible-reader',links:[]});
+ for(const [id,t] of Object.entries(books||{}))nodes.push({id:'book:'+id,name:id,kind:'Book overview',refs:refs((t.keyVerses||[]).map(r=>id+' '+r)),description:[t.genre,t.purpose].filter(Boolean).join(' · '),source:'Existing book context dataset; editorial overview',view:'bible-reader',links:[]});
  return nodes.filter(n=>n.name&&n.refs.length);
 }
 export function searchKnowledge(nodes,query='',kind='all'){
