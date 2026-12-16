@@ -42,10 +42,10 @@ function Challenge({passage,chunkIndex,stage,onResult,onBack}){
   </div>;
 }
 
-export default function ScriptureStudyMode({userData,onUpdateUserData,onPassageReview,onOpenReader}){
+export default function ScriptureStudyMode({userData,onUpdateUserData,onPassageReview,onOpenReader,initiallyExpanded=false}){
   const [active,setActive]=useState(null);
   const [challenge,setChallenge]=useState(null);
-  const [expanded,setExpanded]=useState(false);
+  const [expanded,setExpanded]=useState(initiallyExpanded);
   const passages=userData.personalStudyPassages||[];
   const progress=userData.personalPassageProgress||{};
   const passage=passages.find(p=>passageKey(p)===active);
