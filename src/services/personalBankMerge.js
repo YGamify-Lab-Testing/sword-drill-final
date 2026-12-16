@@ -1,10 +1,14 @@
 import { personalVerseKey, recordPersonalReview, personalReviewDay } from './personalVerseReview';
 
-export const emptyBank = () => ({personalMemoryVerses:[],personalVerseGroups:[],personalVerseReviews:{}});
+import { passageKey, updatePassageProgress } from './passageStudy';
+
+export const emptyBank = () => ({personalMemoryVerses:[],personalVerseGroups:[],personalVerseReviews:{},personalStudyPassages:[],personalPassageProgress:{}});
 export const bankData = source => ({
   personalMemoryVerses: Array.isArray(source?.personalMemoryVerses) ? source.personalMemoryVerses : [],
   personalVerseGroups: Array.isArray(source?.personalVerseGroups) ? source.personalVerseGroups : [],
-  personalVerseReviews: source?.personalVerseReviews || {}
+  personalVerseReviews: source?.personalVerseReviews || {},
+  personalStudyPassages: Array.isArray(source?.personalStudyPassages) ? source.personalStudyPassages : [],
+  personalPassageProgress: source?.personalPassageProgress || {}
 });
 const mapVerses = verses => new Map(verses.map(v=>[personalVerseKey(v),v]));
 const mapGroups = groups => new Map(groups.map(g=>[g.id,g]));
@@ -23,6 +27,9 @@ export function diffPersonalBank(before,after) {
     prior.forEach(key=>{if(!later.has(key))ops.push({kind:'member',id,key,add:false});});
   });
   oldG.forEach((g,id)=>{if(!newG.has(id))ops.push({kind:'deleteGroup',id});});
+  const oldP=new Map(old.personalStudyPassages.map(p=>[passageKey(p),p])), newP=new Map(next.personalStudyPassages.map(p=>[passageKey(p),p]));
+  newP.forEach((p,id)=>{if(!oldP.has(id))ops.push({kind:'addPassage',passage:p});else if(oldP.get(id).name!==p.name)ops.push({kind:'renamePassage',id,name:p.name});});
+  oldP.forEach((p,id)=>{if(!newP.has(id))ops.push({kind:'removePassage',id});});
   return ops;
 }
 
@@ -50,6 +57,8 @@ function addReview(progress,op) {
 export function applyBankOperations(source,ops) {
   const bank=bankData(source);
   let verses=mapVerses(bank.personalMemoryVerses), groups=mapGroups(bank.personalVerseGroups), reviews={...bank.personalVerseReviews};
+  const passages=new Map(bank.personalStudyPassages.map(p=>[passageKey(p),p]));
+  let passageProgress={...bank.personalPassageProgress};
   for(const op of ops) {
     switch(op.kind) {
       case 'addVerse': {const k=personalVerseKey(op.verse);if(!verses.has(k))verses.set(k,op.verse);break;}
@@ -59,16 +68,22 @@ export function applyBankOperations(source,ops) {
       case 'deleteGroup': groups.delete(op.id);break;
       case 'member': if(groups.has(op.id)){const g=groups.get(op.id), keys=new Set(g.verseKeys||[]);if(op.add&&verses.has(op.key))keys.add(op.key);else if(!op.add)keys.delete(op.key);groups.set(op.id,{...g,verseKeys:[...keys]});}break;
       case 'review': reviews=addReview(reviews,op);break;
+      case 'addPassage': {const id=passageKey(op.passage);if(!passages.has(id))passages.set(id,op.passage);break;}
+      case 'renamePassage': if(passages.has(op.id))passages.set(op.id,{...passages.get(op.id),name:op.name});break;
+      case 'removePassage': passages.delete(op.id);delete passageProgress[op.id];break;
+      case 'passageReview': if(passages.has(op.id))passageProgress=updatePassageProgress(passageProgress,op);break;
       case 'import': {
         const legacy=bankData(op.bank);
         legacy.personalMemoryVerses.forEach(v=>{const k=personalVerseKey(v);if(!verses.has(k))verses.set(k,v);});
         legacy.personalVerseGroups.forEach(g=>{if(!groups.has(g.id))groups.set(g.id,{...g,verseKeys:(g.verseKeys||[]).filter(k=>verses.has(k))});});
-        Object.entries(legacy.personalVerseReviews).forEach(([k,v])=>{reviews[k]=mergeLegacyReview(reviews[k],v);});break;
+        Object.entries(legacy.personalVerseReviews).forEach(([k,v])=>{reviews[k]=mergeLegacyReview(reviews[k],v);});
+        legacy.personalStudyPassages.forEach(p=>{const id=passageKey(p);if(!passages.has(id))passages.set(id,p);});
+        Object.entries(legacy.personalPassageProgress).forEach(([id,v])=>{if(!passages.has(id))return;const prior=passageProgress[id];if(!prior){passageProgress[id]=v;return;}const stages={...prior.stages};Object.entries(v.stages||{}).forEach(([k,n])=>{stages[k]=Math.max(stages[k]||0,n);});const newest=(prior.lastReviewAt||0)>=(v.lastReviewAt||0)?prior:v;passageProgress[id]={...newest,stages,attempts:Math.max(prior.attempts||0,v.attempts||0),correct:Math.max(prior.correct||0,v.correct||0)};});break;
       }
       default: break;
     }
   }
-  return {personalMemoryVerses:[...verses.values()],personalVerseGroups:[...groups.values()],personalVerseReviews:reviews};
+  return {personalMemoryVerses:[...verses.values()],personalVerseGroups:[...groups.values()],personalVerseReviews:reviews,personalStudyPassages:[...passages.values()],personalPassageProgress:passageProgress};
 }
 export function mergeBankBatch(remote,device,ops) {
   const current=remote||{};
