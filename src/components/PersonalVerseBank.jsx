@@ -21,7 +21,7 @@ export const getPersonalQuizVerses = (userData, groupId = null) => {
   return verses.filter(verse => keys.has(personalVerseKey(verse)));
 };
 
-const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonalQuiz, dailyReviewMode, onContinueDailyReview }) => {
+const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonalQuiz, dailyReviewMode, onContinueDailyReview, bankSyncStatus = 'local', bankStorageIssue, canImportLocalBank, onImportLocalBank }) => {
   const [filterBook, setFilterBook] = useState('');
   const [reviewFilter, setReviewFilter] = useState('all');
   const [reviewNow, setReviewNow] = useState(Date.now);
@@ -137,6 +137,18 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
             <p className="text-slate-400 text-sm mt-1">{personalVerses.length} saved verses · {groups.length} custom groups</p>
           </div>
         </header>
+
+        <section className="p-3 rounded-lg bg-slate-800/60 border border-slate-600 space-y-2" aria-label="Personal Bank cloud synchronization">
+          <div role="status" className="flex items-center gap-2 text-sm">
+            <span className={'w-2 h-2 rounded-full shrink-0 '+(bankSyncStatus==='synced'?'bg-emerald-400':bankSyncStatus==='error'?'bg-rose-400':'bg-amber-400')}/>
+            <span>{({local:'Stored on this device · sign in to sync',connecting:'Connecting to your account…',pending:'Changes queued for cloud sync',syncing:'Syncing Personal Bank…',synced:'Personal Bank synced to your account',offline:'Offline · changes will sync when reconnected',error:'Cloud sync unavailable · retrying'})[bankSyncStatus] || 'Checking cloud sync…'}</span>
+          </div>
+          {bankStorageIssue && <p role="alert" className="text-xs text-rose-300">Device storage is unavailable or full. Keep the app open until changes sync to avoid losing unsaved work.</p>}
+          {canImportLocalBank && <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs text-slate-300 flex-1 min-w-[140px]">Older or guest scriptures are available on this device. Import only if they belong to you.</p>
+            <button type="button" onClick={onImportLocalBank} className={button+' bg-cyan-700'}>Import Local Bank</button>
+          </div>}
+        </section>
 
         <section className="p-4 rounded-xl border border-cyan-700 bg-slate-800/70 space-y-3" aria-label="Daily Review Center">
           <div className="flex items-center justify-between gap-2">
