@@ -5,6 +5,21 @@ export const personalVerseKey = verse => JSON.stringify([
   verse.book, Number(verse.chapter), Number(verse.verse), verse.translation
 ]);
 
+// null means the entire bank; an unknown or deleted group must never fall back to all verses.
+export const getPersonalQuizVerses = (userData, groupId = null) => {
+  const verses = userData?.personalMemoryVerses || [];
+  if (groupId === null) return verses;
+  const groups = userData?.personalVerseGroups || [];
+  if (groupId === 'ungrouped') {
+    const groupedKeys = new Set(groups.flatMap(group => group.verseKeys || []));
+    return verses.filter(verse => !groupedKeys.has(personalVerseKey(verse)));
+  }
+  const group = groups.find(item => item.id === groupId);
+  if (!group) return [];
+  const keys = new Set(group.verseKeys || []);
+  return verses.filter(verse => keys.has(personalVerseKey(verse)));
+};
+
 const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonalQuiz }) => {
   const [filterBook, setFilterBook] = useState('');
   const [sortBy, setSortBy] = useState('dateAdded');
@@ -171,8 +186,8 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
 
         {personalVerses.length > 0 && (
           <section className="p-4 bg-gradient-to-r from-cyan-600/20 to-blue-600/20 border border-cyan-500/50 rounded-xl flex flex-wrap items-center justify-between gap-3">
-            <div><h3 className="font-bold flex items-center gap-2"><Sparkles className="text-cyan-400" size={20} /> Quiz Your Personal Verses</h3><p className="text-slate-300 text-sm mt-1">Practice all saved verses in a personal quiz.</p></div>
-            <button type="button" onClick={onStartPersonalQuiz} className={button + ' bg-cyan-700 hover:bg-cyan-600'}>Start Personal Quiz</button>
+            <div className="min-w-0"><h3 className="font-bold flex items-center gap-2"><Sparkles className="text-cyan-400 shrink-0" size={20} /> {activeGroup ? 'Quiz This Group' : activeGroupId === 'ungrouped' ? 'Quiz Ungrouped Verses' : 'Quiz Your Personal Verses'}</h3><p className="text-slate-300 text-sm mt-1 break-words">{activeGroup ? activeGroup.name + ' · ' : ''}{scopedVerses.length} verses available. Book filters do not change the quiz pool.</p></div>
+            <button type="button" disabled={!scopedVerses.length} onClick={() => onStartPersonalQuiz(activeGroupId === 'all' ? null : activeGroupId)} className={button + ' bg-cyan-700 hover:bg-cyan-600 disabled:opacity-50 disabled:cursor-not-allowed'}>{activeGroupId === 'all' ? 'Start Personal Quiz' : 'Start Group Quiz'}</button>
           </section>
         )}
 
