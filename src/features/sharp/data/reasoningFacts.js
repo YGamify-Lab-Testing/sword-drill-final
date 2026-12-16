@@ -4,6 +4,7 @@ import {HISTORICAL_FACTS} from './historicalIntelligence';
 import {PHASE12B_FACTS} from './phase12bFacts';
 import {EXPANDED_FACTS} from './expandedFacts';
 import {PHASE12D_FACTS} from './phase12dFacts';
+import {PHASE12D_FINAL_FACTS} from './phase12dFinalFacts';
 export const FACTS=[];
 const add=(subject,relation,object,reference,scope="biblical narrative")=>FACTS.push({subject,relation,object,reference,scope});
 const pairs=(relation,rows,scope)=>rows.forEach(([a,b,r])=>add(a,relation,b,r,scope));
@@ -33,7 +34,7 @@ pairs("before",[["creation","flood","Genesis 6:5-8"],["flood","call of Abraham",
 const eventRefs={"creation":"Genesis 1:1","flood":"Genesis 7:17","call of Abraham":"Genesis 12:1-4","birth of Isaac":"Genesis 21:2-3","birth of Jacob":"Genesis 25:26","Joseph sold into Egypt":"Genesis 37:28","Exodus from Egypt":"Exodus 12:41","giving of the law at Sinai":"Exodus 19:1-3","Israel enters Canaan":"Joshua 3:17","David becomes king":"2 Samuel 5:3","Solomon becomes king":"1 Kings 1:39","baptism of Jesus":"Matthew 3:16","temptation of Jesus":"Matthew 4:1","crucifixion of Jesus":"Matthew 27:35","resurrection of Jesus":"Matthew 28:5-6","ascension of Jesus":"Acts 1:9","Pentecost":"Acts 2:1-4"};
 for(const fact of FACTS)if(fact.relation==="before")fact.extraReferences=[eventRefs[fact.subject],eventRefs[fact.object]].filter(Boolean);
 // Phase 12: additional explicitly sourced narrative records.
-FACTS.push(...EXPANDED_FACTS,...PHASE12B_FACTS,...HISTORICAL_FACTS,...PHASE12D_FACTS);
+FACTS.push(...EXPANDED_FACTS,...PHASE12B_FACTS,...HISTORICAL_FACTS,...PHASE12D_FACTS,...PHASE12D_FINAL_FACTS);
 // Passage contexts: authored speaker/audience and interpretive boundaries.
 export const CONTEXTS=[
 ["John 1:1","The Gospel narrator introduces the Word before describing the Word becoming flesh.","John 1:1-3","John 1:14"],

@@ -124,7 +124,7 @@ export function analyzeQuestion(question){
  ||match(/^who (?:was|is) (.+)$/,(e)=>one(e,x=>by("role",x).length?directList(x,"role",false,(n,v)=>n+" is identified in the biblical account as "+v+"."):null))
  ||null;
 }
-const female=new Set(["Eve","Sarah","Hagar","Rebekah","Leah","Rachel","Bilhah","Zilpah","Tamar","Jochebed","Ruth","Bathsheba","Elizabeth","Mary","Miriam","Mary of Bethany","Martha","Michal","Hannah","Peninnah","Abigail","Deborah","Esther","Vashti","Gomer wife of Hosea","Phoebe","Tabitha","Mary Magdalene","Anna daughter of Phanuel","Adah wife of Lamech","Zillah","Keturah","Shiphrah","Puah","Rahab"]);
+const female=new Set(["Asenath","Zipporah","Naomi","Ahinoam of Jezreel","Maacah daughter of Talmai","Haggith","Abital","Eglah","Naamah the Ammonite","Athaliah","Mary mother of John Mark","Eve","Sarah","Hagar","Rebekah","Leah","Rachel","Bilhah","Zilpah","Tamar","Jochebed","Ruth","Bathsheba","Elizabeth","Mary","Miriam","Mary of Bethany","Martha","Michal","Hannah","Peninnah","Abigail","Deborah","Esther","Vashti","Gomer wife of Hosea","Phoebe","Tabitha","Mary Magdalene","Anna daughter of Phanuel","Adah wife of Lamech","Zillah","Keturah","Shiphrah","Puah","Rahab"]);
 function genderedParent(role,entity){
  const facts=inverse("parent",entity).filter(f=>role==="mother"?female.has(f.subject):!female.has(f.subject));
  return facts.length?result(list(facts.map(f=>f.subject))+" is recorded as "+entity+"'s "+role+".",facts,"gendered-parent-lookup","explicit"):unknown(entity+"'s "+role);
