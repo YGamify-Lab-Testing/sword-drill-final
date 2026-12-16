@@ -1,3 +1,4 @@
+import {NEW_VARIANTS,MANUSCRIPTS} from "./manuscriptStudies";
 // Narrative order, not reconstructed absolute dates. Both event anchors are retained.
 const sequence=(events)=>events.slice(1).map(([object,reference],i)=>({subject:events[i][0],relation:'before',object,reference,extraReferences:[events[i][1]],scope:'narrative order'}));
 export const HISTORICAL_FACTS=[
@@ -16,5 +17,7 @@ export const TEXTUAL_STUDIES=[
 {id:'mark-ending',title:'The ending of Mark',aliases:['mark ending','longer ending of mark','mark 16:9-20','mark 16:9'],refs:['Mark 16:8','Mark 16:9-20'],source:'ESV textual note at Mark 16:9',url:'https://www.biblegateway.com/passage/?search=Mark+16%3A9-20%3B+John+7%3A53-8%3A11&version=ESV',observation:'Some manuscript witnesses stop at 16:8, while others transmit a longer ending after that verse.',limits:'This is a documented transmission difference, not a determination of originality. The absence of a verse in a local digital file is not evidence of manuscript omission.'},
 {id:'adulterous-woman',title:'The woman accused of adultery',aliases:['woman caught in adultery','pericope adulterae','john 7:53-8:11','john 8:1-11'],refs:['John 7:53-8:11'],source:'ESV textual note at John 7:53',url:'https://www.biblegateway.com/passage/?search=Mark+16%3A9-20%3B+John+7%3A53-8%3A11&version=ESV',observation:'The passage is absent from some manuscripts, and appears at different locations in others.',limits:'The textual history of the passage and its historical authenticity are distinct questions; this note does not settle either.'}
 ];
+TEXTUAL_STUDIES.push(...NEW_VARIANTS);
+export {MANUSCRIPTS};
 const normalize=s=>String(s||'').toLowerCase().replace(/[–—]/g,'-').replace(/\s+/g,' ').trim();
-export function findHistoricalStudy(kind,q){const list=kind==='archaeology'?ARCHAEOLOGY:kind==='textual'?TEXTUAL_STUDIES:[];const n=normalize(q);return list.find(x=>[x.id,x.title,...x.aliases].some(a=>normalize(a)===n))||null;}
+export function findHistoricalStudy(kind,q){const list=kind==='archaeology'?ARCHAEOLOGY:kind==='textual'?TEXTUAL_STUDIES:kind==='manuscript'?MANUSCRIPTS:[];const n=normalize(q);return list.find(x=>[x.id,x.title,...x.aliases].some(a=>normalize(a)===n))||null;}

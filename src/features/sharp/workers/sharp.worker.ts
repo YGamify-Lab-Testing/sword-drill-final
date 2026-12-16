@@ -1,5 +1,6 @@
 import { SharpEngine } from "../engine";
-import {ARCHAEOLOGY,TEXTUAL_STUDIES,findHistoricalStudy} from "../data/historicalIntelligence";
+import {ARCHAEOLOGY,TEXTUAL_STUDIES,MANUSCRIPTS} from "../data/historicalIntelligence";
+import {manuscriptAnswer} from "../engine/reasoning/manuscript";
 import {loadGenealogyCatalog,lookupGenealogy} from "../engine/genealogyCatalog";
 import {runLanguageBenchmark} from "../engine/reasoning/languageBenchmark";
 import {evaluateEnglishArgument,formatEnglishArgument} from "../engine/reasoning/englishArgument";
@@ -71,7 +72,7 @@ globalThis.onmessage = (event: MessageEvent) => {
       }
       if (action === "reasoningBenchmark") {send(requestId,true,{reasoningBenchmark:runLanguageBenchmark()});return;}
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
-      if (action === "historicalStudyCatalog") {send(requestId,true,{historicalStudies:[...ARCHAEOLOGY,...TEXTUAL_STUDIES]});return;}
+      if (action === "historicalStudyCatalog") {send(requestId,true,{historicalStudies:[...ARCHAEOLOGY,...TEXTUAL_STUDIES,...MANUSCRIPTS]});return;}
       if (action === "researchGraphStats") { send(requestId,true,researchGraph().counts); return; }
       if (!engine)
         throw Error(
@@ -105,7 +106,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
-      if(action==="answer"){const m=String(payload.question||"").trim().match(/^(archaeology|textual variant)\s+(.+)$/i);if(m){const study=findHistoricalStudy(m[1].toLowerCase()==="archaeology"?"archaeology":"textual",m[2]);const bible=engine.retrieval.bible;const citations=study?[...new Map(study.refs.flatMap((r:string)=>parseReferences(r).flatMap(p=>bible.get(p))).filter(v=>bible.validate(v)).map(v=>[v.id,v] as const)).values()].slice(0,20):[];send(requestId,true,{id:"historical-"+Date.now(),text:study?[study.title,"date" in study?String(study.date||""):"",study.observation,study.limits,"Source: "+study.source,study.url,"Scripture references: "+study.refs.join("; ")].filter(Boolean).join("\n\n"):"No matching reviewed source record. Try Archaeology Cyrus Cylinder or Textual variant Mark ending.",citations,suggestions:["Archaeology Cyrus Cylinder","Textual variant Mark ending"],diagnostics:{localOnly:true}});return;}}
+      if(action==="answer"){const study=manuscriptAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(study){send(requestId,true,{id:"historical-"+Date.now(),...study,diagnostics:{localOnly:true}});return;}}
       if (action === "interlinearLookup" || action === "answer" && /^(?:show\s+)?interlinear\s+/i.test(String(payload.question||"").trim())) {
         const input=String(action==="answer"?String(payload.question||"").trim().replace(/^(?:show\s+)?interlinear\s+/i,""):payload.reference||"").trim();
         if(!/^[1-3]?\s*[A-Za-z][A-Za-z ]*?\s+\d+:\d+$/.test(input))throw Error("Enter one verse, such as John 1:1.");
