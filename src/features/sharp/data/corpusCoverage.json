@@ -250,5 +250,61 @@
     "verses": 55,
     "words": 876,
     "irregular": 0
+  },
+  {
+    "book": "Esther",
+    "code": "Esth",
+    "verses": 167,
+    "words": 3057,
+    "irregular": 0
+  },
+  {
+    "book": "Ecclesiastes",
+    "code": "Eccl",
+    "verses": 222,
+    "words": 2999,
+    "irregular": 0
+  },
+  {
+    "book": "Song of Solomon",
+    "code": "Song",
+    "verses": 117,
+    "words": 1255,
+    "irregular": 0
+  },
+  {
+    "book": "Lamentations",
+    "code": "Lam",
+    "verses": 154,
+    "words": 1564,
+    "irregular": 0
+  },
+  {
+    "book": "Hosea",
+    "code": "Hos",
+    "verses": 197,
+    "words": 2386,
+    "irregular": 0
+  },
+  {
+    "book": "Joel",
+    "code": "Joel",
+    "verses": 73,
+    "words": 958,
+    "irregular": 0
+  },
+  {
+    "book": "Amos",
+    "code": "Amos",
+    "verses": 146,
+    "words": 2045,
+    "irregular": 0
+  },
+  {
+    "book": "Micah",
+    "code": "Mic",
+    "verses": 105,
+    "words": 1400,
+    "irregular": 0
   }
 ]
