@@ -1,4 +1,5 @@
 import {KNOWLEDGE_STUDIES,DOMAINS} from '../data/biblicalKnowledgeStudies';
+const EXAM_DOMAINS=['all',...DOMAINS,'comprehensive','timeline','genealogy','manuscripts','geography'];
 export const SKILLS=['identify','source','context'];
 export const MODES=[...SKILLS,'exam','review'];
 const DAY=86400000, intervals=[0,600000,DAY,3*DAY,7*DAY,14*DAY,30*DAY];
@@ -30,7 +31,7 @@ export function updateKnowledgeProgress(progress={},op){
  if(typeof op.attemptId!=='string'||!op.attemptId||!Number.isFinite(op.at)||op.at<=0||(progress.recentIds||[]).includes(op.attemptId))return progress;
  const recentIds=[...(progress.recentIds||[]),op.attemptId].slice(-160);
  if(op.type==='exam'){
- if(!Number.isInteger(op.total)||op.total<1||op.total>20||!Number.isInteger(op.correct)||op.correct<0||op.correct>op.total||!['all',...DOMAINS].includes(op.domain))return progress;
+ if(!Number.isInteger(op.total)||op.total<1||op.total>20||!Number.isInteger(op.correct)||op.correct<0||op.correct>op.total||!EXAM_DOMAINS.includes(op.domain))return progress;
  const old=progress.exams?.[op.domain]||{},percent=Math.round(100*op.correct/op.total),latest=op.at>=(old.lastAt||0);
  return {...progress,recentIds,exams:{...progress.exams,[op.domain]:{attempts:(old.attempts||0)+1,best:Math.max(old.best||0,percent),last:latest?percent:old.last,lastAt:latest?op.at:old.lastAt}}};
  }
@@ -44,6 +45,6 @@ export function updateKnowledgeProgress(progress={},op){
 export function mergeKnowledgeProgress(a={},b={}){
  const items={...a.items},exams={...a.exams};
  for(const [id,r] of Object.entries(b.items||{})){if(!ids.has(id))continue;const old=items[id];if(!old){items[id]=r;continue;}const latest=(old.lastAt||0)>=(r.lastAt||0)?old:r,skills={...old.skills};for(const k of SKILLS){const v=r.skills?.[k];if(v)skills[k]={attempts:Math.max(skills[k]?.attempts||0,v.attempts||0),correct:Math.max(skills[k]?.correct||0,v.correct||0)};}items[id]={...latest,attempts:Math.max(old.attempts||0,r.attempts||0),correct:Math.max(old.correct||0,r.correct||0),skills};}
- for(const [domain,r] of Object.entries(b.exams||{})){if(!['all',...DOMAINS].includes(domain))continue;const old=exams[domain]||{},latest=(old.lastAt||0)>=(r.lastAt||0)?old:r;exams[domain]={...latest,attempts:Math.max(old.attempts||0,r.attempts||0),best:Math.max(old.best||0,r.best||0)};}
+ for(const [domain,r] of Object.entries(b.exams||{})){if(!EXAM_DOMAINS.includes(domain))continue;const old=exams[domain]||{},latest=(old.lastAt||0)>=(r.lastAt||0)?old:r;exams[domain]={...latest,attempts:Math.max(old.attempts||0,r.attempts||0),best:Math.max(old.best||0,r.best||0)};}
  return {items,exams,recentIds:[...new Set([...(a.recentIds||[]),...(b.recentIds||[])])].slice(-160)};
 }

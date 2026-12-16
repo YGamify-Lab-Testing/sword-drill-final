@@ -84,6 +84,8 @@ export function learningRecommendations(data={},now=Date.now(),languageMastery={
  if(tasks.length)out.push({title:tasks.length+' study assignment'+(tasks.length===1?'':'s')+' due',detail:'Open your private study planner',workspaceTab:'groups'});
  const knowledge=knowledgeStats(data.personalKnowledgeProgress||{},now);
  if(knowledge.due)out.push({title:knowledge.attempts?'Review biblical knowledge':'Begin Biblical Knowledge Mastery',detail:knowledge.due+' studies due or not yet practiced',workspaceTab:'knowledge-mastery'});
+ const combinedExam=data.personalKnowledgeProgress?.exams?.comprehensive;
+ if(knowledge.attempts>=3&&(!combinedExam?.attempts||combinedExam.last<80))out.push({title:'Comprehensive biblical practice exam',detail:combinedExam?.attempts?'Review cross-domain knowledge; last score '+combinedExam.last+'%':'Connect biblical knowledge and Christological prophecy',workspaceTab:'knowledge-integration'});
  const prophecy=prophecyStats(data.personalProphecyProgress||{},now);
  if(prophecy.due)out.push({title:prophecy.attempts?'Review Christological prophecies':'Begin Christological Prophecy Mastery',detail:prophecy.due+' studies due or not yet practiced',view:'prophecy-mastery'});
  if(!out.some(r=>r.view==='bible-geoguesser'))out.push({title:'Practice biblical geography',detail:'Explore locations and history',view:'bible-geoguesser'});

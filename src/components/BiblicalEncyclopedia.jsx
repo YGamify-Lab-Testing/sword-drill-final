@@ -29,6 +29,7 @@ export default function BiblicalEncyclopedia({userData,onReference,onNavigate,on
  <h2 className="text-lg font-bold text-amber-300">Biblical Encyclopedia</h2>
  <nav className="grid grid-cols-1 sm:grid-cols-2 gap-2">{options.map(([id,label])=><button key={id} onClick={()=>change(id)} aria-pressed={mode===id} className={button+' text-left '+(mode===id?'bg-cyan-800':'')}>{label}</button>)}</nav>
  {error&&<p role="alert" className="text-red-300 text-sm">{error}</p>}
+ <button className={button+' bg-cyan-800'} onClick={()=>onNavigate('knowledge-integration')}>Integrated challenges & comprehensive examination</button>
  {mode==='mastery'&&<ProphecyMastery progress={userData.personalProphecyProgress} onRecord={onProphecyReview} onReference={onReference} syncStatus={syncStatus}/>}
  {mode==='prophecy'&&<>
  <button className={button+' bg-amber-700'} onClick={()=>change('mastery')}>Practice & test your prophecy knowledge</button>
