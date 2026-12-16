@@ -369,5 +369,19 @@
     "verses": 959,
     "words": 14314,
     "irregular": 1
+  },
+  {
+    "book": "Joshua",
+    "code": "Josh",
+    "verses": 658,
+    "words": 10083,
+    "irregular": 0
+  },
+  {
+    "book": "Judges",
+    "code": "Judg",
+    "verses": 618,
+    "words": 9884,
+    "irregular": 1
   }
 ]
