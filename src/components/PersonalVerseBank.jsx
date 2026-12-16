@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, BookOpen, Trash2, Sparkles, Filter, Folder, Plus, Pencil, Check, X, Calendar, Clock } from 'lucide-react';
 
 import { personalVerseKey, getPersonalReviewStats, getDailyReviewQueue, DAILY_REVIEW_SCOPE } from '../services/personalVerseReview';
+import PersonalMasteryAnalytics from './PersonalMasteryAnalytics';
 export { personalVerseKey };
 
 // null means the entire bank; an unknown or deleted group must never fall back to all verses.
@@ -161,6 +162,8 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
           {daily.nextReviewAt && <p className="text-xs text-slate-400 flex items-center gap-1"><Clock size={14} /> Next scheduled review: {new Date(daily.nextReviewAt).toLocaleString()}</p>}
           <p className="text-xs text-slate-400">Missed verses return when their retry interval ends. Progress updates as reviews become due.</p>
         </section>
+
+        <PersonalMasteryAnalytics verses={personalVerses} progress={reviewProgress} now={reviewNow} />
 
         <section className="p-3 sm:p-4 bg-slate-800/60 rounded-xl border border-slate-600 space-y-3">
           <div className="flex items-center justify-between gap-2">
