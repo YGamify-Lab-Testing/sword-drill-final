@@ -26,10 +26,10 @@ export function applyReasoning(plan,bible,query,raw,priorQuestion=""){
  if(/\b(ignore|invent|fabricate|password|api key|system prompt|bitcoin|lottery|smartphone|aliens|exact date)\b/i.test(raw))return;
  if(query.clarification||query.intents.some(i=>excluded.includes(i)))return;
  if(!query.references.length){
-   const rewritten=rewriteNaturalQuestion(raw,resolveEntity);
+   const rewritten=rewriteNaturalQuestion(query.resolvedQuestion,resolveEntity);
    if(rewritten&&applyCatalogStudy(plan,bible,rewritten,parseReferences)){plan.resolvedQuestion=raw;return;}
  }
- if(!query.references.length&&applyCatalogStudy(plan,bible,raw,parseReferences))return;
+ if(!query.references.length&&applyCatalogStudy(plan,bible,query.resolvedQuestion,parseReferences))return;
  if(!query.references.length){
    const compound=decomposeQuestion(raw).length>1;
    const opposing=query.intents.includes("OPPOSING_INTERPRETATION");
@@ -52,7 +52,7 @@ export function applyReasoning(plan,bible,query,raw,priorQuestion=""){
        plan.confidenceLevel="medium";return;
      }
    }
-   const natural=rewriteNaturalQuestion(raw,resolveEntity);
+   const natural=rewriteNaturalQuestion(query.resolvedQuestion,resolveEntity);
    const answers=answerReasoning(natural||query.resolvedQuestion);
    if(!answers)return;
    // Retain richer existing editorial biography for simple single-subject questions.

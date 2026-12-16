@@ -5,7 +5,7 @@ import { resolveContext } from "../context";
 import { recognize } from "../intent";
 export function planQuery(raw: string, state: ConversationState): QueryPlan {
   const normalized = normalize(raw),
-    context = resolveContext(normalized, state),
+    context = parseReferences(normalized).length ? {question:normalized} : resolveContext(normalized, state),
     refs = parseReferences(context.question);
   const classification = recognize(
     normalized,

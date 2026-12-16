@@ -1,3 +1,5 @@
+import { resolveFollowUp } from "./followUp";
+import { resolveEntity, mentionedPeople } from "../reasoning";
 import { ambiguousIdentity } from "../reasoning/ambiguity";
 import { ConversationState, Depth } from "../../types";
 export function createConversation(translation = "KJV"): ConversationState {
@@ -31,10 +33,18 @@ export function resolveContext(
   query: string,
   state: ConversationState,
 ): { question: string; clarification?: string } {
+  const follow=resolveFollowUp(query,state,resolveEntity,(name:string)=>mentionedPeople(name).includes(name));
+  if(follow)return follow;
   const correction = /^(?:no[, ]+)?(?:i meant|rather|instead)[, ]+(.+)/i.exec(
     query,
   );
-  if (correction) return { question: correction[1] };
+  if (correction) {
+    const revised=correction[1];
+    const ambiguity=ambiguousIdentity(revised);
+    if(ambiguity)return {question:revised,clarification:ambiguity.message};
+    const entity=resolveEntity(revised);
+    return {question:entity&&mentionedPeople(entity).includes(entity)?`Who was ${entity}?`:revised};
+  }
   const ambiguity=ambiguousIdentity(query);
   if(ambiguity)return {question:query,clarification:ambiguity.message};
   const explicitSubject =
@@ -48,15 +58,8 @@ export function resolveContext(
       clarification:
         "Do you mean John the Baptist, John the apostle, or the Gospel of John?",
     };
-  if (/\b(he|him|his|she|her)\b/i.test(query) && !explicitSubject) {
-    if (state.activeEntityIds.length !== 1)
-      return { question: query, clarification: "Which person do you mean?" };
-    return {
-      question: query.replace(
-        /\b(he|him|his|she|her)\b/gi,
-        (pronoun) => /^(his|her)$/i.test(pronoun) ? state.activeEntityIds[0] + "\'s" : state.activeEntityIds[0],
-      ),
-    };
+  if (/\b(he|him|his|she|her|their)\b/i.test(query) && !explicitSubject && /^(?:and |what about |who |where |what did |why did |did )/i.test(query)) {
+    return {question:query,clarification:"Which person and relationship do you mean? Please name the person."};
   }
   const ordinal = /\b(first|second|third) one\b/i.exec(query);
   if (ordinal) {
@@ -71,17 +74,6 @@ export function resolveContext(
         clarification: "Which passage would you like me to explain?",
       };
     return { question: `Explain ${evidence[i].title}` };
-  }
-  const verse =
-    /\b(?:what about |explain |show |and )?(?:the )?(next verse|verse\s+\d+)\b/i.exec(
-      query,
-    );
-  if (verse && state.activeReferences.length) {
-    const ref = state.activeReferences[0].match(/^(.+) (\d+):(\d+)$/);
-    if (ref)
-      return {
-        question: `${ref[1]} ${ref[2]}:${verse[1].toLowerCase() === "next verse" ? Number(ref[3]) + 1 : Number(verse[1].match(/\d+/)?.[0])}`,
-      };
   }
   if (
     /^(where else|show (me )?another|more evidence|another (verse|passage)|how does that connect|what (about|does) (it|that)|explain (it|that))/i.test(
