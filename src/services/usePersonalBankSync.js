@@ -7,7 +7,7 @@ const LEGACY=PREFIX+'legacy';
 const read=key=>{try{return JSON.parse(window.localStorage.getItem(key)||'null');}catch(e){return null;}};
 const write=(key,value)=>{try{window.localStorage.setItem(key,JSON.stringify(value));return true;}catch(e){return false;}};
 const deviceId=()=>window.crypto?.randomUUID?.() || ('device-'+Date.now()+'-'+Math.random().toString(36).slice(2));
-const hasBank=bank=>Boolean(bank?.personalMemoryVerses?.length||bank?.personalVerseGroups?.length||bank?.personalStudyPassages?.length||bank?.personalWorkspaceItems?.length||bank?.personalProphecyProgress?.recentIds?.length||bank?.personalKnowledgeProgress?.recentIds?.length||Object.keys(bank?.personalKnowledgeProgress?.items||{}).length||Object.keys(bank?.personalKnowledgeProgress?.exams||{}).length||Object.keys(bank?.personalRecitationProgress||{}).length||Object.keys(bank?.personalVerseReviews||{}).length);
+const hasBank=bank=>Boolean(bank?.personalMemoryVerses?.length||bank?.personalVerseGroups?.length||bank?.personalStudyPassages?.length||bank?.personalWorkspaceItems?.length||bank?.personalProphecyProgress?.recentIds?.length||bank?.personalKnowledgeProgress?.recentIds?.length||bank?.personalKnowledgeProgress?.assessment?.history?.length||Object.keys(bank?.personalKnowledgeProgress?.items||{}).length||Object.keys(bank?.personalKnowledgeProgress?.exams||{}).length||Object.keys(bank?.personalRecitationProgress||{}).length||Object.keys(bank?.personalVerseReviews||{}).length);
 const newRecord=()=>({device:deviceId(),seq:0,base:{...emptyBank(),revision:0,ack:{}},pending:[],imported:false});
 const load=scope=>read(PREFIX+scope)||newRecord();
 const visible=record=>applyBankOperations(record.base,record.pending);

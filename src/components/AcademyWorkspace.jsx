@@ -1,6 +1,7 @@
 import React,{useState,useMemo} from 'react';
 import {KNOWLEDGE_INDEX,searchKnowledge,relatedKnowledge} from '../services/knowledgeIndex';
 import AcademyCollaboration from './AcademyCollaboration';
+import BiblicalAssessmentCenter from './BiblicalAssessmentCenter';
 import KnowledgeIntegration from './KnowledgeIntegration';
 import BiblicalKnowledgeMastery from './BiblicalKnowledgeMastery';
 import BiblicalEncyclopedia from './BiblicalEncyclopedia';
@@ -13,7 +14,7 @@ const btn='min-h-[44px] rounded-lg px-3 py-2 font-semibold text-sm bg-slate-700'
 const panel='rounded-xl border border-slate-600 bg-slate-800/70 p-3 space-y-3';
 const field='block w-full rounded-lg bg-slate-900 border border-slate-600 p-3 text-white';
 const uid=()=>window.crypto?.randomUUID?.()||'workspace-'+Date.now()+'-'+Math.random().toString(36).slice(2);
-const tabs=[['academy','Academy',GraduationCap],['graph','Connections',Network],['encyclopedia','Encyclopedia',BookOpen],['knowledge-mastery','Knowledge mastery',Target],['knowledge-integration','Integrated challenges',Network],['notes','Notebook',NotebookPen],['director','Study guide',Target],['groups','Study groups',Users]];
+const tabs=[['academy','Academy',GraduationCap],['graph','Connections',Network],['encyclopedia','Encyclopedia',BookOpen],['knowledge-mastery','Knowledge mastery',Target],['knowledge-integration','Integrated challenges',Network],['biblical-assessment','Assessment center',Target],['notes','Notebook',NotebookPen],['director','Study guide',Target],['groups','Study groups',Users]];
 function downloadText(name,text){const href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=href;a.download=name;a.click();window.setTimeout(()=>URL.revokeObjectURL(href),1000);}
 export default function AcademyWorkspace({userData,onUpdate,onCourse,onNavigate,onReference,onBack,syncStatus,userId,initialNote,onProphecyReview,onKnowledgeReview,initialTab='academy'}){
  const [tab,setTab]=useState(initialNote?'notes':(initialTab==='prophecy-mastery'||initialTab.startsWith('encyclopedia-'))?'encyclopedia':initialTab),[query,setQuery]=useState(''),[node,setNode]=useState('david'),[kind,setKind]=useState('all'),[limit,setLimit]=useState(24),[draft,setDraft]=useState(()=>initialNote?{id:uid(),type:'note',title:initialNote.title||'',reference:initialNote.reference||'',source:initialNote.source||'',body:initialNote.body||'',tags:initialNote.tags||''}:null),[message,setMessage]=useState('');
@@ -45,6 +46,7 @@ export default function AcademyWorkspace({userData,onUpdate,onCourse,onNavigate,
  <section className={panel}><h2 className="font-bold">Diploma · advanced & historical studies</h2>{status.diploma.map(row)}{row(status.dipCap)}<p className="text-xs text-slate-400">Archaeology currently shares the same progress record across both levels; no duplicate Associate credits are counted.</p></section></>}
  {tab==='academy'&&<AcademyCollaboration mode="academy"/>}
  {tab==='groups'&&<AcademyCollaboration mode="groups"/>}
+ {tab==='biblical-assessment'&&<BiblicalAssessmentCenter progress={userData.personalKnowledgeProgress?.assessment} onRecord={onKnowledgeReview} onReference={onReference} onNavigate={navigate} syncStatus={syncStatus}/>}
  {tab==='knowledge-integration'&&<KnowledgeIntegration userData={userData} onKnowledgeReview={onKnowledgeReview} onProphecyReview={onProphecyReview} onReference={onReference} onNavigate={navigate} syncStatus={syncStatus}/>}
  {tab==='knowledge-mastery'&&<BiblicalKnowledgeMastery progress={userData.personalKnowledgeProgress} onRecord={onKnowledgeReview} onReference={onReference} syncStatus={syncStatus}/>}
  {tab==='encyclopedia'&&<BiblicalEncyclopedia userData={userData} onReference={onReference} onNavigate={navigate} onNote={captureNote} onProphecyReview={onProphecyReview} syncStatus={syncStatus} initialMode={initialTab==='prophecy-mastery'?'mastery':initialTab==='encyclopedia-timeline'?'timeline':initialTab==='encyclopedia-manuscripts'?'manuscripts':'prophecy'}/>}

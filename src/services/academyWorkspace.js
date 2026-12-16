@@ -1,3 +1,4 @@
+import {assessmentProfile} from './biblicalAssessment';
 import {knowledgeStats} from './biblicalKnowledgeMastery';
 import {masteryStats as prophecyStats} from './prophecyMastery';
 // Academy catalog derived from the existing course routes and published curriculum.
@@ -84,6 +85,9 @@ export function learningRecommendations(data={},now=Date.now(),languageMastery={
  if(tasks.length)out.push({title:tasks.length+' study assignment'+(tasks.length===1?'':'s')+' due',detail:'Open your private study planner',workspaceTab:'groups'});
  const knowledge=knowledgeStats(data.personalKnowledgeProgress||{},now);
  if(knowledge.due)out.push({title:knowledge.attempts?'Review biblical knowledge':'Begin Biblical Knowledge Mastery',detail:knowledge.due+' studies due or not yet practiced',workspaceTab:'knowledge-mastery'});
+ const assessment=assessmentProfile(data.personalKnowledgeProgress?.assessment||{},now);
+ if(!assessment.full)out.push({title:'Establish your Biblical Knowledge Index',detail:assessment.coverage+'/8 domains assessed; take the comprehensive diagnostic',workspaceTab:'biblical-assessment'});
+ else if(assessment.recommendations.length){const gap=assessment.recommendations[0];out.push({title:'Review '+gap.label,detail:gap.score===null?'Take a diagnostic':gap.stale?'Refresh your diagnostic':'Latest diagnostic '+gap.score+'%',workspaceTab:'biblical-assessment'});}
  const combinedExam=data.personalKnowledgeProgress?.exams?.comprehensive;
  if(knowledge.attempts>=3&&(!combinedExam?.attempts||combinedExam.last<80))out.push({title:'Comprehensive biblical practice exam',detail:combinedExam?.attempts?'Review cross-domain knowledge; last score '+combinedExam.last+'%':'Connect biblical knowledge and Christological prophecy',workspaceTab:'knowledge-integration'});
  const prophecy=prophecyStats(data.personalProphecyProgress||{},now);
