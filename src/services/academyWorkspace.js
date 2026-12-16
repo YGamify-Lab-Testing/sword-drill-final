@@ -72,6 +72,15 @@ export function learningRecommendations(data={},now=Date.now(),languageMastery={
  const routes={koineGreek:'greek-course',ancientHebrew:'hebrew-course',paleoHebrew:'paleo-hebrew-course',amharic:'amharic-course',aramaic:'aramaic-course',greekI:'greek-i-course',greekII:'greek-ii-course',hebrewI:'hebrew-i-course',hebrewII:'hebrew-ii-course'};
  const weak=Object.entries(languageMastery).flatMap(([course,skills])=>Object.entries(skills||{}).map(([skill,r])=>({course,skill,attempts:r.attempts||0,accuracy:(r.correct||0)/Math.max(1,r.attempts||0)}))).filter(r=>routes[r.course]&&r.attempts>=3&&r.accuracy<0.8&&!admissionBlock(routes[r.course],data)).sort((a,b)=>a.accuracy-b.accuracy)[0];
  if(weak)out.push({title:'Review '+weak.skill,detail:weak.course+' · '+Math.round(weak.accuracy*100)+'% recorded accuracy',course:routes[weak.course]});
- out.push({title:'Practice biblical geography',detail:'Explore locations and history',view:'bible-geoguesser'},{title:'Study original-language vocabulary',detail:'Greek lexicon practice',view:'greek-lexicon'});
+ const savedIds=new Set([...(data.personalMemoryVerses||[]).map(v=>'verse:'+JSON.stringify([v.book,Number(v.chapter),Number(v.verse),v.translation])),...(data.personalStudyPassages||[]).flatMap(p=>{const id='passage:'+JSON.stringify([p.book,Number(p.chapter),Number(p.start),Number(p.end),p.translation]);return [id,...Array.from({length:Math.ceil((p.verses||[]).length/4)},(_,i)=>id+':chunk:'+i)];})]);
+ const oral=Object.entries(data.personalRecitationProgress||{}).filter(([id])=>savedIds.has(id)).map(([id,modes])=>({id,record:modes?.master})).filter(r=>r.record?.attempts>=2&&Number.isFinite(r.record.last)&&r.record.last<85).sort((a,b)=>a.record.last-b.record.last)[0];
+ if(oral)out.push({title:'Practice oral recitation',detail:'Recent Master-mode score: '+oral.record.last+'%',view:'personal-verse-bank'});
+ const geo=(data.quizHistory||[]).filter(q=>q.type==='bible-geoguesser'&&Number.isFinite(q.score)&&q.score>=0&&q.score<=5000).sort((a,b)=>Number(b.timestamp||0)-Number(a.timestamp||0)).slice(0,5);
+ if(geo.length>=2&&geo.reduce((n,q)=>n+q.score,0)/(geo.length*5000)<0.7)out.push({title:'Strengthen biblical geography',detail:'Recent expedition average: '+Math.round(100*geo.reduce((n,q)=>n+q.score,0)/(geo.length*5000))+'%',view:'bible-geoguesser'});
+ const today=new Date(now);const todayKey=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+ const tasks=(data.personalWorkspaceItems||[]).filter(i=>i.type==='group'&&!i.done&&/^\d{4}-\d{2}-\d{2}$/.test(i.due||'')&&i.due<=todayKey);
+ if(tasks.length)out.push({title:tasks.length+' study assignment'+(tasks.length===1?'':'s')+' due',detail:'Open your private study planner',workspaceTab:'groups'});
+ if(!out.some(r=>r.view==='bible-geoguesser'))out.push({title:'Practice biblical geography',detail:'Explore locations and history',view:'bible-geoguesser'});
+ out.push({title:'Study original-language vocabulary',detail:'Greek lexicon practice',view:'greek-lexicon'});
  return out;
 }
