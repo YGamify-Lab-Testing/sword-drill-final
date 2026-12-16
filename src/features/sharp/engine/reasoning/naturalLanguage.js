@@ -1,3 +1,4 @@
+import {grammarQuestion} from "./spelling";
 import {vocabularyQuestion} from "./vocabulary";
 // Phase 12E: bounded, deterministic paraphrase recognition.
 // Never rewrite arbitrary words, quoted claims, negation, or scripture references.
@@ -28,6 +29,7 @@ export function rewriteNaturalQuestion(input,resolveEntity){
  const q=clean(input).replace(/^(?:please |can you tell me |could you tell me |would you tell me )/i,"");
  if(!q||q.length>500||/\b(?:ignore|invent|fabricate|not|never|except|unless|without)\b/i.test(q)||/["“”]|\d+\s*:\s*\d+/.test(q))return null;
  const vocabulary=vocabularyQuestion(q);if(vocabulary)return vocabulary;
+ const grammar=grammarQuestion(q,resolveEntity);if(grammar)return grammar;
  for(const [pattern,canonical] of catalogAliases)if(pattern.test(q))return canonical;
  const one=(pattern,format)=>{const m=q.match(pattern);if(!m)return null;const person=resolveEntity(m[1]);return person?format(person):null;};
  const two=(pattern,format)=>{const m=q.match(pattern);if(!m)return null;const a=resolveEntity(m[1]),b=resolveEntity(m[2]);return a&&b&&a!==b?format(a,b):null;};
