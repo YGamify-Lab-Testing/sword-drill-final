@@ -432,5 +432,12 @@
     "verses": 1070,
     "words": 8387,
     "irregular": 2
+  },
+  {
+    "book": "Psalms",
+    "code": "Ps",
+    "verses": 2527,
+    "words": 19651,
+    "irregular": 1
   }
 ]
