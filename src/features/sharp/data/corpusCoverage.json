@@ -54,5 +54,96 @@
     "verses": 879,
     "words": 15820,
     "irregular": 4
+  },
+  {
+    "book": "Galatians",
+    "code": "GAL",
+    "verses": 149,
+    "words": 2242,
+    "irregular": 1
+  },
+  {
+    "book": "Ephesians",
+    "code": "EPH",
+    "verses": 155,
+    "words": 2459,
+    "irregular": 0
+  },
+  {
+    "book": "Philippians",
+    "code": "PHP",
+    "verses": 104,
+    "words": 1641,
+    "irregular": 0
+  },
+  {
+    "book": "Colossians",
+    "code": "COL",
+    "verses": 95,
+    "words": 1600,
+    "irregular": 1
+  },
+  {
+    "book": "1 Thessalonians",
+    "code": "1TH",
+    "verses": 89,
+    "words": 1497,
+    "irregular": 0
+  },
+  {
+    "book": "2 Thessalonians",
+    "code": "2TH",
+    "verses": 47,
+    "words": 833,
+    "irregular": 0
+  },
+  {
+    "book": "1 Timothy",
+    "code": "1TI",
+    "verses": 113,
+    "words": 1621,
+    "irregular": 0
+  },
+  {
+    "book": "2 Timothy",
+    "code": "2TI",
+    "verses": 83,
+    "words": 1243,
+    "irregular": 1
+  },
+  {
+    "book": "Titus",
+    "code": "TIT",
+    "verses": 46,
+    "words": 664,
+    "irregular": 0
+  },
+  {
+    "book": "James",
+    "code": "JAM",
+    "verses": 108,
+    "words": 1732,
+    "irregular": 2
+  },
+  {
+    "book": "1 Peter",
+    "code": "1PE",
+    "verses": 105,
+    "words": 1707,
+    "irregular": 1
+  },
+  {
+    "book": "2 Peter",
+    "code": "2PE",
+    "verses": 61,
+    "words": 1088,
+    "irregular": 1
+  },
+  {
+    "book": "1 John",
+    "code": "1JO",
+    "verses": 105,
+    "words": 2127,
+    "irregular": 1
   }
 ]
