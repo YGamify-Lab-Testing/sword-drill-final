@@ -7,7 +7,7 @@ const LEGACY=PREFIX+'legacy';
 const read=key=>{try{return JSON.parse(window.localStorage.getItem(key)||'null');}catch(e){return null;}};
 const write=(key,value)=>{try{window.localStorage.setItem(key,JSON.stringify(value));return true;}catch(e){return false;}};
 const deviceId=()=>window.crypto?.randomUUID?.() || ('device-'+Date.now()+'-'+Math.random().toString(36).slice(2));
-const hasBank=bank=>Boolean(bank?.personalMemoryVerses?.length||bank?.personalVerseGroups?.length||Object.keys(bank?.personalVerseReviews||{}).length);
+const hasBank=bank=>Boolean(bank?.personalMemoryVerses?.length||bank?.personalVerseGroups?.length||bank?.personalStudyPassages?.length||Object.keys(bank?.personalVerseReviews||{}).length);
 const newRecord=()=>({device:deviceId(),seq:0,base:{...emptyBank(),revision:0,ack:{}},pending:[],imported:false});
 const load=scope=>read(PREFIX+scope)||newRecord();
 const visible=record=>applyBankOperations(record.base,record.pending);
@@ -110,6 +110,12 @@ export function usePersonalBankSync(uid) {
     if(visible(current.record).personalVerseReviews[key]?.lastAttemptId===attemptId)return;
     enqueue([{kind:'review',key,correct,attemptId,at}],expectedScope);
   },[enqueue]);
+  const recordPassageReview=useCallback((op,expectedScope)=>{
+    if(ref.current.scope!==expectedScope)return;
+    const bank=visible(ref.current.record);
+    if(bank.personalPassageProgress[op.id]?.lastAttemptId===op.attemptId)return;
+    enqueue([{...op,kind:'passageReview'}],expectedScope);
+  },[enqueue]);
   const guest=uid?visible(load('guest')):emptyBank();
   const importBank=applyBankOperations(guest,[{kind:'import',bank:legacy}]);
   const canImport=!record.imported&&hasBank(importBank);
@@ -119,5 +125,5 @@ export function usePersonalBankSync(uid) {
       write(LEGACY,emptyBank());setLegacy(emptyBank());
     }
   };
-  return {bank,scope,status:view.scope===scope?status:'connecting',storageIssue,canImport,importLocal,updateBank,recordReview};
+  return {bank,scope,status:view.scope===scope?status:'connecting',storageIssue,canImport,importLocal,updateBank,recordReview,recordPassageReview};
 }
