@@ -488,6 +488,7 @@ const normalizeProgressPayload = (payload = {}) => {
     completedLessons,
     completedQuizzes,
     examCompleted: Boolean(payload.examCompleted),
+    bestExamPercent: Number.isFinite(payload.bestExamPercent)?Math.max(0,Math.min(100,payload.bestExamPercent)):null,
     requiredWorkRecords,
     actionVariantAttempts
   };
@@ -584,6 +585,7 @@ const ComprehensiveCourse = ({
   const [examCompleted, setExamCompleted] = useState(() => {
     return savedProgress.examCompleted || false;
   });
+  const [bestExamPercent,setBestExamPercent]=useState(()=>savedProgress.bestExamPercent);
   const [requiredWorkRecords, setRequiredWorkRecords] = useState(() => {
     return savedProgress.requiredWorkRecords || {};
   });
@@ -598,6 +600,7 @@ const ComprehensiveCourse = ({
       setCompletedLessons(prev => (arraysEqual(prev, p.completedLessons) ? prev : p.completedLessons));
       setCompletedQuizzes(prev => (arraysEqual(prev, p.completedQuizzes) ? prev : p.completedQuizzes));
       setExamCompleted(prev => (prev === p.examCompleted ? prev : p.examCompleted));
+      if(Number.isFinite(p.bestExamPercent))setBestExamPercent(prev=>Math.max(prev||0,p.bestExamPercent));
       const nextSerialized = JSON.stringify(p.requiredWorkRecords || {});
       const prevSerialized = JSON.stringify(requiredWorkRecords || {});
       if (nextSerialized !== prevSerialized) setRequiredWorkRecords(p.requiredWorkRecords || {});
@@ -617,13 +620,13 @@ const ComprehensiveCourse = ({
       return;
     }
 
-    const progressPayload = normalizeProgressPayload({ completedLessons, completedQuizzes, examCompleted, requiredWorkRecords, actionVariantAttempts });
+    const progressPayload = normalizeProgressPayload({ completedLessons, completedQuizzes, examCompleted, bestExamPercent, requiredWorkRecords, actionVariantAttempts });
     localStorage.setItem(progressKey, JSON.stringify(progressPayload));
     if (setUserData) setUserData(prev => ({ ...prev, [progressKey]: progressPayload }));
     if (userId) updateUserProgress(userId, { [progressKey]: progressPayload }).catch(err =>
       console.error(`Error saving ${progressKey}:`, err)
     );
-  }, [completedLessons, completedQuizzes, examCompleted, requiredWorkRecords, actionVariantAttempts, userId, setUserData, progressKey]);
+  }, [completedLessons, completedQuizzes, examCompleted, bestExamPercent, requiredWorkRecords, actionVariantAttempts, userId, setUserData, progressKey]);
 
   const quizPassPercentage = courseData.quizPassPercentage
     ?? (courseData.quizPassScore ? Math.round((courseData.quizPassScore / 5) * 100) : 80);
@@ -1022,6 +1025,7 @@ const ComprehensiveCourse = ({
         completedLessons: nextLessons,
         completedQuizzes: nextQuizzes,
         examCompleted,
+        bestExamPercent,
         requiredWorkRecords,
         actionVariantAttempts
       });
@@ -1041,6 +1045,7 @@ const ComprehensiveCourse = ({
     let correct = 0;
     examQuestions.forEach((q, i) => { if (examAnswers[i] === q.correct) correct++; });
     setExamScore(correct);
+    if(examQuestions.length)setBestExamPercent(prev=>Math.max(prev||0,Math.round(100*correct/examQuestions.length)));
     setExamSubmitted(true);
     const passed = correct >= examPassScore;
     setExamPassed(passed);
