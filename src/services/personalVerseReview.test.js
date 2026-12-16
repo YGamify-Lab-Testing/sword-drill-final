@@ -1,4 +1,4 @@
-import { personalVerseKey, recordPersonalReview, getPersonalReviewStats, choosePersonalReviewVerse, getDailyReviewQueue } from './personalVerseReview';
+import { personalVerseKey, recordPersonalReview, getPersonalReviewStats, choosePersonalReviewVerse, getDailyReviewQueue, getPersonalMasteryAnalytics } from './personalVerseReview';
 
 const DAY = 86400000;
 const start = 1700000000000;
@@ -49,4 +49,26 @@ test('missed scriptures return after ten minutes and weak due scriptures take pr
   expect(retry.dueVerses).toEqual([y,x]);
   expect(retry.weakDue).toBe(1);
   expect(retry.cleared).toBe(0);
+});
+
+
+test('analytics records real review days, retains streak through yesterday, and separates scheduled recall', () => {
+  const t = new Date(2026,11,10,12).getTime();
+  let p = recordPersonalReview({}, key, true, 'first', t);
+  p = recordPersonalReview(p,key,true,'early',t+1000);
+  p = recordPersonalReview(p,key,false,'due',t+DAY);
+  const result = getPersonalMasteryAnalytics([a,a,b],p,t+2*DAY,7);
+  expect(result).toMatchObject({currentStreak:2,bestStreak:2,activeDays:2,accuracy:67,retention:0,totals:{attempts:3,correct:2,scheduledAttempts:1,scheduledCorrect:0}});
+  expect(result.stats.total).toBe(2);
+  expect(result.trend[6].retention).toBeNull();
+  expect(getPersonalMasteryAnalytics([a],p,t+3*DAY).currentStreak).toBe(0);
+});
+
+test('legacy totals are preserved without inventing historical chart data', () => {
+  const p = {[key]:{stage:5,attempts:8,correct:7,incorrect:1,lastReviewAt:start}};
+  const result = getPersonalMasteryAnalytics([a,b],p,start,7);
+  expect(result.stats).toMatchObject({attempts:8,accuracy:88,mastered:1});
+  expect(result).toMatchObject({longTerm:1,retention:null,accuracy:null,activeDays:1});
+  expect(result.totals.attempts).toBe(0);
+  expect(result.strongest.book).toBe('John');
 });
