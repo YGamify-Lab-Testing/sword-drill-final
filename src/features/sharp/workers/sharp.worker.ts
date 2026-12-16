@@ -1,6 +1,7 @@
 import { SharpEngine } from "../engine";
 import {ARCHAEOLOGY,TEXTUAL_STUDIES,MANUSCRIPTS} from "../data/historicalIntelligence";
 import {manuscriptAnswer} from "../engine/reasoning/manuscript";
+import {sourceComparison} from "../engine/reasoning/sourceComparison";
 import {runManuscriptAudit} from "../engine/reasoning/manuscriptAudit";
 import {loadGenealogyCatalog,lookupGenealogy} from "../engine/genealogyCatalog";
 import {runLanguageBenchmark} from "../engine/reasoning/languageBenchmark";
@@ -108,6 +109,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
+      if(action==="answer"){const comparison=sourceComparison(String(payload.question||""));if(comparison){send(requestId,true,{id:"source-"+Date.now(),text:[comparison.title,...comparison.lines].join("\n\n"),citations:[],suggestions:["Compare LXX and MT Genesis 4:8","DSS Deuteronomy 32:8","Greek witnesses John 1:18"],diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const study=manuscriptAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(study){send(requestId,true,{id:"historical-"+Date.now(),...study,diagnostics:{localOnly:true}});return;}}
       if (action === "interlinearLookup" || action === "answer" && /^(?:show\s+)?interlinear\s+/i.test(String(payload.question||"").trim())) {
         const input=String(action==="answer"?String(payload.question||"").trim().replace(/^(?:show\s+)?interlinear\s+/i,""):payload.reference||"").trim();
