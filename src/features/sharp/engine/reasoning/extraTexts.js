@@ -1,0 +1,26 @@
+export const EXTRA_TEXTS=[{"id":"enoch","name":"1 Enoch","slug":"1-enoch","chapters":108,"aliases":["1 enoch","i enoch","enoch"],"publication":"https://www.gutenberg.org/ebooks/77935"},{"id":"jubilees","name":"Jubilees","slug":"book-of-jubilees","chapters":50,"aliases":["jubilees","book of jubilees"],"publication":"https://ntarchive.org/works/charles-1902-book-of-jubilees/"}];
+const REV="271173ef8be658239edcb4fc753cd39d2b2731d3";
+
+export function parseExtraText(raw){
+ if(typeof raw!=="string"||raw.length>1000000||!/^# /m.test(raw))throw Error("Invalid source file.");
+ const marks=[...raw.matchAll(/(?:\*\*)?\[(\d+):(\d+)([a-z]?)\](?:\*\*)?/gi)];
+ if(!marks.length)throw Error("No source-numbered entries.");
+ return marks.map((m,i)=>({chapter:Number(m[1]),verse:Number(m[2]),suffix:m[3].toLowerCase(),text:raw.slice(m.index+m[0].length,marks[i+1]?.index??raw.length).trim()}));
+}
+export function extraTextRequest(input){
+ const m=String(input??"").trim().replace(/[?]+$/,"").match(/^(?:extra text|ethiopian text|read)\s+(1 enoch|i enoch|enoch|(?:book of )?jubilees)\s+(\d+)(?::(\d+)([a-z]?))?$/i);
+ if(!m)return null;
+ return {source:EXTRA_TEXTS.find(x=>x.aliases.includes(m[1].toLowerCase())),chapter:Number(m[2]),verse:m[3]?Number(m[3]):null,suffix:(m[4]||"").toLowerCase()};
+}
+export function formatExtraText(req,raw){
+ const rows=parseExtraText(raw),source=req.source;
+ const selected=rows.filter(r=>r.chapter===req.chapter&&(req.verse===null||r.verse===req.verse&&(!req.suffix||r.suffix===req.suffix)));
+ const ids=selected.map(r=>r.chapter+":"+r.verse+r.suffix),dups=new Set(ids.filter((x,i)=>ids.indexOf(x)!==i));
+ const lines=!selected.length?["No matching entry in this digital copy; no text has been reconstructed."]:req.verse!==null&&dups.size?["Ambiguous duplicate source labels. Consult the linked edition; no single reading was selected."]:selected.map((r,i)=>ids[i]+(dups.has(ids[i])?" [duplicate source label]":"")+" "+(r.text||"[Empty source entry]"));
+ return {title:source.name+" "+req.chapter+(req.verse===null?"":":"+req.verse+req.suffix)+" — historical English source",lines:[...lines,"R. H. Charles historical English translation, public-domain source; uncorrected Scrollmapper digital copy.",source.id==="enoch"?"Known digital-copy gap: chapter 44 is not indexed; duplicate labels and out-of-order sections are retained.":"Chapter inventory: 1–50; duplicate verse labels are retained.","Digital source: https://github.com/scrollmapper/bible_databases_deuterocanonical/blob/"+REV+"/sources/en/"+source.slug+"/"+source.slug+".md",source.publication,"Not an authenticated Ge'ez manuscript or complete Ethiopian Bible. Check editorial numbering and transcription against the published edition."]};
+}
+export async function extraTextAnswer(input){
+ const req=extraTextRequest(input);if(!req)return null;
+ if(!Number.isSafeInteger(req.chapter)||req.chapter<1||req.chapter>req.source.chapters||req.verse!==null&&(!Number.isSafeInteger(req.verse)||req.verse<1))return {title:"Reference unavailable",lines:["Use source-native chapter and verse numbers."]};
+ try{const r=await fetch((process.env.PUBLIC_URL||"")+"/sharp-corpus/"+req.source.id+".md",{credentials:"omit"});if(!r.ok)throw Error("Source unavailable");return formatExtraText(req,await r.text());}catch(e){return {title:"Reference unavailable",lines:[String(e.message||e),"No text was inferred."]};}
+}

@@ -1,0 +1,35 @@
+[
+  {
+    "name": "1 Enoch",
+    "chapters": 107,
+    "sourceEntries": 1064,
+    "missingChapters": [
+      44
+    ],
+    "duplicateLabels": [
+      "22:2",
+      "22:5",
+      "22:6",
+      "22:8",
+      "22:9",
+      "22:10",
+      "22:11",
+      "22:12",
+      "22:13",
+      "22:14",
+      "27:3",
+      "32:1",
+      "32:3",
+      "106:1"
+    ]
+  },
+  {
+    "name": "Jubilees",
+    "chapters": 50,
+    "sourceEntries": 1306,
+    "missingChapters": [],
+    "duplicateLabels": [
+      "24:1"
+    ]
+  }
+]

@@ -3,6 +3,7 @@ import {ARCHAEOLOGY,TEXTUAL_STUDIES,MANUSCRIPTS} from "../data/historicalIntelli
 import {manuscriptAnswer} from "../engine/reasoning/manuscript";
 import {sourceComparison} from "../engine/reasoning/sourceComparison";
 import {corpusAnswer} from "../engine/reasoning/corpusMorphology";
+import {extraTextAnswer} from "../engine/reasoning/extraTexts";
 import {morphologyAnswer} from "../engine/reasoning/morphology";
 import {transcriptionAnswer} from "../engine/reasoning/transcriptionLab";
 import {coverageAnswer,researchCoverage,canonNote} from "../engine/reasoning/manuscriptCoverage";
@@ -114,7 +115,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
-      if(action==="answer"){const input=String(payload.question||"");const comparison=await corpusAnswer(input)||sourceComparison(input)||morphologyAnswer(input)||transcriptionAnswer(input)||coverageAnswer(input)||canonNote(input);if(comparison){send(requestId,true,{id:"source-"+Date.now(),text:[comparison.title,...comparison.lines].join("\n\n"),citations:[],suggestions:["Morphology John 10:30","Manuscript coverage","Compare LXX and MT Genesis 4:8"],diagnostics:{localOnly:true}});return;}}
+      if(action==="answer"){const input=String(payload.question||"");const comparison=await extraTextAnswer(input)||await corpusAnswer(input)||sourceComparison(input)||morphologyAnswer(input)||transcriptionAnswer(input)||coverageAnswer(input)||canonNote(input);if(comparison){send(requestId,true,{id:"source-"+Date.now(),text:[comparison.title,...comparison.lines].join("\n\n"),citations:[],suggestions:["Morphology John 10:30","Manuscript coverage","Compare LXX and MT Genesis 4:8"],diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const study=manuscriptAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(study){send(requestId,true,{id:"historical-"+Date.now(),...study,diagnostics:{localOnly:true}});return;}}
       if (action === "interlinearLookup" || action === "answer" && /^(?:show\s+)?interlinear\s+/i.test(String(payload.question||"").trim())) {
         const input=String(action==="answer"?String(payload.question||"").trim().replace(/^(?:show\s+)?interlinear\s+/i,""):payload.reference||"").trim();
