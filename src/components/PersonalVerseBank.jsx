@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { ArrowLeft, BookOpen, Trash2, Sparkles, Filter, Folder, Plus, Pencil, Check, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Trash2, Sparkles, Filter, Folder, Plus, Pencil, Check, X, Calendar, Clock } from 'lucide-react';
 
-import { personalVerseKey, getPersonalReviewStats } from '../services/personalVerseReview';
+import { personalVerseKey, getPersonalReviewStats, getDailyReviewQueue, DAILY_REVIEW_SCOPE } from '../services/personalVerseReview';
 export { personalVerseKey };
 
 // null means the entire bank; an unknown or deleted group must never fall back to all verses.
 export const getPersonalQuizVerses = (userData, groupId = null) => {
   const verses = userData?.personalMemoryVerses || [];
   if (groupId === null) return verses;
+  if (groupId === DAILY_REVIEW_SCOPE) return getDailyReviewQueue(verses, userData?.personalVerseReviews).dueVerses;
   const groups = userData?.personalVerseGroups || [];
   if (groupId === 'ungrouped') {
     const groupedKeys = new Set(groups.flatMap(group => group.verseKeys || []));
@@ -19,7 +20,7 @@ export const getPersonalQuizVerses = (userData, groupId = null) => {
   return verses.filter(verse => keys.has(personalVerseKey(verse)));
 };
 
-const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonalQuiz }) => {
+const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonalQuiz, dailyReviewMode, onContinueDailyReview }) => {
   const [filterBook, setFilterBook] = useState('');
   const [reviewFilter, setReviewFilter] = useState('all');
   const [reviewNow, setReviewNow] = useState(Date.now);
@@ -43,6 +44,8 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
   );
   const reviewProgress = userData?.personalVerseReviews || {};
   const stats = getPersonalReviewStats(scopedVerses, reviewProgress, reviewNow);
+  const daily = getDailyReviewQueue(personalVerses, reviewProgress, reviewNow);
+  const [showDailyQueue, setShowDailyQueue] = useState(false);
   const reviewRows = new Map(stats.rows.map(row => [personalVerseKey(row.verse), row]));
   const uniqueBooks = [...new Set(scopedVerses.map(v => v.book))].sort();
   const filteredVerses = scopedVerses.filter(verse => {
@@ -133,6 +136,31 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
             <p className="text-slate-400 text-sm mt-1">{personalVerses.length} saved verses · {groups.length} custom groups</p>
           </div>
         </header>
+
+        <section className="p-4 rounded-xl border border-cyan-700 bg-slate-800/70 space-y-3" aria-label="Daily Review Center">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-bold text-cyan-200 flex items-center gap-2"><Calendar size={20} /> Daily Review Center</h2>
+            <span className="text-xs text-slate-400">{new Date(reviewNow).toLocaleDateString(undefined, {month:'short', day:'numeric'})}</span>
+          </div>
+          <p className="text-sm text-slate-300">One personalized queue across all your collections and ungrouped verses.</p>
+          <div className="flex justify-between text-sm"><span>{daily.cleared} cleared today</span><span className="font-semibold text-cyan-300">{daily.due} due now</span></div>
+          <div className="h-2 rounded-full bg-slate-700 overflow-hidden" role="progressbar" aria-label="Daily review clearance" aria-valuenow={daily.percent} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-cyan-400 rounded-full" style={{width: daily.percent + '%'}} /></div>
+          <div className="grid grid-cols-3 gap-2 text-center text-xs">
+            <div className="p-2 rounded-lg bg-slate-900"><strong className="block text-amber-300 text-lg">{daily.weakDue}</strong>Weak due</div>
+            <div className="p-2 rounded-lg bg-slate-900"><strong className="block text-cyan-300 text-lg">{daily.newDue}</strong>New</div>
+            <div className="p-2 rounded-lg bg-slate-900"><strong className="block text-emerald-300 text-lg">{daily.reviewedToday}</strong>Reviewed today</div>
+          </div>
+          {daily.due > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => dailyReviewMode ? onContinueDailyReview() : onStartPersonalQuiz(DAILY_REVIEW_SCOPE)} className={button + ' flex-1 bg-cyan-700 hover:bg-cyan-600'}>{dailyReviewMode ? 'Continue Daily Review' : 'Start Daily Review'}</button>
+              {dailyReviewMode && <button type="button" onClick={() => onStartPersonalQuiz(DAILY_REVIEW_SCOPE)} className={button + ' bg-slate-700'}>Change Mode</button>}
+              <button type="button" aria-expanded={showDailyQueue} onClick={() => setShowDailyQueue(v => !v)} className={button + ' bg-slate-700'}>{showDailyQueue ? 'Hide Queue' : 'View Queue'}</button>
+            </div>
+          ) : <p role="status" className="text-emerald-300 text-sm flex items-center gap-2"><Check size={18} /> {personalVerses.length ? 'All caught up for now!' : 'Save a scripture to begin your daily review.'}</p>}
+          {showDailyQueue && daily.due > 0 && <div className="max-h-64 overflow-y-auto space-y-1" aria-label="Due scriptures">{daily.dueVerses.map(v => <div key={personalVerseKey(v)} className="flex justify-between gap-2 rounded bg-slate-900 p-2 text-sm"><span>{v.reference} ({v.translation})</span><span className="text-xs text-slate-400">{(reviewProgress[personalVerseKey(v)]?.lastCorrect === false || (reviewProgress[personalVerseKey(v)]?.incorrect || 0) > (reviewProgress[personalVerseKey(v)]?.correct || 0)) ? 'Weak' : reviewProgress[personalVerseKey(v)]?.attempts ? 'Due' : 'New'}</span></div>)}</div>}
+          {daily.nextReviewAt && <p className="text-xs text-slate-400 flex items-center gap-1"><Clock size={14} /> Next scheduled review: {new Date(daily.nextReviewAt).toLocaleString()}</p>}
+          <p className="text-xs text-slate-400">Missed verses return when their retry interval ends. Progress updates as reviews become due.</p>
+        </section>
 
         <section className="p-3 sm:p-4 bg-slate-800/60 rounded-xl border border-slate-600 space-y-3">
           <div className="flex items-center justify-between gap-2">
