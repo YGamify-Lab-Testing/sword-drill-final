@@ -19,6 +19,7 @@ export default function SharpChat({
   userId,
   onNavigate,
   onOpenScripture,
+  onResearchNote,
 }) {
   const { status, ready, error, busy, setBusy, setError, initialize, request } =
     useSharp(userId);
@@ -362,6 +363,9 @@ export default function SharpChat({
                   );
                 })}
               </div>
+            )}
+            {message.role === "assistant" && onResearchNote && (
+              <button className="sharp2-copy" onClick={()=>onResearchNote({title:'S.H.A.R.P. research',reference:(message.citations||[]).map(c=>c.reference+' ('+c.translation+')').join('; ').slice(0,400),source:'S.H.A.R.P. 3.0 — research lead; verify against Scripture',body:String(message.text||'').slice(0,12000),tags:'SHARP'})}>Save to research notebook</button>
             )}
             {message.role === "assistant" && (
               <button
