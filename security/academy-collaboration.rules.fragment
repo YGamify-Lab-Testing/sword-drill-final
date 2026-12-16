@@ -1,0 +1,79 @@
+// ADDITIVE MATCH BLOCKS. Merge inside the existing /databases/{database}/documents
+// match after reviewing all overlapping rules. Do NOT deploy as a replacement.
+function academySignedIn() { return request.auth != null; }
+function academyInstructor() { return academySignedIn() && request.auth.token.academyInstructor == true; }
+function academyOwner(classId) {
+  return academySignedIn() && get(/databases/$(database)/documents/academyClassrooms/$(classId)).data.ownerUid == request.auth.uid;
+}
+function academyMember(classId) {
+  return academySignedIn() && exists(/databases/$(database)/documents/academyClassrooms/$(classId)/members/$(request.auth.uid));
+}
+function academyParticipant(classId) { return academyOwner(classId) || academyMember(classId); }
+function academyString(value, min, max) { return value is string && value.size() >= min && value.size() <= max; }
+
+match /academyCapstones/{id} {
+  allow read: if academySignedIn() && (resource.data.studentUid == request.auth.uid || academyInstructor());
+  allow create: if academySignedIn()
+    && request.resource.data.keys().hasOnly(['studentUid','level','title','paper','submittedAt','status'])
+    && request.resource.data.studentUid == request.auth.uid
+    && request.resource.data.level in ['associate','diploma']
+    && academyString(request.resource.data.title,1,150)
+    && academyString(request.resource.data.paper,2500,60000)
+    && request.resource.data.submittedAt == request.time && request.resource.data.status == 'pending';
+  allow update: if academyInstructor() && resource.data.status == 'pending'
+    && resource.data.studentUid != request.auth.uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['score','feedback','courseworkVerified','reviewerUid','reviewedAt','status'])
+    && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score <= 100
+    && academyString(request.resource.data.feedback,1,4000)
+    && request.resource.data.courseworkVerified is bool
+    && request.resource.data.reviewerUid == request.auth.uid && request.resource.data.reviewedAt == request.time
+    && request.resource.data.status == ((request.resource.data.score >= (resource.data.level == 'associate' ? 70 : 75)) ? 'passed' : 'revision');
+  allow delete: if false;
+}
+match /academyCertificates/{id} {
+  function capstone() { return get(/databases/$(database)/documents/academyCapstones/$(id)).data; }
+  allow read: if academySignedIn() && (resource.data.studentUid == request.auth.uid || academyInstructor());
+  allow create: if academyInstructor()
+    && request.resource.data.keys().hasOnly(['studentUid','level','submissionId','issuerUid','issuedAt','credentialType'])
+    && capstone().status == 'passed' && capstone().courseworkVerified == true
+    && capstone().studentUid != request.auth.uid
+    && request.resource.data.studentUid == capstone().studentUid && request.resource.data.level == capstone().level
+    && request.resource.data.submissionId == id && request.resource.data.issuerUid == request.auth.uid
+    && request.resource.data.issuedAt == request.time && request.resource.data.credentialType == 'non-accredited completion';
+  allow update, delete: if false;
+}
+match /academyClassrooms/{classId} {
+  allow get: if academyParticipant(classId);
+  allow list: if academySignedIn() && resource.data.ownerUid == request.auth.uid;
+  allow create: if academySignedIn()
+    && request.resource.data.keys().hasOnly(['ownerUid','title','createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && academyString(request.resource.data.title,1,120) && request.resource.data.createdAt == request.time;
+  allow update, delete: if false;
+  match /members/{memberUid} {
+    allow get: if academyOwner(classId) || (academySignedIn() && request.auth.uid == memberUid);
+    allow list: if academyOwner(classId);
+    allow create, update: if academyOwner(classId) && request.resource.data.keys().hasOnly(['uid','addedAt'])
+      && request.resource.data.uid == memberUid && request.resource.data.addedAt == request.time;
+    allow delete: if academyOwner(classId) || (academySignedIn() && request.auth.uid == memberUid);
+  }
+  match /assignments/{assignmentId} {
+    allow read: if academyParticipant(classId);
+    allow create: if academyOwner(classId)
+      && request.resource.data.keys().hasOnly(['title','body','due','createdAt'])
+      && academyString(request.resource.data.title,1,120)
+      && academyString(request.resource.data.body,1,12000)
+      && academyString(request.resource.data.due,0,10) && request.resource.data.createdAt == request.time;
+    allow update, delete: if false;
+    match /responses/{studentUid} {
+      allow get: if academyOwner(classId) || (academyMember(classId) && request.auth.uid == studentUid);
+      allow list: if academyOwner(classId);
+      allow create, update: if academyMember(classId) && request.auth.uid == studentUid
+        && exists(/databases/$(database)/documents/academyClassrooms/$(classId)/assignments/$(assignmentId))
+        && request.resource.data.keys().hasOnly(['studentUid','body','submittedAt'])
+        && request.resource.data.studentUid == studentUid && academyString(request.resource.data.body,1,12000)
+        && request.resource.data.submittedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
