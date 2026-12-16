@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { ArrowLeft, BookOpen, Trash2, Sparkles, Filter, Folder, Plus, Pencil, Check, X } from 'lucide-react';
 
-export const personalVerseKey = verse => JSON.stringify([
-  verse.book, Number(verse.chapter), Number(verse.verse), verse.translation
-]);
+import { personalVerseKey, getPersonalReviewStats } from '../services/personalVerseReview';
+export { personalVerseKey };
 
 // null means the entire bank; an unknown or deleted group must never fall back to all verses.
 export const getPersonalQuizVerses = (userData, groupId = null) => {
@@ -22,6 +21,9 @@ export const getPersonalQuizVerses = (userData, groupId = null) => {
 
 const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonalQuiz }) => {
   const [filterBook, setFilterBook] = useState('');
+  const [reviewFilter, setReviewFilter] = useState('all');
+  const [reviewNow, setReviewNow] = useState(Date.now);
+  React.useEffect(() => { const timer = setInterval(() => setReviewNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
   const [sortBy, setSortBy] = useState('dateAdded');
   const [activeGroupId, setActiveGroupId] = useState('all');
   const [nameEditor, setNameEditor] = useState(null);
@@ -39,8 +41,15 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
     activeGroup ? (activeGroup.verseKeys || []).includes(personalVerseKey(verse))
       : activeGroupId === 'ungrouped' ? !groupedKeys.has(personalVerseKey(verse)) : true
   );
+  const reviewProgress = userData?.personalVerseReviews || {};
+  const stats = getPersonalReviewStats(scopedVerses, reviewProgress, reviewNow);
+  const reviewRows = new Map(stats.rows.map(row => [personalVerseKey(row.verse), row]));
   const uniqueBooks = [...new Set(scopedVerses.map(v => v.book))].sort();
-  const filteredVerses = scopedVerses.filter(verse => !filterBook || verse.book === filterBook)
+  const filteredVerses = scopedVerses.filter(verse => {
+    const row = reviewRows.get(personalVerseKey(verse));
+    return (!filterBook || verse.book === filterBook) &&
+      (reviewFilter === 'all' || (reviewFilter === 'due' && row?.due) || (reviewFilter === 'weak' && row?.weak) || (reviewFilter === 'mastered' && row?.mastered));
+  })
     .sort((a, b) => sortBy === 'dateAdded'
       ? new Date(b.dateAdded) - new Date(a.dateAdded)
       : a.book.localeCompare(b.book) || a.chapter - b.chapter || a.verse - b.verse);
@@ -49,7 +58,7 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
     ...userData, personalVerseGroups: nextGroups, personalMemoryVerses: nextVerses
   });
   const selectGroup = id => {
-    setActiveGroupId(id); setFilterBook(''); setDraftKeys(null); setNameEditor(null); setStatus('');
+    setActiveGroupId(id); setFilterBook(''); setReviewFilter('all'); setDraftKeys(null); setNameEditor(null); setStatus('');
   };
   const openNameEditor = group => {
     setNameEditor(group ? group.id : 'new'); setGroupName(group?.name || '');
@@ -184,6 +193,22 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
           </section>
         )}
 
+        {scopedVerses.length > 0 && (
+          <section className="p-4 rounded-xl border border-slate-600 bg-slate-800/60 space-y-3">
+            <div className="flex justify-between items-center gap-2"><h2 className="font-bold text-cyan-200">Collection Mastery</h2><span className="text-2xl font-bold text-cyan-300">{stats.percent}%</span></div>
+            <div role="progressbar" aria-label="Collection mastery" aria-valuenow={stats.percent} aria-valuemin={0} aria-valuemax={100} className="h-2 rounded-full bg-slate-700 overflow-hidden"><div className="h-full bg-cyan-400 rounded-full" style={{width: stats.percent + '%'}} /></div>
+            <p className="text-xs text-slate-400">{stats.mastered} of {stats.total} mastered · 3 successful spaced reviews required</p>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="bg-slate-900 rounded-lg p-2"><div className="font-bold text-amber-300">{stats.due}</div><div className="text-xs">Due now</div></div>
+              <div className="bg-slate-900 rounded-lg p-2"><div className="font-bold text-rose-300">{stats.weak}</div><div className="text-xs">Weak verses</div></div>
+              <div className="bg-slate-900 rounded-lg p-2"><div className="font-bold text-emerald-300">{stats.accuracy === null ? '—' : stats.accuracy + '%'}</div><div className="text-xs">Accuracy</div></div>
+            </div>
+            <p className="text-xs text-slate-400">{stats.attempts} total reviews · {stats.due ? 'Review available now' : stats.nextReviewAt ? 'Next review: ' + new Date(stats.nextReviewAt).toLocaleString() : 'No reviews scheduled'}</p>
+            <div className="flex flex-wrap gap-2">{[['all','All'],['due','Due'],['weak','Weak'],['mastered','Mastered']].map(([value,label]) => <button key={value} type="button" aria-pressed={reviewFilter === value} onClick={() => setReviewFilter(value)} className={button + (reviewFilter === value ? ' bg-cyan-700' : ' bg-slate-700')}>{label}</button>)}</div>
+            <p className="text-xs text-slate-400">Quiz selection prioritizes due and weak verses. Early practice does not shorten review intervals.</p>
+          </section>
+        )}
+
         {personalVerses.length > 0 && (
           <section className="p-4 bg-gradient-to-r from-cyan-600/20 to-blue-600/20 border border-cyan-500/50 rounded-xl flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0"><h3 className="font-bold flex items-center gap-2"><Sparkles className="text-cyan-400 shrink-0" size={20} /> {activeGroup ? 'Quiz This Group' : activeGroupId === 'ungrouped' ? 'Quiz Ungrouped Verses' : 'Quiz Your Personal Verses'}</h3><p className="text-slate-300 text-sm mt-1 break-words">{activeGroup ? activeGroup.name + ' · ' : ''}{scopedVerses.length} verses available. Book filters do not change the quiz pool.</p></div>
@@ -209,6 +234,7 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
           <div className="space-y-3">
             {filteredVerses.map((verse, index) => {
               const key = personalVerseKey(verse);
+              const reviewRow = reviewRows.get(key);
               const memberships = groups.filter(group => (group.verseKeys || []).includes(key));
               const available = groups.filter(group => !memberships.includes(group));
               return (
@@ -219,6 +245,11 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
                     {verse.dateAdded && <span className="text-slate-400 text-xs ml-auto">Added {new Date(verse.dateAdded).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>}
                   </div>
                   <p className="text-slate-200 leading-relaxed">{verse.text}</p>
+                  {reviewRow && <div className="flex flex-wrap gap-2 text-xs text-slate-300">
+                    <span className={reviewRow.mastered ? 'text-emerald-300' : reviewRow.weak ? 'text-rose-300' : 'text-cyan-300'}>{reviewRow.mastered ? 'Mastered' : reviewRow.weak ? 'Needs practice' : reviewRow.review.attempts ? 'Learning' : 'New'} · Level {reviewRow.review.stage || 0}/5</span>
+                    <span>{reviewRow.due ? 'Due now' : 'Next: ' + new Date(reviewRow.review.nextReviewAt).toLocaleString()}</span>
+                    <span>{reviewRow.review.attempts || 0} reviews</span>
+                  </div>}
                   {memberships.length > 0 && <div className="flex flex-wrap gap-1">{memberships.map(group => <span key={group.id} className="text-xs px-2 py-1 rounded-full bg-cyan-900/60 text-cyan-200 break-all">{group.name}</span>)}</div>}
                   <div className="flex flex-wrap items-center gap-2">
                     {available.length > 0 && <select aria-label={'Add ' + verse.reference + ' to group'} value="" onChange={e => addToGroup(verse, e.target.value)} className={field + ' max-w-full min-w-0 flex-1'}>
@@ -234,8 +265,8 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
         ) : (
           <div className="text-center py-10 text-slate-400">
             <BookOpen size={44} className="mx-auto mb-3 text-slate-600" />
-            <p className="font-semibold">{filterBook ? 'No verses match this filter' : activeGroup ? 'This group is empty' : activeGroupId === 'ungrouped' && personalVerses.length ? 'All verses are grouped' : 'No personal memory verses yet'}</p>
-            {filterBook ? <button type="button" onClick={() => setFilterBook('')} className={button + ' mt-3 bg-slate-700'}>Clear Filter</button>
+            <p className="font-semibold">{(filterBook || reviewFilter !== 'all') ? 'No verses match this filter' : activeGroup ? 'This group is empty' : activeGroupId === 'ungrouped' && personalVerses.length ? 'All verses are grouped' : 'No personal memory verses yet'}</p>
+            {(filterBook || reviewFilter !== 'all') ? <button type="button" onClick={() => { setFilterBook(''); setReviewFilter('all'); }} className={button + ' mt-3 bg-slate-700'}>Clear Filter</button>
               : activeGroup ? <p className="text-sm mt-2">Use Manage Verses to add saved scriptures.</p>
               : !personalVerses.length ? <p className="text-sm mt-2">Long-press a verse in Bible Reader to save it to your bank.</p> : null}
           </div>
