@@ -10743,7 +10743,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         {currentView === 'smith-dictionary' && <SmithDictionaryView />}
         {currentView === 'learning-plan' && <LearningPlansView />}
         {currentView === 'bible-study-plans' && <BibleStudyPlansView />}
-        {currentView === 'academy-workspace' && <AcademyWorkspace key={personalBankSync.scope} userId={currentUser?.uid} initialNote={initialResearchNote} userData={userData} syncStatus={personalBankSync.status} onUpdate={updatePersonalBank} onCourse={handleCourseAccess} onNavigate={view=>{const unlocks={'biblical-bloodlines':'bloodlines','unlockable-lxx':'lxx','unlockable-sinaiticus':'sinaiticus','unlockable-masoretic':'masoretic'};if(unlocks[view]&&!userData.unlockables?.[unlocks[view]]){showToast('Unlock this resource from the normal app menu first.','error');return;}setInitialResearchNote(null);setCurrentView(view);setShowMenu(false);}} onReference={ref=>{setPendingReference(ref);setSharpReaderTranslation(null);setCurrentView('bible-reader');}} onBack={()=>{setInitialResearchNote(null);setCurrentView('home');}} />}
+        {currentView === 'academy-workspace' && <AcademyWorkspace key={personalBankSync.scope} userId={currentUser?.uid} initialNote={initialResearchNote?.scope===personalBankSync.scope?initialResearchNote:null} userData={userData} syncStatus={personalBankSync.status} onUpdate={updatePersonalBank} onCourse={handleCourseAccess} onNavigate={view=>{const unlocks={'biblical-bloodlines':'bloodlines','unlockable-lxx':'lxx','unlockable-sinaiticus':'sinaiticus','unlockable-masoretic':'masoretic'};if(unlocks[view]&&!userData.unlockables?.[unlocks[view]]){showToast('Unlock this resource from the normal app menu first.','error');return;}setInitialResearchNote(null);setCurrentView(view);setShowMenu(false);}} onReference={ref=>{setPendingReference(ref);setSharpReaderTranslation(null);setCurrentView('bible-reader');}} onBack={()=>{setInitialResearchNote(null);setCurrentView('home');}} />}
         {currentView === 'academy-about' && (
           <AcademyAbout onBack={() => setCurrentView('academy-workspace')} />
         )}
@@ -10766,7 +10766,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               userData={userData}
               onUpdateUserData={updatePersonalBank}
               onOpenStudyBank={()=>{setOpenStudyInitially(true);setCurrentView('personal-verse-bank');}}
-              onResearchNote={note=>{setInitialResearchNote(note);setCurrentView('academy-workspace');}}
+              onResearchNote={note=>{setInitialResearchNote({...note,scope:personalBankSync.scope});setCurrentView('academy-workspace');}}
             />
           </div>
         )}
@@ -10807,7 +10807,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         {currentView === 'donate-support' && <DonateAndSupportView />}
         {currentView === 'sharp-assistant' && (
           <SharpAssistant
-            onResearchNote={note=>{setInitialResearchNote(note);setCurrentView('academy-workspace');}}
+            onResearchNote={note=>{setInitialResearchNote({...note,scope:personalBankSync.scope});setCurrentView('academy-workspace');}}
             onBack={() => setCurrentView('home')}
             onNavigate={setCurrentView}
             onOpenScripture={(citation) => {
@@ -12478,10 +12478,10 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
           />
         )}
         {currentView === 'greek-lexicon' && (
-          <GreekLexicon onResearchNote={note=>{setInitialResearchNote(note);setCurrentView('academy-workspace');}} onBack={() => setCurrentView('home')} />
+          <GreekLexicon onResearchNote={note=>{setInitialResearchNote({...note,scope:personalBankSync.scope});setCurrentView('academy-workspace');}} onBack={() => setCurrentView('home')} />
         )}
         {currentView === 'hebrew-lexicon' && (
-          <HebrewLexicon onResearchNote={note=>{setInitialResearchNote(note);setCurrentView('academy-workspace');}} onBack={() => setCurrentView('home')} />
+          <HebrewLexicon onResearchNote={note=>{setInitialResearchNote({...note,scope:personalBankSync.scope});setCurrentView('academy-workspace');}} onBack={() => setCurrentView('home')} />
         )}
       </div>
 
