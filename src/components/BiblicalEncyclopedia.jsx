@@ -1,4 +1,5 @@
 import React,{useMemo,useState,useRef,useEffect} from 'react';
+import ProphecyMastery from './ProphecyMastery';
 import {CHRISTOLOGICAL_PROPHECIES,PROPHECY_STAGES,PROPHECY_KINDS} from '../data/christologicalProphecies';
 import {KNOWLEDGE_INDEX} from '../services/knowledgeIndex';
 import {loadGenealogyIndex,searchLexicon,readerReference,compareManuscripts} from '../services/encyclopedia';
@@ -7,9 +8,9 @@ const hebrew=require('../data/strongs-master/strongs-master/hebrew/strongs-hebre
 const button='min-h-[44px] rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold';
 const field='block w-full bg-slate-900 rounded-lg p-3 border border-slate-600 text-white';
 const panel='rounded-lg bg-slate-900 p-3 space-y-3';
-const options=[['prophecy','Christological Prophecies Fulfilled'],['genealogy','Genealogies'],['lexicon','Original languages'],['timeline','Gospel timeline'],['manuscripts','Manuscript comparison']];
+const options=[['prophecy','Christological Prophecies Fulfilled'],['mastery','Prophecy Mastery Challenges'],['genealogy','Genealogies'],['lexicon','Original languages'],['timeline','Gospel timeline'],['manuscripts','Manuscript comparison']];
 const norm=s=>String(s||'').toLowerCase().trim();
-export default function BiblicalEncyclopedia({userData,onReference,onNavigate,onNote,initialMode='prophecy'}){
+export default function BiblicalEncyclopedia({userData,onReference,onNavigate,onNote,onProphecyReview,syncStatus,initialMode='prophecy'}){
  const [mode,setMode]=useState(initialMode),[q,setQ]=useState(''),[stage,setStage]=useState('all'),[kind,setKind]=useState('all'),[lang,setLang]=useState('Greek'),[limit,setLimit]=useState(20);
  const [genealogy,setGenealogy]=useState(null),[loading,setLoading]=useState(false),[ref,setRef]=useState('Isaiah 7:14'),[comparison,setComparison]=useState(null),[error,setError]=useState('');
  const request=useRef(0);
@@ -28,7 +29,9 @@ export default function BiblicalEncyclopedia({userData,onReference,onNavigate,on
  <h2 className="text-lg font-bold text-amber-300">Biblical Encyclopedia</h2>
  <nav className="grid grid-cols-1 sm:grid-cols-2 gap-2">{options.map(([id,label])=><button key={id} onClick={()=>change(id)} aria-pressed={mode===id} className={button+' text-left '+(mode===id?'bg-cyan-800':'')}>{label}</button>)}</nav>
  {error&&<p role="alert" className="text-red-300 text-sm">{error}</p>}
+ {mode==='mastery'&&<ProphecyMastery progress={userData.personalProphecyProgress} onRecord={onProphecyReview} onReference={onReference} syncStatus={syncStatus}/>}
  {mode==='prophecy'&&<>
+ <button className={button+' bg-amber-700'} onClick={()=>change('mastery')}>Practice & test your prophecy knowledge</button>
  <h3 className="font-bold text-lg">Christological Prophecies Fulfilled</h3><p className="text-sm text-slate-300">{CHRISTOLOGICAL_PROPHECIES.length} studies organized from Christ’s birth through resurrection and exaltation. Explicit fulfillments, apostolic applications, types and interpretive connections are distinguished. Some promises have future dimensions.</p>
  <input className={field} placeholder="Search prophecy or reference" value={q} onChange={e=>{setQ(e.target.value);setLimit(20);}}/>
  <div className="grid gap-2 sm:grid-cols-2"><select aria-label="Life stage" className={field} value={stage} onChange={e=>{setStage(e.target.value);setLimit(20);}}><option value="all">All life stages</option>{PROPHECY_STAGES.map(s=><option key={s}>{s}</option>)}</select><select aria-label="Evidence type" className={field} value={kind} onChange={e=>{setKind(e.target.value);setLimit(20);}}><option value="all">All evidence types</option>{PROPHECY_KINDS.map(k=><option key={k}>{k}</option>)}</select></div>
