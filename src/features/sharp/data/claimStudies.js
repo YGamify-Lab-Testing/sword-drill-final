@@ -27,6 +27,28 @@ export const CLAIM_CASES=[
 ["The Holy Spirit is never described as speaking","Acts 13:2; Acts 10:19-20","John 16:13","Narrative descriptions of speech are relevant; this alone does not settle a complete doctrine."],
 ["Paul never entered a synagogue","Acts 13:14; Acts 17:1-2","Acts 18:5-6","Distinguish particular departures or disputes from his wider practice."],
 ["God never addresses people outside Israel","Jonah 3:1-5; Genesis 20:3-7","Romans 3:1-2","Israel's entrusted oracles do not imply that God never addresses others."]
+,["Jesus never taught in parables","Matthew 13:3-9; Mark 4:33-34","John 16:25","Distinguish teaching settings and forms."],
+["Paul never worked with his hands","Acts 18:3; Acts 20:34","1 Corinthians 9:14","Distinguish entitlement to support from actual practice."],
+["All prophets performed miracles","John 10:41; Matthew 11:9","Exodus 4:1-9","Prophetic office does not require recorded signs."],
+["No Gentile received healing from Jesus","Matthew 8:5-13; Matthew 15:22-28","Matthew 10:5-6","Distinguish mission instructions from individual encounters."],
+["Jesus never withdrew to pray","Luke 5:16; Mark 1:35","Matthew 6:6","Narrative examples establish the practice."],
+["The disciples understood every parable immediately","Mark 4:10-13; Matthew 13:36","Matthew 13:51","Understanding varied by occasion."],
+["No Israelite king repented","2 Chronicles 33:12-13; 2 Samuel 12:13","2 Kings 21:16","Distinguish wrongdoing from subsequent repentance."],
+["Scripture never describes fasting","Ezra 8:21-23; Acts 13:2-3","Isaiah 58:3-7","Criticism of corrupt fasting is not denial of fasting."],
+["Jesus never quoted the prophets","Luke 4:17-21; Matthew 13:14-15","Matthew 5:17","Distinguish quotation from fulfillment claims."],
+["The apostles never prayed together","Acts 1:14; Acts 4:24-31","Matthew 6:6","Private and communal prayer are not mutually exclusive."],
+["No woman served as a judge in Israel","Judges 4:4-5","Judges 2:16","Deborah is explicitly identified as judging Israel."],
+["Moses entered the promised land with Joshua","Deuteronomy 34:4-5; Joshua 1:1-2","Numbers 27:12-14","Distinguish viewing the land from entering it."],
+["David built the first temple","1 Kings 6:1; 1 Chronicles 28:2-6","2 Samuel 7:12-13","Distinguish preparation from construction."],
+["Solomon was David's predecessor","1 Kings 2:10-12","1 Kings 1:39","Solomon succeeded David."],
+["Paul was one of the original Twelve","Matthew 10:2-4; Acts 9:3-15","1 Corinthians 15:8-9","Distinguish apostolic calling from membership in the original Twelve."],
+["John the Baptist wrote the Gospel of John according to its explicit text","John 1:6-8; John 21:24","John 1:19","Distinguish the Baptist from the unnamed witness and later authorship traditions."],
+["All prayers in Scripture were spoken aloud","1 Samuel 1:12-13","Psalm 142:1","Hannah's prayer provides a contrasting example."],
+["The Bible never mentions adoption","Romans 8:15; Galatians 4:5","Ephesians 1:5","Paul uses adoption language in theological contexts."],
+["Every biblical covenant has identical terms","Genesis 9:11-13; Exodus 19:5-6","Jeremiah 31:31-34","Compare recipients, promises and obligations."],
+["No apostle was imprisoned","Acts 12:4-5; Acts 16:23-25","Acts 5:19","Deliverance does not negate imprisonment."],
+["The resurrection accounts explicitly name identical visitors in every Gospel","Matthew 28:1; John 20:1; Luke 24:10","Mark 16:1","Differences in named participants do not alone establish contradiction."],
+["The Bible forbids every form of oath without exception in every context","Deuteronomy 6:13; Hebrews 6:16-17","Matthew 5:33-37","Compare covenantal and ethical contexts; scope is disputed."]
 ].map(([claim,challenge,context,limit],i)=>({id:i+1,claim,challenge:challenge.split('; '),context:context.split('; '),limit}));
 export const POSITION_STUDIES=[
 ["Godhead","Trinitarian reading","John 1:1; Matthew 28:19","Unitarian reading","John 17:3; 1 Corinthians 8:6","Compare person, essence and divine titles."],
