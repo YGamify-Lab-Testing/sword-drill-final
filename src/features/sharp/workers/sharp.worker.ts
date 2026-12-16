@@ -1,4 +1,5 @@
 import { SharpEngine } from "../engine";
+import {ARCHAEOLOGY,TEXTUAL_STUDIES,findHistoricalStudy} from "../data/historicalIntelligence";
 import {loadGenealogyCatalog,lookupGenealogy} from "../engine/genealogyCatalog";
 import {runReasoningBenchmark} from "../engine/reasoning/benchmark";
 import {getInterlinearVerse} from "../../../services/assistant/retrieval/interlinearProvider";
@@ -55,6 +56,7 @@ globalThis.onmessage = (event: MessageEvent) => {
       }
       if (action === "reasoningBenchmark") {send(requestId,true,{reasoningBenchmark:runReasoningBenchmark()});return;}
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
+      if (action === "historicalStudyCatalog") {send(requestId,true,{historicalStudies:[...ARCHAEOLOGY,...TEXTUAL_STUDIES]});return;}
       if (action === "researchGraphStats") { send(requestId,true,researchGraph().counts); return; }
       if (!engine)
         throw Error(
@@ -88,16 +90,17 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
+      if(action==="answer"){const m=String(payload.question||"").trim().match(/^(archaeology|textual variant)\s+(.+)$/i);if(m){const study=findHistoricalStudy(m[1].toLowerCase()==="archaeology"?"archaeology":"textual",m[2]);const bible=engine.retrieval.bible;const citations=study?[...new Map(study.refs.flatMap((r:string)=>parseReferences(r).flatMap(p=>bible.get(p))).filter(v=>bible.validate(v)).map(v=>[v.id,v])).values()].slice(0,20):[];send(requestId,true,{id:"historical-"+Date.now(),text:study?[study.title,study.date||"",study.observation,study.limits,"Source: "+study.source,study.url,"Scripture references: "+study.refs.join("; ")].filter(Boolean).join("\n\n"):"No matching reviewed source record. Try Archaeology Cyrus Cylinder or Textual variant Mark ending.",citations,suggestions:["Archaeology Cyrus Cylinder","Textual variant Mark ending"],diagnostics:{localOnly:true}});return;}}
       if (action === "interlinearLookup" || action === "answer" && /^(?:show\s+)?interlinear\s+/i.test(String(payload.question||"").trim())) {
         const input=String(action==="answer"?String(payload.question||"").trim().replace(/^(?:show\s+)?interlinear\s+/i,""):payload.reference||"").trim();
         if(!/^[1-3]?\s*[A-Za-z][A-Za-z ]*?\s+\d+:\d+$/.test(input))throw Error("Enter one verse, such as John 1:1.");
         const parsed=parseReferences(input);if(parsed.length!==1||!parsed[0].verse||parsed[0].endChapter)throw Error("Invalid or unsupported verse.");
         const p=parsed[0],bible=engine.retrieval.bible,citations=bible.get(p).filter(v=>bible.validate(v));
         if(citations.length!==1)throw Error("Verse unavailable in the selected installed edition.");
-        const interlinear=await getInterlinearVerse(p.book,p.chapter,p.verse);
+        const interlinear=await getInterlinearVerse(p.book,p.chapter,Number(p.verse));
         if(!interlinear?.words?.length)throw Error("Interlinear source unavailable for this verse; no alignment was invented.");
         const data={...interlinear,translation:bible.translation,source:"Bundled interlinear_bibledata dataset; original-language token links, not a manuscript collation",notes:"Tokens preserve source array order. Strong’s links are dataset annotations, not independent morphological verification or alignment to the selected English edition."};
-        if(action==="answer"){send(requestId,true,{id:"interlinear-"+Date.now(),text:data.reference+" · "+data.language+"\\n"+data.words.map((w:any)=>w.original+" — "+(w.strongs||"unassigned")+" — "+w.english).join("\\n")+"\\n"+data.notes,citations,suggestions:["Explain "+data.reference],diagnostics:{localOnly:true}});}
+        if(action==="answer"){send(requestId,true,{id:"interlinear-"+Date.now(),text:data.reference+" · "+data.language+"\n"+data.words.map((w:any)=>w.original+" — "+(w.strongs||"unassigned")+" — "+w.english).join("\n")+"\n"+data.notes,citations,suggestions:["Explain "+data.reference],diagnostics:{localOnly:true}});}
         else send(requestId,true,{interlinear:data});return;
       }
       if (action === "answer") {

@@ -1,3 +1,4 @@
+import {ARCHAEOLOGY,TEXTUAL_STUDIES} from '../data/historicalIntelligence';
 import {FACTS,CONTEXTS} from '../data/reasoningFacts';
 import {COMPARISONS,CONDITIONALS} from '../data/reasoningStudies';
 import {BIBLICAL_LOCATIONS} from '../../../data/biblicalGeography';
@@ -29,6 +30,10 @@ export function buildResearchGraph(){
  for(const p of CHRISTOLOGICAL_PROPHECIES){study('prophecy',p.title,[...p.ot,...p.nt],'Christological prophecy studies',p.kind,p.explanation+' '+p.context);for(const a of p.ot)for(const b of p.nt)edge(node('reference',a),'prophecy study connection',node('reference',b),[a,b],'Christological prophecy studies',p.kind,'editorial link');}
  for(const c of RESEARCH_CASES)study('research case',c.title,c.refs,'Research Intelligence cases',c.kind,c.limits);
  for(const c of CONTEXTS)study('context',c[0],c.slice(2),'SHARP passage context','editorial context',c[1]);
+ for(const x of ARCHAEOLOGY)study('historical source',x.title,x.refs,x.source,'external corroboration; not proof of every biblical detail',x.observation+' '+x.limits);
+ for(const x of TEXTUAL_STUDIES)study('textual study',x.title,x.refs,x.source,'documented variant; no verdict on originality',x.observation+' '+x.limits);
+ for(const x of COMPARISONS)study('comparison study',x.id,x.parts.flatMap(p=>p.refs),'SHARP comparison notes','editorial contextual comparison',x.conclusion+' '+x.qualification);
+ for(const x of CONDITIONALS)study('conditional study',x.id,x.refs,'SHARP conditional notes','textual conditional; no inverse inference',x.condition+' — '+x.consequence);
  const all=[...edges.values()],counts={nodes:nodes.size,edges:all.length,narrative:all.filter(e=>e.classification==='narrative record').length,editorial:all.filter(e=>e.classification==='editorial link').length,referenceNodes:[...nodes.values()].filter(n=>n.kind==='reference').length,comparisons:COMPARISONS.length,conditionals:CONDITIONALS.length,curatedResearchCases:RESEARCH_CASES.length};
  function find(query,limit=18){const q=norm(query);if(!q)return [];const ids=new Set();for(const n of nodes.values())if(norm(n.label)===q)ids.add(n.id);const r=interval(q);if(r)for(const id of refsByChapter.get(r.book+':'+r.ch)||[])if(overlap(nodes.get(id).label,q))ids.add(id);
  if(!ids.size){const tokens=words(q);if(tokens.length){const first=searchIndex.get(tokens[0])||new Set();for(const id of first)if(tokens.every(t=>searchIndex.get(t)?.has(id)))ids.add(id);}}

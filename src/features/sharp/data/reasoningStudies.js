@@ -1,5 +1,6 @@
 // Explicitly scoped interpretive comparisons. These are original textual study notes,
 // not quotations from historians or assertions of a tradition's official position.
+import {NEW_COMPARISONS,NEW_CONDITIONALS} from './phase12cStudies';
 export const COMPARISONS=[
  {id:"faith-works",pattern:/\bfaith\b.*\bworks\b|\bworks\b.*\bfaith\b/i,parts:[
  {text:"Ephesians presents salvation as God's gift received through faith and identifies good works as an intended result, not grounds for boasting.",refs:["Ephesians 2:8-10"]},
@@ -26,5 +27,7 @@ export const CONDITIONALS=[
  {id:"confess-sins",pattern:/\b(?:if|when)\b.*\bconfess\b.*\bsins?\b/i,condition:"We confess our sins",consequence:"First John connects confession with God's faithfulness and justice in forgiving and cleansing from unrighteousness.",refs:["1 John 1:9"]},
  {id:"faith-no-works",pattern:/\b(?:if|when)\b.*\bfaith\b.*\b(?:no|without|does not have)\b.*\bworks\b/i,condition:"Someone claims faith without works",consequence:"James describes such faith as dead, illustrating the point with a person who is in need but receives no practical help.",refs:["James 2:14-17"]}
 ];
+COMPARISONS.push(...NEW_COMPARISONS);
+CONDITIONALS.push(...NEW_CONDITIONALS);
 export function matchComparison(question){return COMPARISONS.find(x=>x.pattern.test(question))||null;}
 export function matchConditional(question){return CONDITIONALS.find(x=>x.pattern.test(question))||null;}
