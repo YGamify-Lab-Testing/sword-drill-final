@@ -46,7 +46,7 @@ export function normalizeSpokenReference(value) {
   return text.replace(/^(.*?\s\d+)\s+(\d+)(?=-|$)/,'$1:$2');
 }
 
-const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference = null, userData, onUpdateUserData, userId, onOpenStudyBank }) => {
+const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference = null, userData, onUpdateUserData, userId, onOpenStudyBank, onResearchNote }) => {
   const [selectedBook, setSelectedBook] = useState(null);
   const [selectedChapter, setSelectedChapter] = useState(1);
   const [chapterContent, setChapterContent] = useState([]);
@@ -1152,6 +1152,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
             </div>
           )}
 
+          {selectedBook&&!loading&&!chapterError&&chapterContent.length>0&&onResearchNote&&<button type="button" onClick={()=>{const ref=selectedBook.name+' '+selectedChapter+(startVerse?':'+startVerse+(endVerse&&endVerse!==startVerse?'-'+endVerse:''):'');onResearchNote({title:ref,reference:ref,source:activeTranslation});}} className="w-full mb-2 rounded-lg border border-cyan-700 p-3 text-cyan-200 font-semibold">Add research note</button>}
           {selectedBook&&!loading&&!chapterError&&chapterContent.length>0&&activeTranslation!=='KJV_STRONGS'&&onUpdateUserData&&<button type="button" onClick={openStudyDraft} className="w-full mb-3 rounded-lg bg-cyan-900/60 border border-cyan-700 text-cyan-100 font-semibold p-3 flex items-center justify-center gap-2"><BookOpen size={18}/> Save passage or chapter for study</button>}
           {/* Chapter Content */}
           {loading ? (
