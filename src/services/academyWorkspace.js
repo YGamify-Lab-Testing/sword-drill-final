@@ -17,7 +17,9 @@ export function courseRecord(course,userData={}){
  const p=userData[course.key]||{};
  const scores=Array.isArray(p.examResults)?p.examResults:[];
  const score=Number.isFinite(p.bestExamPercent)?p.bestExamPercent:scores.length?Math.max(...scores.filter(Number.isFinite)):null;
- return {...course,passed:p.examCompleted===true,score:Number.isFinite(score)?score:null,started:Boolean(p.examCompleted||p.completedLessons?.length||p.completedQuizzes?.length||p.completedModules?.length||Object.values(p.completedLessons||{}).some(v=>Array.isArray(v)&&v.length)),unlocked:Boolean(userData.unlockables?.['course_'+course.route])};
+ const levels=p.completedLessons||p;
+ const legacyPass=['hermeneuticsProgress','churchHistoryProgress'].includes(course.key)&&['beginner','intermediate','advanced'].every(level=>Array.isArray(levels[level])&&levels[level].includes(level+'-exam'));
+ return {...course,passed:p.examCompleted===true||legacyPass,score:Number.isFinite(score)?score:null,started:Boolean(p.examCompleted||p.completedLessons?.length||p.completedQuizzes?.length||p.completedModules?.length||Object.values(levels).some(v=>Array.isArray(v)&&v.length)),unlocked:Boolean(userData.unlockables?.['course_'+course.route])};
 }
 export function academyStatus(data={}){
  const language=LANGUAGE_CORE.map(c=>courseRecord(c,data));
