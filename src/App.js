@@ -10807,6 +10807,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         {currentView === 'donate-support' && <DonateAndSupportView />}
         {currentView === 'sharp-assistant' && (
           <SharpAssistant
+            onResearchNote={note=>{setInitialResearchNote(note);setCurrentView('academy-workspace');}}
             onBack={() => setCurrentView('home')}
             onNavigate={setCurrentView}
             onOpenScripture={(citation) => {
@@ -12477,10 +12478,10 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
           />
         )}
         {currentView === 'greek-lexicon' && (
-          <GreekLexicon onBack={() => setCurrentView('home')} />
+          <GreekLexicon onResearchNote={note=>{setInitialResearchNote(note);setCurrentView('academy-workspace');}} onBack={() => setCurrentView('home')} />
         )}
         {currentView === 'hebrew-lexicon' && (
-          <HebrewLexicon onBack={() => setCurrentView('home')} />
+          <HebrewLexicon onResearchNote={note=>{setInitialResearchNote(note);setCurrentView('academy-workspace');}} onBack={() => setCurrentView('home')} />
         )}
       </div>
 
