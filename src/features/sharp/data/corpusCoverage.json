@@ -453,5 +453,12 @@
     "verses": 1364,
     "words": 21960,
     "irregular": 1
+  },
+  {
+    "book": "Ezekiel",
+    "code": "Ezek",
+    "verses": 1273,
+    "words": 18866,
+    "irregular": 0
   }
 ]
