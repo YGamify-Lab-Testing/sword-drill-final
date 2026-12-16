@@ -4945,11 +4945,11 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
     // Store correct answer data for modal
     setCorrectAnswerData({
-      question: quizState.question,
-      correctAnswer: quizState.answer || quizState.correctAnswer,
+      question: effectiveQuizState.question,
+      correctAnswer: effectiveQuizState.answer || effectiveQuizState.correctAnswer,
       userAnswer: formatUserAnswerForReview(effectiveQuizState),
-      type: quizState.type,
-      verse: quizState.verse,
+      type: effectiveQuizState.type,
+      verse: effectiveQuizState.verse,
       verseText: quizVerse.text,
       verseReference: quizVerse.reference,
       dailyReview: Boolean(quizVerse.dailyReview)
