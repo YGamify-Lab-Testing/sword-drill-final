@@ -1,0 +1,58 @@
+[
+  {
+    "book": "Ruth",
+    "code": "Ruth",
+    "verses": 85,
+    "words": 1306,
+    "irregular": 0
+  },
+  {
+    "book": "Jonah",
+    "code": "Jonah",
+    "verses": 48,
+    "words": 688,
+    "irregular": 0
+  },
+  {
+    "book": "Obadiah",
+    "code": "Obad",
+    "verses": 21,
+    "words": 292,
+    "irregular": 0
+  },
+  {
+    "book": "Philemon",
+    "code": "PHM",
+    "verses": 25,
+    "words": 340,
+    "irregular": 0
+  },
+  {
+    "book": "2 John",
+    "code": "2JO",
+    "verses": 13,
+    "words": 249,
+    "irregular": 0
+  },
+  {
+    "book": "3 John",
+    "code": "3JO",
+    "verses": 14,
+    "words": 217,
+    "irregular": 0
+  },
+  {
+    "book": "Jude",
+    "code": "JUD",
+    "verses": 25,
+    "words": 450,
+    "irregular": 0
+  },
+  {
+    "book": "John",
+    "code": "JOH",
+    "verses": 879,
+    "words": 15820,
+    "irregular": 4
+  }
+]
