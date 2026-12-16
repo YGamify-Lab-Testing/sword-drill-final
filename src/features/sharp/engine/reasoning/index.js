@@ -1,3 +1,4 @@
+import {personAlias} from "./vocabulary";
 import {rewriteNaturalQuestion} from "./naturalLanguage";
 import {kinshipProof} from "./kinship";
 import {FACTS,CONTEXTS} from "../../data/reasoningFacts";
@@ -7,7 +8,7 @@ const aliases={"abram":"Abraham","jacob (israel)":"Jacob","saul of tarsus":"Paul
 const names=unique(FACTS.flatMap(f=>[f.subject,f.object]));
 const namesByKey=new Map(names.map(n=>[norm(n),n]));
 export function mentionedPeople(question){const q=" "+norm(question)+" ";const people=new Set(FACTS.filter(f=>["parent","sibling","spouse","lineage","role","bornAt","raisedAt","calledAt","succeeded"].includes(f.relation)).flatMap(f=>["parent","sibling","spouse","lineage","succeeded"].includes(f.relation)?[f.subject,f.object]:[f.subject]));return [...people].filter(n=>q.includes(" "+norm(n)+" " )||q.includes(" "+norm(n)+"\'s ")).filter(n=>![...people].some(other=>other!==n&&norm(other).includes(norm(n))&&q.includes(" "+norm(other)+" ")));}
-export function resolveEntity(value){const s=norm(value).replace(/^(the |biblical )/,"");return aliases[s]||aliases["the "+s]||namesByKey.get(s)||null;}
+export function resolveEntity(value){const s=norm(value).replace(/^(the |biblical )/,"");const candidate=personAlias(s)||Object.prototype.hasOwnProperty.call(aliases,s)&&aliases[s]||Object.prototype.hasOwnProperty.call(aliases,"the "+s)&&aliases["the "+s];return candidate&&namesByKey.get(norm(candidate))||namesByKey.get(s)||null;}
 const forwardIndex=new Map(),reverseIndex=new Map();
 for(const f of FACTS){for(const [index,entity] of [[forwardIndex,f.subject],[reverseIndex,f.object]]){const key=JSON.stringify([f.relation,entity]);if(!index.has(key))index.set(key,[]);index.get(key).push(f);}}
 const by=(relation,subject)=>forwardIndex.get(JSON.stringify([relation,subject]))||[];
