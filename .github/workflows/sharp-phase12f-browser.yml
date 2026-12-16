@@ -1,0 +1,27 @@
+name: SHARP phase 12F browser regression
+on:
+  push:
+    branches: [feature/sharp-2-local]
+    paths:
+      - 'src/features/sharp/**'
+      - 'src/components/SharpKnowledgeGraph.jsx'
+      - 'public/sharp-corpus/**'
+      - 'scripts/sharp/browser-smoke.cjs'
+      - '.github/workflows/sharp-phase12f-browser.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'false'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm ci --legacy-peer-deps
+      - run: npx react-scripts test --watchAll=false --runInBand --runTestsByPath src/features/sharp/engine/reasoning/corpusMorphology.test.js src/features/sharp/engine/reasoning/phase12fAudit.test.js
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run sharp:browser

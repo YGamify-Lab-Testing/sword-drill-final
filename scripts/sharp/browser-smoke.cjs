@@ -65,7 +65,7 @@ async function main() {
     const url = decodeURIComponent(req.url.split("?")[0]);
     const base = url.startsWith("/static/")
       ? path.join(repo, "build")
-      : url.startsWith("/bibles/") ||
+      : url.startsWith("/bibles/") || url.startsWith("/sharp-corpus/") ||
           url === "/sharp icon.png" ||
           url === "/sharp-offline-sw.js"
         ? path.join(repo, "public")
@@ -154,6 +154,12 @@ async function main() {
       "Questions must not generate network requests",
     );
     await context.setOffline(false);
+    await ask("Corpus morphology John 10:30; G1520", "εν — G1520 — A-NSN");
+    await ask("Canon profile Ethiopian", "81 grouped entries");
+    await page.getByText("Knowledge Graph explorer", {exact:true}).click();
+    await page.getByRole("button",{name:"Run 80-case manuscript evidence audit"}).click();
+    await page.getByText("80/80 checks passed",{exact:true}).waitFor();
+    await page.getByText("Knowledge Graph explorer", {exact:true}).click();
     await page
       .getByText("Knowledge packs, offline use & limitations", { exact: true })
       .click();
@@ -185,7 +191,7 @@ async function main() {
       .getByRole("button", { name: "Send question", exact: true })
       .click();
     await page
-      .getByText("Which person do you mean?", { exact: true })
+      .getByText("Which person and relationship do you mean? Please name the person.", { exact: false })
       .waitFor();
     await ask("Who was Moses?", "Exodus 3:10 records God sending Moses");
     await page.evaluate(() => window.qaUser("another-qa-session"));
@@ -227,6 +233,9 @@ async function main() {
       readerCallback: true,
       offlineQuestionRequests: [],
       realGreekDictionary: true,
+      corpusMorphology: true,
+      ethiopianCanonIndex: true,
+      manuscriptAudit: true,
       clearMemory: true,
       identityReset: true,
       layouts,
