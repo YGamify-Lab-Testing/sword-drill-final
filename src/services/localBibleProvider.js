@@ -23,8 +23,6 @@ const CODE_MAP = {
   WEB: 'web',
   ASV: 'asv',
   YLT: 'ylt',
-  BISHOPS: 'bishops',
-  GENEVA: 'geneva',
 };
 
 function folderFor(translation) {
@@ -32,10 +30,22 @@ function folderFor(translation) {
   return code ? `/bible/${code}` : null;
 }
 
+export function localBookFilename(translation,book) {
+  let name=String(book||'').trim().replace(/^([123])(?=[A-Za-z])/,'$1 ');
+  if(/^psalms?$/i.test(name))name='Psalms';
+  if(/^(song|song of songs|song of solomon)$/i.test(name))name='Song of Solomon';
+  if(String(translation).toUpperCase()==='YLT'){
+    if(name==='Psalms')name='Psalm';
+    if(name==='Song of Solomon')name='Song Of Solomon';
+  }
+  return name;
+}
+export function localBibleBookUrl(translation,book) {
+  const folder=folderFor(translation);
+  return folder? `${process.env.PUBLIC_URL || ''}${folder}/${encodeURIComponent(localBookFilename(translation,book))}.json` : null;
+}
 async function loadBookJson(folder, book) {
-  const url = `${process.env.PUBLIC_URL || ''}/public${folder}/${book}.json`.replace('/public/public', '/public');
-  // CRA serves from "/"; but our public path is at root: build will include public/*
-  const alt = `${process.env.PUBLIC_URL || ''}${folder}/${book}.json`;
+  const alt=localBibleBookUrl(folder.split('/').pop(),book);
   for (const u of [alt]) {
     try {
       const res = await fetch(u);
@@ -46,8 +56,11 @@ async function loadBookJson(folder, book) {
 }
 
 export async function getLocalVerseByReference(translation, reference, options = {}) {
-  const esv = await getEsvVerseByReference(reference);
-  if (esv) return { reference: esv.reference, text: esv.text, translation: ESV_TRANSLATION };
+  translation=String(translation||ESV_TRANSLATION).toUpperCase();
+  if(translation===ESV_TRANSLATION){
+    const esv=await getEsvVerseByReference(reference);
+    return esv?{reference:esv.reference,text:esv.text,translation:ESV_TRANSLATION}:null;
+  }
 
   const folder = folderFor(translation);
   if (!folder) return null;
@@ -71,8 +84,11 @@ export async function getLocalVerseByReference(translation, reference, options =
 
 // Fetch a range and concatenate (e.g., "Ephesians 6:10-18")
 export async function getLocalVersesRange(translation, reference, options = {}) {
-  const esv = await getEsvVersesRange(reference);
-  if (esv) return { reference: esv.reference, text: esv.text, translation: ESV_TRANSLATION };
+  translation=String(translation||ESV_TRANSLATION).toUpperCase();
+  if(translation===ESV_TRANSLATION){
+    const esv=await getEsvVersesRange(reference);
+    return esv?{reference:esv.reference,text:esv.text,translation:ESV_TRANSLATION}:null;
+  }
 
   const folder = folderFor(translation);
   if (!folder) return null;
@@ -97,10 +113,10 @@ export async function getLocalVersesRange(translation, reference, options = {}) 
         text = simplifyText(text, translation);
       }
 
-      parts.push(`${v}. ${text}`);
-    }
+      parts.push(text);
+    } else return null;
   }
-  if (parts.length === 0) return null;
+  if (parts.length !== end-start+1) return null;
   return { reference: pr.normalized, text: parts.join(' '), translation };
 }
 
@@ -124,8 +140,11 @@ const DEFAULT_BOOKS = [
 
 // Fetch chapter/verse range (e.g., "1 Kings 11-14", "John 3:16-18", "1 Kings 15:25-16:7")
 export async function getLocalChapterRange(translation, reference, options = {}) {
-  const esv = await getEsvChapterRange(reference);
-  if (esv) return { reference: esv.reference, text: esv.text, translation: ESV_TRANSLATION };
+  translation=String(translation||ESV_TRANSLATION).toUpperCase();
+  if(translation===ESV_TRANSLATION){
+    const esv=await getEsvChapterRange(reference);
+    return esv?{reference:esv.reference,text:esv.text,translation:ESV_TRANSLATION}:null;
+  }
 
   const folder = folderFor(translation);
   if (!folder) return null;
