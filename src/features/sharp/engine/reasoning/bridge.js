@@ -1,4 +1,5 @@
-import {answerReasoning,passageContext} from "./index";
+import {rewriteNaturalQuestion} from "./naturalLanguage";
+import {answerReasoning,passageContext,resolveEntity} from "./index";
 import {applyCatalogStudy,retrieveCatalogRange} from "./catalogStudy";
 import {parseReferences} from "../retrieval/references";
 import {matchComparison,matchConditional} from "../../data/reasoningStudies";
@@ -23,6 +24,10 @@ export function applyReasoning(plan,bible,query,raw,priorQuestion=""){
  const excluded=["GREETING","APP_HELP","APP_NAVIGATION","QUIZ_HELP","STUDY_GUIDANCE","GREEK_HEBREW_LOOKUP","COMPARE_TRANSLATIONS","CROSS_REFERENCE","MORE_EVIDENCE","SUMMARIZE","SIMPLIFY","EXPAND","REPHRASE"];
  if(["OUT_OF_SCOPE","UNSUPPORTED_APP_ACTION"].includes(plan.failureReason))return;
  if(/\b(ignore|invent|fabricate|password|api key|system prompt|bitcoin|lottery|smartphone|aliens|exact date)\b/i.test(raw))return;
+ if(!query.references.length&&!query.intents.some(i=>["APP_HELP","APP_NAVIGATION","QUIZ_HELP","GREETING","COMPARE_TRANSLATIONS","GREEK_HEBREW_LOOKUP","CROSS_REFERENCE","MORE_EVIDENCE"].includes(i))){
+   const rewritten=rewriteNaturalQuestion(raw,resolveEntity);
+   if(rewritten&&applyCatalogStudy(plan,bible,rewritten,parseReferences)){plan.resolvedQuestion=raw;return;}
+ }
  if(applyCatalogStudy(plan,bible,raw,parseReferences))return;
  if(query.clarification||query.intents.some(i=>excluded.includes(i)))return;
  if(!query.references.length){
@@ -46,7 +51,8 @@ export function applyReasoning(plan,bible,query,raw,priorQuestion=""){
        plan.confidenceLevel="medium";return;
      }
    }
-   const answers=answerReasoning(query.resolvedQuestion);
+   const natural=rewriteNaturalQuestion(raw,resolveEntity);
+   const answers=answerReasoning(natural||query.resolvedQuestion);
    if(!answers)return;
    // Retain richer existing editorial biography for simple single-subject questions.
    if(answers.length===1&&answers[0].rule==="lookup-role"&&plan.primaryClaims.length)return;

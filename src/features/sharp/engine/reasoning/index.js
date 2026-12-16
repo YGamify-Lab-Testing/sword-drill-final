@@ -1,3 +1,4 @@
+import {rewriteNaturalQuestion} from "./naturalLanguage";
 import {kinshipProof} from "./kinship";
 import {FACTS,CONTEXTS} from "../../data/reasoningFacts";
 const unique=arr=>[...new Set(arr)];
@@ -94,7 +95,7 @@ function siblings(entity){
  return names.length?result("The installed records identify these siblings of "+entity+": "+list(names)+". Some are established by a shared parent; this does not establish that all share both parents, or that the list is exhaustive.",facts,"shared-parent","deductive"):unknown("the siblings of "+entity);
 }
 export function analyzeQuestion(question){
- const q=norm(question).replace(/\bin the bible$/,"").trim();
+ const q=norm(rewriteNaturalQuestion(question,resolveEntity)||question).replace(/\bin the bible$/,"").trim();
  // Patterns are deliberately narrow and anchored. Unknown names do not trigger a guessed answer.
  const match=(pattern,fn)=>{const m=q.match(pattern);return m?fn(...m.slice(1)):null;};
  const one=(s,fn)=>{const e=resolveEntity(s);return e?fn(e):null;};
