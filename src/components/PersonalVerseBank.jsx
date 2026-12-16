@@ -3,6 +3,7 @@ import { ArrowLeft, BookOpen, Trash2, Sparkles, Filter, Folder, Plus, Pencil, Ch
 
 import { personalVerseKey, getPersonalReviewStats, getDailyReviewQueue, DAILY_REVIEW_SCOPE } from '../services/personalVerseReview';
 import PersonalMasteryAnalytics from './PersonalMasteryAnalytics';
+import ScriptureStudyMode from './ScriptureStudyMode';
 export { personalVerseKey };
 
 // null means the entire bank; an unknown or deleted group must never fall back to all verses.
@@ -21,7 +22,7 @@ export const getPersonalQuizVerses = (userData, groupId = null) => {
   return verses.filter(verse => keys.has(personalVerseKey(verse)));
 };
 
-const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonalQuiz, dailyReviewMode, onContinueDailyReview, bankSyncStatus = 'local', bankStorageIssue, canImportLocalBank, onImportLocalBank }) => {
+const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonalQuiz, dailyReviewMode, onContinueDailyReview, bankSyncStatus = 'local', bankStorageIssue, canImportLocalBank, onImportLocalBank, onPassageReview, onOpenReader, openStudyInitially }) => {
   const [filterBook, setFilterBook] = useState('');
   const [reviewFilter, setReviewFilter] = useState('all');
   const [reviewNow, setReviewNow] = useState(Date.now);
@@ -174,6 +175,8 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
           {daily.nextReviewAt && <p className="text-xs text-slate-400 flex items-center gap-1"><Clock size={14} /> Next scheduled review: {new Date(daily.nextReviewAt).toLocaleString()}</p>}
           <p className="text-xs text-slate-400">Missed verses return when their retry interval ends. Progress updates as reviews become due.</p>
         </section>
+
+        <ScriptureStudyMode userData={userData} onUpdateUserData={onUpdateUserData} onPassageReview={onPassageReview} onOpenReader={onOpenReader} initiallyExpanded={openStudyInitially} />
 
         <PersonalMasteryAnalytics verses={personalVerses} progress={reviewProgress} now={reviewNow} />
 
