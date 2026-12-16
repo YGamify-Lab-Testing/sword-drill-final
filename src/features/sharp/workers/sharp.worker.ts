@@ -94,10 +94,12 @@ globalThis.onmessage = (event: MessageEvent) => {
         const parsed=parseReferences(input);if(parsed.length!==1||!parsed[0].verse||parsed[0].endChapter)throw Error("Invalid or unsupported verse.");
         const p=parsed[0],bible=engine.retrieval.bible,citations=bible.get(p).filter(v=>bible.validate(v));
         if(citations.length!==1)throw Error("Verse unavailable in the selected installed edition.");
-        const interlinear=await getInterlinearVerse(p.book,p.chapter,p.verse);
+        const verseNumber=p.verse;
+        if(typeof verseNumber!=="number"||!Number.isInteger(verseNumber)||verseNumber<1)throw Error("Invalid verse number.");
+        const interlinear=await getInterlinearVerse(p.book,p.chapter,verseNumber);
         if(!interlinear?.words?.length)throw Error("Interlinear source unavailable for this verse; no alignment was invented.");
         const data={...interlinear,translation:bible.translation,source:"Bundled interlinear_bibledata dataset; original-language token links, not a manuscript collation",notes:"Tokens preserve source array order. Strong’s links are dataset annotations, not independent morphological verification or alignment to the selected English edition."};
-        if(action==="answer"){send(requestId,true,{id:"interlinear-"+Date.now(),text:data.reference+" · "+data.language+"\\n"+data.words.map((w:any)=>w.original+" — "+(w.strongs||"unassigned")+" — "+w.english).join("\\n")+"\\n"+data.notes,citations,suggestions:["Explain "+data.reference],diagnostics:{localOnly:true}});}
+        if(action==="answer"){send(requestId,true,{id:"interlinear-"+Date.now(),text:data.reference+" · "+data.language+"\n"+data.words.map((w:any)=>w.original+" — "+(w.strongs||"unassigned")+" — "+w.english).join("\n")+"\n"+data.notes,citations,suggestions:["Explain "+data.reference],diagnostics:{localOnly:true}});}
         else send(requestId,true,{interlinear:data});return;
       }
       if (action === "answer") {
