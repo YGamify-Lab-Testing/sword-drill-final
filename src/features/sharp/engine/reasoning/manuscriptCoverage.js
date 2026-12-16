@@ -10,3 +10,15 @@ export function coverageAnswer(input){
  const c=researchCoverage();
  return {title:"Installed manuscript research coverage",lines:["MT/LXX excerpts: "+c.parallelPassages.join("; "),"Qumran reported readings: "+c.scrollPassages.join("; "),"Greek witness comparisons: "+c.greekPassages.join("; ")+"; "+c.greekWitnessNames.length+" named manuscripts and "+c.witnessHandRecords+" hand-specific records.","Morphological annotations: "+c.morphologyRecords+" across "+c.morphologyPassages.length+" verses.","Textual variant summaries: "+c.variantStudies,"Provenance profiles: "+c.profiles.map(r=>r.name).join("; "),"Complete manuscript transcriptions: "+c.completeTranscriptions,c.qualification,"The app's installed English canon or translation is not a reconstruction of Sinaiticus, the Septuagint or an Ethiopian canon."]};
 }
+
+const CANON_NOTES=[
+ {name:"Catholic",aliases:["catholic","roman catholic"],kind:"community canon",note:"The USCCB lists 46 Old Testament and 27 New Testament books. Tobit, Judith, Wisdom, Sirach, Baruch, 1 and 2 Maccabees and additions to Esther and Daniel distinguish this collection from many Protestant editions.",url:"https://www.usccb.org/offices/new-american-bible/books-bible"},
+ {name:"Protestant",aliases:["protestant","66-book"],kind:"common modern community collection",note:"The common 66-book Protestant collection comprises 39 Old Testament and 27 New Testament books. Historical editions may print additional books in an Apocrypha section.",url:"https://www.usccb.org/offices/new-american-bible/do-translations-matter"},
+ {name:"Codex Sinaiticus",aliases:["codex sinaiticus","sinaiticus"],kind:"surviving manuscript contents",note:"The extant codex contains the New Testament, Barnabas and portions of the Shepherd of Hermas. Much of the opening Old Testament material is lost. Physical inclusion does not by itself establish a universal community canon.",url:"https://www.codexsinaiticus.org/en/codex/content.aspx"}
+];
+export function canonNote(input){
+ const q=String(input??"").trim().replace(/[?.!]+$/,"").match(/^(?:canon profile|manuscript contents)\s+(.+)$/i);
+ if(!q)return null;
+ const r=CANON_NOTES.find(x=>x.aliases.includes(q[1].toLowerCase()));
+ return r?{title:r.name+" — "+r.kind,lines:[r.note,r.url,"This is a collection or contents description, not a ruling about inspiration or a complete local transcription."]}:{title:"No reviewed canon profile",lines:["No matching reviewed collection profile is installed. No canon membership was inferred."]};
+}
