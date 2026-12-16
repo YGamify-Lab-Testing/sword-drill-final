@@ -397,5 +397,19 @@
     "verses": 695,
     "words": 11130,
     "irregular": 0
+  },
+  {
+    "book": "1 Kings",
+    "code": "1Kgs",
+    "verses": 817,
+    "words": 13186,
+    "irregular": 0
+  },
+  {
+    "book": "2 Kings",
+    "code": "2Kgs",
+    "verses": 719,
+    "words": 12354,
+    "irregular": 0
   }
 ]
