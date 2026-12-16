@@ -446,5 +446,12 @@
     "verses": 1291,
     "words": 16974,
     "irregular": 1
+  },
+  {
+    "book": "Jeremiah",
+    "code": "Jer",
+    "verses": 1364,
+    "words": 21960,
+    "irregular": 1
   }
 ]
