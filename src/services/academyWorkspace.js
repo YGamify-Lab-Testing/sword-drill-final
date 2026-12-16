@@ -1,3 +1,4 @@
+import {masteryStats as prophecyStats} from './prophecyMastery';
 // Academy catalog derived from the existing course routes and published curriculum.
 const entry=(route,key,name,credits=0)=>({route:route+'-course',key:key+'Progress',name,credits});
 export const LANGUAGE_CORE=[entry('greek-i','greekI','Biblical Greek I',3),entry('hebrew-i','hebrewI','Biblical Hebrew I',3)];
@@ -80,6 +81,8 @@ export function learningRecommendations(data={},now=Date.now(),languageMastery={
  const today=new Date(now);const todayKey=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
  const tasks=(data.personalWorkspaceItems||[]).filter(i=>i.type==='group'&&!i.done&&/^\d{4}-\d{2}-\d{2}$/.test(i.due||'')&&i.due<=todayKey);
  if(tasks.length)out.push({title:tasks.length+' study assignment'+(tasks.length===1?'':'s')+' due',detail:'Open your private study planner',workspaceTab:'groups'});
+ const prophecy=prophecyStats(data.personalProphecyProgress||{},now);
+ if(prophecy.due)out.push({title:prophecy.attempts?'Review Christological prophecies':'Begin Christological Prophecy Mastery',detail:prophecy.due+' studies due or not yet practiced',view:'prophecy-mastery'});
  if(!out.some(r=>r.view==='bible-geoguesser'))out.push({title:'Practice biblical geography',detail:'Explore locations and history',view:'bible-geoguesser'});
  out.push({title:'Study original-language vocabulary',detail:'Greek lexicon practice',view:'greek-lexicon'});
  return out;
