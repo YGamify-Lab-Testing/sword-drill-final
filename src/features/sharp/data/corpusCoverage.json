@@ -355,5 +355,19 @@
     "verses": 859,
     "words": 11933,
     "irregular": 1
+  },
+  {
+    "book": "Numbers",
+    "code": "Num",
+    "verses": 1289,
+    "words": 16416,
+    "irregular": 1
+  },
+  {
+    "book": "Deuteronomy",
+    "code": "Deut",
+    "verses": 959,
+    "words": 14314,
+    "irregular": 1
   }
 ]
