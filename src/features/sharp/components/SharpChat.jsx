@@ -20,6 +20,8 @@ export default function SharpChat({
   onNavigate,
   onOpenScripture,
   onResearchNote,
+  initialPrompt='',
+  onConsumePrompt,
 }) {
   const { status, ready, error, busy, setBusy, setError, initialize, request } =
     useSharp(userId);
@@ -28,9 +30,10 @@ export default function SharpChat({
     [depth, setDepth] = useState("STANDARD"),
     [comparison, setComparison] = useState("WEB");
   const [messages, setMessages] = useState([]),
-    [input, setInput] = useState(""),
+    [input, setInput] = useState(initialPrompt),
     [languages, setLanguages] = useState(false),
     [offline, setOffline] = useState(false);
+  useEffect(()=>{if(initialPrompt)onConsumePrompt?.();},[initialPrompt,onConsumePrompt]);
   const end = useRef(null),
     inputRef = useRef(null),
     generation = useRef(0);
@@ -365,6 +368,7 @@ export default function SharpChat({
               </div>
             )}
             {message.role === "assistant" && onNavigate && <button className="sharp2-copy" onClick={()=>onNavigate('knowledge-integration')}>Practice biblical knowledge</button>}
+            {message.role === "assistant" && onNavigate && <button className="sharp2-copy" onClick={()=>onNavigate('research-lab')}>Open research laboratory</button>}
             {message.role === "assistant" && onResearchNote && (
               <button className="sharp2-copy" onClick={()=>onResearchNote({title:'S.H.A.R.P. research',reference:(message.citations||[]).map(c=>c.reference+' ('+c.translation+')').join('; ').slice(0,400),source:'S.H.A.R.P. 3.0 — research lead; verify against Scripture',body:String(message.text||'').slice(0,12000),tags:'SHARP'})}>Save to research notebook</button>
             )}

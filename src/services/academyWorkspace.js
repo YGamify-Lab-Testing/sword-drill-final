@@ -1,3 +1,4 @@
+import {labReadiness} from './researchLab';
 import {advancedProfile} from './advancedAssessment';
 import {assessmentProfile} from './biblicalAssessment';
 import {knowledgeStats} from './biblicalKnowledgeMastery';
@@ -86,6 +87,9 @@ export function learningRecommendations(data={},now=Date.now(),languageMastery={
  if(tasks.length)out.push({title:tasks.length+' study assignment'+(tasks.length===1?'':'s')+' due',detail:'Open your private study planner',workspaceTab:'groups'});
  const knowledge=knowledgeStats(data.personalKnowledgeProgress||{},now);
  if(knowledge.due)out.push({title:knowledge.attempts?'Review biblical knowledge':'Begin Biblical Knowledge Mastery',detail:knowledge.due+' studies due or not yet practiced',workspaceTab:'knowledge-mastery'});
+ const research=(data.personalWorkspaceItems||[]).filter(p=>p.type==='research-lab'&&!labReadiness(p).ready);
+ if(research.length)out.push({title:'Continue independent biblical research',detail:research.length+' research draft(s) with incomplete documentation',workspaceTab:'research-lab'});
+ else if((data.personalKnowledgeProgress?.advancedAssessment?.latestFull))out.push({title:'Apply your knowledge in a research laboratory',detail:'Guided exegesis, textual analysis, theology and research writing',workspaceTab:'research-lab'});
  const advanced=advancedProfile(data.personalKnowledgeProgress?.advancedAssessment||{},now);
  if(!advanced.full)out.push({title:'Establish your advanced BKI v2',detail:'Balanced benchmark across eight disciplines',workspaceTab:'biblical-assessment'});
  else if(advanced.priority.length){const gap=advanced.priority[0];out.push({title:'Advanced study: '+gap.label,detail:gap.score===null?'Take an adaptive diagnostic':gap.due+' previously assessed concepts due for refresh',workspaceTab:'biblical-assessment'});}

@@ -1754,6 +1754,7 @@ const SwordDrillApp = () => {
   const [dailyReviewMode, setDailyReviewMode] = useState(null);
   const [openStudyInitially,setOpenStudyInitially]=useState(false);
   const [initialResearchNote,setInitialResearchNote]=useState(null);
+  const [initialSharpPrompt,setInitialSharpPrompt]=useState(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [hasHydratedProgress, setHasHydratedProgress] = useState(false);
   const [bibleStudyPlans, setBibleStudyPlans] = useState([]);
@@ -10265,6 +10266,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                         <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('knowledge-mastery');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-cyan-600 bg-cyan-900/30 text-cyan-200 font-semibold">Biblical Knowledge Mastery · Five domains</button>
                         <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('knowledge-integration');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-cyan-600 bg-cyan-900/30 text-cyan-200 font-semibold">Integrated Biblical Challenges · Comprehensive Exam</button>
                         <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('biblical-assessment');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-cyan-600 bg-cyan-900/30 text-cyan-200 font-semibold">Biblical Intelligence Assessment Center · BKI</button>
+                        <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('research-lab');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-cyan-600 bg-cyan-900/30 text-cyan-200 font-semibold">Advanced Biblical Research Laboratory</button>
                         {/* About Academy */}
                         <button
                           onClick={() => {
@@ -10750,7 +10752,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         {currentView === 'smith-dictionary' && <SmithDictionaryView />}
         {currentView === 'learning-plan' && <LearningPlansView />}
         {currentView === 'bible-study-plans' && <BibleStudyPlansView />}
-        {(currentView === 'academy-workspace'||currentView === 'biblical-encyclopedia'||currentView === 'prophecy-mastery'||currentView === 'knowledge-mastery'||currentView === 'knowledge-integration'||currentView === 'biblical-assessment'||currentView === 'encyclopedia-timeline'||currentView === 'encyclopedia-manuscripts') && <AcademyWorkspace key={personalBankSync.scope+':'+currentView} initialTab={['knowledge-integration','biblical-assessment','encyclopedia-timeline','encyclopedia-manuscripts'].includes(currentView)?currentView:currentView==='knowledge-mastery'?'knowledge-mastery':currentView==='prophecy-mastery'?'prophecy-mastery':currentView==='biblical-encyclopedia'?'encyclopedia':'academy'} onProphecyReview={op=>personalBankSync.recordProphecy(op,personalBankSync.scope)} onKnowledgeReview={op=>personalBankSync.recordKnowledge(op,personalBankSync.scope)} userId={currentUser?.uid} initialNote={initialResearchNote?.scope===personalBankSync.scope?initialResearchNote:null} userData={userData} syncStatus={personalBankSync.status} onUpdate={updatePersonalBank} onCourse={handleCourseAccess} onNavigate={view=>{const unlocks={'biblical-bloodlines':'bloodlines','unlockable-lxx':'lxx','unlockable-sinaiticus':'sinaiticus','unlockable-masoretic':'masoretic'};if(unlocks[view]&&!userData.unlockables?.[unlocks[view]]){showToast('Unlock this resource from the normal app menu first.','error');return;}setInitialResearchNote(null);setCurrentView(view);setShowMenu(false);}} onReference={ref=>{setPendingReference(ref);setSharpReaderTranslation(null);setCurrentView('bible-reader');}} onBack={()=>{setInitialResearchNote(null);setCurrentView('home');}} />}
+        {(currentView === 'academy-workspace'||currentView === 'biblical-encyclopedia'||currentView === 'prophecy-mastery'||currentView === 'knowledge-mastery'||currentView === 'knowledge-integration'||currentView === 'biblical-assessment'||currentView === 'research-lab'||currentView === 'encyclopedia-timeline'||currentView === 'encyclopedia-manuscripts') && <AcademyWorkspace key={personalBankSync.scope+':'+currentView} initialTab={['knowledge-integration','biblical-assessment','research-lab','encyclopedia-timeline','encyclopedia-manuscripts'].includes(currentView)?currentView:currentView==='knowledge-mastery'?'knowledge-mastery':currentView==='prophecy-mastery'?'prophecy-mastery':currentView==='biblical-encyclopedia'?'encyclopedia':'academy'} onProphecyReview={op=>personalBankSync.recordProphecy(op,personalBankSync.scope)} onKnowledgeReview={op=>personalBankSync.recordKnowledge(op,personalBankSync.scope)} onResearchAsk={prompt=>{setInitialSharpPrompt({prompt,scope:personalBankSync.scope});setCurrentView('sharp-assistant');setShowMenu(false);}} userId={currentUser?.uid} initialNote={initialResearchNote?.scope===personalBankSync.scope?initialResearchNote:null} userData={userData} syncStatus={personalBankSync.status} onUpdate={updatePersonalBank} onCourse={handleCourseAccess} onNavigate={view=>{const unlocks={'biblical-bloodlines':'bloodlines','unlockable-lxx':'lxx','unlockable-sinaiticus':'sinaiticus','unlockable-masoretic':'masoretic'};if(unlocks[view]&&!userData.unlockables?.[unlocks[view]]){showToast('Unlock this resource from the normal app menu first.','error');return;}setInitialResearchNote(null);setCurrentView(view);setShowMenu(false);}} onReference={ref=>{setPendingReference(ref);setSharpReaderTranslation(null);setCurrentView('bible-reader');}} onBack={()=>{setInitialResearchNote(null);setCurrentView('home');}} />}
         {currentView === 'academy-about' && (
           <AcademyAbout onBack={() => setCurrentView('academy-workspace')} />
         )}
@@ -10813,7 +10815,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         {currentView === 'settings' && <SettingsView />}
         {currentView === 'donate-support' && <DonateAndSupportView />}
         {currentView === 'sharp-assistant' && (
-          <SharpAssistant
+          <SharpAssistant key={personalBankSync.scope} initialPrompt={initialSharpPrompt?.scope===personalBankSync.scope?initialSharpPrompt.prompt:''} onConsumePrompt={()=>setInitialSharpPrompt(null)}
             onResearchNote={note=>{setInitialResearchNote({...note,scope:personalBankSync.scope});setCurrentView('academy-workspace');}}
             onBack={() => setCurrentView('home')}
             onNavigate={setCurrentView}
