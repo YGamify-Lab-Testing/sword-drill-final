@@ -258,13 +258,13 @@ const AcademyAbout = ({ onBack }) => {
     {
       icon: Award,
       title: 'Recognized Achievement',
-      description: 'Earn a virtual Certificate of Completion in Biblical Studies upon graduation'
+      description: 'Work toward a virtual Certificate of Completion in Biblical Studies; instructor approval is required'
     }
   ];
 
   const associateRequirements = [
     'Complete Greek I OR Hebrew I (choose one - required)',
-    'Complete all 12 Associate-level biblical studies core courses',
+    'Complete all 15 listed Associate-level biblical studies core courses',
     'Complete the Associate Capstone research paper with passing grade (70%+)',
     'Maintain focus integrity throughout your studies',
     'Pass all course assessments'
@@ -272,7 +272,7 @@ const AcademyAbout = ({ onBack }) => {
 
   const diplomaRequirements = [
     'Must have completed Associate Level program first',
-    'Complete all 5 Diploma-level biblical studies courses',
+    'Complete all 6 listed Diploma-level biblical studies courses',
     'Complete both historical studies courses',
     'Complete the Diploma Capstone research paper with passing grade (75%+)',
     'Maintain focus integrity throughout your studies',
