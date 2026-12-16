@@ -1,0 +1,6 @@
+import {buildResearchGraph} from './researchGraph';
+import {answerReasoning} from './reasoning';
+test('graph distinguishes narrative and study links and passes structural checks',()=>{const g=buildResearchGraph();expect(g.counts.narrative).toBeGreaterThan(200);expect(g.counts.editorial).toBeGreaterThan(300);expect(g.benchmark().passed).toBe(g.benchmark().total);});
+test('reference lookup includes overlaps without treating them as facts',()=>{const g=buildResearchGraph();const results=g.find('John 1:1');expect(results.some(n=>n.kind==='reference')).toBe(true);});
+test('path requires relation and scope; unknown relationships are not invented',()=>{const g=buildResearchGraph();expect(g.path('Levi','Shimei son of Gershon','parent','biblical narrative')).toHaveLength(2);expect(g.path('Abraham','Jesus','lineage',"Matthew's genealogy").length).toBeGreaterThan(0);expect(g.path('Abraham','Jesus','parent',"Matthew's genealogy")).toHaveLength(0);expect(g.path('Levi','Unknown person','parent','biblical narrative')).toHaveLength(0);});
+test('existing conversational reasoner uses added source facts',()=>{const r=answerReasoning('Who were the children of Japheth?');expect(r[0].facts.some(f=>f.object==='Gomer')).toBe(true);});

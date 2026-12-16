@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import ResearchIntelligencePanel from "../../../components/ResearchIntelligencePanel";
+import SharpKnowledgeGraph from "../../../components/SharpKnowledgeGraph";
 import {
   ArrowLeft,
   Send,
@@ -197,6 +198,7 @@ export default function SharpChat({
         cloud conversation history is used.
       </div>
       <details className="sharp2-proof"><summary>Research Intelligence tools</summary><ResearchIntelligencePanel edition={translation} disabled={ready?.translation!==translation||busy} onValidate={references=>request("validateCitations",{references})} onReference={reference=>onOpenScripture?.({reference,translation})} onNavigate={onNavigate}/></details>
+      <details className="sharp2-proof"><summary>Knowledge Graph explorer</summary><SharpKnowledgeGraph request={request} edition={translation} disabled={ready?.translation!==translation||busy} onReference={reference=>onOpenScripture?.({reference,translation})}/></details>
       <div className="sharp2-tools">
         <label>
           Bible edition

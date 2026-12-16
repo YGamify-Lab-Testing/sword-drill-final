@@ -6,8 +6,10 @@ const names=unique(FACTS.flatMap(f=>[f.subject,f.object]));
 const namesByKey=new Map(names.map(n=>[norm(n),n]));
 export function mentionedPeople(question){const q=" "+norm(question)+" ";const people=new Set(FACTS.filter(f=>["parent","sibling","spouse","lineage","role","bornAt","raisedAt","calledAt","succeeded"].includes(f.relation)).flatMap(f=>["parent","sibling","spouse","lineage","succeeded"].includes(f.relation)?[f.subject,f.object]:[f.subject]));return [...people].filter(n=>q.includes(" "+norm(n)+" " )||q.includes(" "+norm(n)+"\'s ")).filter(n=>![...people].some(other=>other!==n&&norm(other).includes(norm(n))&&q.includes(" "+norm(other)+" ")));}
 export function resolveEntity(value){const s=norm(value).replace(/^(the |biblical )/,"");return aliases[s]||aliases["the "+s]||namesByKey.get(s)||null;}
-const by=(relation,subject)=>FACTS.filter(f=>f.relation===relation&&f.subject===subject);
-const inverse=(relation,object)=>FACTS.filter(f=>f.relation===relation&&f.object===object);
+const forwardIndex=new Map(),reverseIndex=new Map();
+for(const f of FACTS){for(const [index,entity] of [[forwardIndex,f.subject],[reverseIndex,f.object]]){const key=JSON.stringify([f.relation,entity]);if(!index.has(key))index.set(key,[]);index.get(key).push(f);}}
+const by=(relation,subject)=>forwardIndex.get(JSON.stringify([relation,subject]))||[];
+const inverse=(relation,object)=>reverseIndex.get(JSON.stringify([relation,object]))||[];
 const dedupFacts=fs=>[...new Map(fs.map(f=>[JSON.stringify(f),f])).values()];
 export function pathBetween(start,end,relation,scope,maxDepth=48){
  if(!start||!end||start===end)return [];

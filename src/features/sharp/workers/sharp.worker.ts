@@ -1,4 +1,5 @@
 import { SharpEngine } from "../engine";
+import { researchGraph } from "../engine/researchGraph";
 import { parseReferences, CANON } from "../engine/retrieval/references";
 import { loadBible, installed, getIndex, saveIndex } from "../adapters/storage";
 import { INDEX_VERSION } from "../engine/retrieval";
@@ -49,10 +50,19 @@ globalThis.onmessage = (event: MessageEvent) => {
         });
         return;
       }
+      if (action === "researchGraphStats") { send(requestId,true,researchGraph().counts); return; }
       if (!engine)
         throw Error(
           "Install and open a local Bible pack before asking a question.",
         );
+      if (action === "researchGraphSearch" || action === "researchGraphPath" || action === "researchGraphBenchmark") {
+        const graph=researchGraph(), bible=engine.retrieval.bible;
+        // Coverage is a retrieval check only, never a declaration that a source entails the edge.
+        const decorate=(e: any)=>({...e,coverage:e.refs.every((r:string)=>{const refs=parseReferences(r);return refs.length>0&&refs.every(p=>bible.get(p).length>0);})?"reference retrieved (not full range validation)":"some references unavailable"});
+        if(action==="researchGraphSearch"){const groups=graph.find(String(payload.query||"").slice(0,160),6).map((node:any)=>({node,edges:graph.neighborhood(node.id,12).map(decorate)}));send(requestId,true,{groups});return;}
+        if(action==="researchGraphPath"){const relation=String(payload.relation||"parent"),scope=relation==="lineage"?"Matthew's genealogy":relation==="before"?"narrative order":"biblical narrative";const path=graph.path(String(payload.from||"").slice(0,120),String(payload.to||"").slice(0,120),relation,scope).map(decorate);send(requestId,true,{path});return;}
+        send(requestId,true,{benchmark:graph.benchmark()});return;
+      }
       if (action === "validateCitations") {
         const bible = engine.retrieval.bible;
         const refs: string[] = Array.isArray(payload.references) ? payload.references.slice(0, 16).map((x: unknown) => String(x).slice(0, 160)) : [];
