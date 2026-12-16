@@ -1,4 +1,5 @@
 import { SharpEngine } from "../engine";
+import { parseReferences, CANON } from "../engine/retrieval/references";
 import { loadBible, installed, getIndex, saveIndex } from "../adapters/storage";
 import { INDEX_VERSION } from "../engine/retrieval";
 import { makeLexicon } from "../adapters/lexicon";
@@ -52,6 +53,26 @@ globalThis.onmessage = (event: MessageEvent) => {
         throw Error(
           "Install and open a local Bible pack before asking a question.",
         );
+      if (action === "validateCitations") {
+        const bible = engine.retrieval.bible;
+        const refs: string[] = Array.isArray(payload.references) ? payload.references.slice(0, 16).map((x: unknown) => String(x).slice(0, 160)) : [];
+        const rows = refs.map(input => {
+          const match = input.trim().replace(/[–—]/g, "-").match(/^([1-3]?\s*[A-Za-z][A-Za-z ]*?)\s+(\d+):(\d+)(?:\s*-\s*(\d+))?$/);
+          const book = match ? [...CANON].find(b => b.toLowerCase() === match[1].trim().toLowerCase() || (b === "Psalms" && match[1].trim().toLowerCase() === "psalm")) : undefined;
+          if (!match || !book) return {input, status:"unsupported format or book",detail:"Use a canonical book name, verse or same-chapter range."};
+          const ch=Number(match[2]), first=Number(match[3]), last=Number(match[4]||match[3]);
+          if(ch<1||first<1||last<first||last-first>150) return {input,status:"invalid range",detail:"Check the verse boundaries."};
+          // Resolve each requested verse independently; do not accept a parser-truncated range.
+          let found=0;
+          for(let v=first;v<=last;v++){
+            const parsed=parseReferences(book+" "+ch+":"+v);
+            if(parsed.length===1&&parsed[0].book===book&&parsed[0].chapter===ch&&parsed[0].verse===v&&bible.get(parsed[0]).length)found++;
+          }
+          return {input,status:found===last-first+1?"available":found?"partial coverage":"not found",detail:found+"/"+(last-first+1)+" requested verses found in the installed edition."};
+        });
+        send(requestId,true,{translation:bible.translation,rows});
+        return;
+      }
       if (action === "answer") {
         send(
           requestId,

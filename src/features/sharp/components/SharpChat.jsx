@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import ResearchIntelligencePanel from "../../../components/ResearchIntelligencePanel";
 import {
   ArrowLeft,
   Send,
@@ -33,6 +34,7 @@ export default function SharpChat({
     [input, setInput] = useState(initialPrompt),
     [languages, setLanguages] = useState(false),
     [offline, setOffline] = useState(false);
+  const pendingPrompt=useRef(initialPrompt);
   useEffect(()=>{if(initialPrompt)onConsumePrompt?.();},[initialPrompt,onConsumePrompt]);
   const end = useRef(null),
     inputRef = useRef(null),
@@ -40,7 +42,7 @@ export default function SharpChat({
   useEffect(() => {
     generation.current++;
     setMessages([]);
-    setInput("");
+    setInput(pendingPrompt.current||"");
     setLanguages(false);
   }, [userId]);
   useEffect(() => {
@@ -194,6 +196,7 @@ export default function SharpChat({
         Your questions stay on this device. No external AI, remote inference, or
         cloud conversation history is used.
       </div>
+      <details className="sharp2-proof"><summary>Research Intelligence tools</summary><ResearchIntelligencePanel edition={translation} disabled={ready?.translation!==translation||busy} onValidate={references=>request("validateCitations",{references})} onReference={reference=>onOpenScripture?.({reference,translation})} onNavigate={onNavigate}/></details>
       <div className="sharp2-tools">
         <label>
           Bible edition
