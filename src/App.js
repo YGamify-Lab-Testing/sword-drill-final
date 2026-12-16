@@ -824,6 +824,8 @@ const saveProgressToLocalStorage = (progress) => {
     delete payload.personalVerseGroups;
     delete payload.personalVerseReviews;
     delete payload.personalBankSync;
+    delete payload.personalStudyPassages;
+    delete payload.personalPassageProgress;
 
     localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(payload));
   } catch (error) {
@@ -1745,6 +1747,7 @@ const SwordDrillApp = () => {
   const [showPersonalQuizModal, setShowPersonalQuizModal] = useState(false);
   const [personalQuizGroupId, setPersonalQuizGroupId] = useState(null);
   const [dailyReviewMode, setDailyReviewMode] = useState(null);
+  const [openStudyInitially,setOpenStudyInitially]=useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [hasHydratedProgress, setHasHydratedProgress] = useState(false);
   const [bibleStudyPlans, setBibleStudyPlans] = useState([]);
@@ -10761,6 +10764,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               initialReference={pendingReference}
               userData={userData}
               onUpdateUserData={updatePersonalBank}
+              onOpenStudyBank={()=>{setOpenStudyInitially(true);setCurrentView('personal-verse-bank');}}
             />
           </div>
         )}
@@ -12456,6 +12460,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             bankStorageIssue={personalBankSync.storageIssue}
             canImportLocalBank={personalBankSync.canImport}
             onImportLocalBank={personalBankSync.importLocal}
+            openStudyInitially={openStudyInitially}
+            onPassageReview={op=>personalBankSync.recordPassageReview(op,personalBankSync.scope)}
+            onOpenReader={()=>{setOpenStudyInitially(false);setPendingReference(null);setCurrentView('bible-reader');}}
             dailyReviewMode={dailyReviewMode}
             onContinueDailyReview={() => dailyReviewMode === 'verse-detective'
               ? startPersonalVerseDetective(DAILY_REVIEW_SCOPE)
