@@ -306,5 +306,40 @@
     "verses": 105,
     "words": 1400,
     "irregular": 0
+  },
+  {
+    "book": "Ezra",
+    "code": "Ezra",
+    "verses": 280,
+    "words": 3791,
+    "irregular": 0
+  },
+  {
+    "book": "Nehemiah",
+    "code": "Neh",
+    "verses": 405,
+    "words": 5336,
+    "irregular": 0
+  },
+  {
+    "book": "Proverbs",
+    "code": "Prov",
+    "verses": 915,
+    "words": 6977,
+    "irregular": 1
+  },
+  {
+    "book": "Daniel",
+    "code": "Dan",
+    "verses": 357,
+    "words": 6035,
+    "irregular": 0
+  },
+  {
+    "book": "Zechariah",
+    "code": "Zech",
+    "verses": 211,
+    "words": 3134,
+    "irregular": 0
   }
 ]
