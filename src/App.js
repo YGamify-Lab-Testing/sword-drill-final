@@ -89,7 +89,8 @@ import HebrewCalendarModal from './components/HebrewCalendarModal';
 import ActivityCalendarModal from './components/ActivityCalendarModal';
 import BibleReader from './components/BibleReader';
 import PersonalVerseBank, { getPersonalQuizVerses } from './components/PersonalVerseBank';
-import { personalVerseKey, recordPersonalReview, choosePersonalReviewVerse, DAILY_REVIEW_SCOPE } from './services/personalVerseReview';
+import { personalVerseKey, choosePersonalReviewVerse, DAILY_REVIEW_SCOPE } from './services/personalVerseReview';
+import { usePersonalBankSync } from './services/usePersonalBankSync';
 import LoadingScreen from './components/LoadingScreen';
 import BibleTrivia from './components/BibleTrivia';
 import ChurchHistoryCourse from './components/ChurchHistoryCourse';
@@ -818,6 +819,11 @@ const saveProgressToLocalStorage = (progress) => {
     };
     // Remove large/transient fields that don't belong in localStorage
     delete payload.quizHistory;
+    // Personal Bank uses a separate account-scoped cache and cloud queue.
+    delete payload.personalMemoryVerses;
+    delete payload.personalVerseGroups;
+    delete payload.personalVerseReviews;
+    delete payload.personalBankSync;
 
     localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(payload));
   } catch (error) {
@@ -1770,7 +1776,7 @@ const SwordDrillApp = () => {
     localStorage.getItem('achievementsLastViewed') || null
   );
 
-  const [userData, setUserData] = useState({
+  const [baseUserData, setUserData] = useState({
     name: 'Guest',
     versesMemorized: 0,
     quizzesCompleted: 0,
@@ -1858,6 +1864,10 @@ const SwordDrillApp = () => {
     // Username Change Tracking
     usernameChangeCount: 0 // Track number of times username has been changed (first change is free, subsequent cost 150 points)
   });
+
+  const personalBankSync = usePersonalBankSync(currentUser?.uid);
+  const userData = useMemo(() => ({...baseUserData, ...personalBankSync.bank}), [baseUserData, personalBankSync.bank]);
+  const updatePersonalBank = next => personalBankSync.updateBank(personalBankSync.bank, next, personalBankSync.scope);
 
   // Utility function to play cha-ching sound when spending points
   const playChaChing = () => {
@@ -2436,6 +2446,7 @@ useEffect(() => {
         setIsLoggedIn(true);
       }
     } else {
+      setCurrentUser(null);
       setIsLoggedIn(false);
     }
   });
@@ -3638,7 +3649,7 @@ const pickCuratedReference = (quizType, userData, usePersonalVerses = false) => 
       reference,
       text: verseTextInfo.text,
       translation: normalizedQuizTranslation,
-      ...(pickedPersonal ? { personalReviewKey: personalVerseKey(pickedPersonal), dailyReview: isDailyReview } : {})
+      ...(pickedPersonal ? { personalReviewKey: personalVerseKey(pickedPersonal), personalBankScope: personalBankSync.scope, dailyReview: isDailyReview } : {})
     };
 
     const words = verse.text.split(' ');
@@ -4136,6 +4147,7 @@ const startPersonalVerseDetective = async (groupId = null) => {
       text: verseTextInfo.text,
       translation: verseTextInfo.translation || 'ESV',
       personalReviewKey: personalVerseKey(randomVerse),
+      personalBankScope: personalBankSync.scope,
       dailyReview: isDailyReview
     };
 
@@ -4487,10 +4499,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
   if (effectiveQuizState.isPersonalVerse && quizVerse.personalReviewKey) {
     const reviewedAt = Date.now();
     const attemptId = 'quiz-' + effectiveQuizState.quizId;
-    setUserData(prev => ({
-      ...prev,
-      personalVerseReviews: recordPersonalReview(prev.personalVerseReviews, quizVerse.personalReviewKey, Boolean(isCorrect), attemptId, reviewedAt)
-    }));
+    personalBankSync.recordReview(quizVerse.personalReviewKey, Boolean(isCorrect), attemptId, reviewedAt, quizVerse.personalBankScope);
   }
 
   // Calculate points using new point system
@@ -10751,7 +10760,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               selectedTranslation={sharpReaderTranslation || userData.selectedTranslation}
               initialReference={pendingReference}
               userData={userData}
-              onUpdateUserData={setUserData}
+              onUpdateUserData={updatePersonalBank}
             />
           </div>
         )}
@@ -11189,13 +11198,13 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               const newStreak = updateStreakData(results.success, 'personal-verse-detective', results.reference, pointsEarned);
               newStreakValue = newStreak !== null ? newStreak : userData.currentStreak;
 
+              personalBankSync.recordReview(verseDetectiveData.verse.personalReviewKey, Boolean(results.success) && !(results.hintsUsed > 0), verseDetectiveData.personalReviewAttemptId, Date.now(), verseDetectiveData.verse.personalBankScope);
               setUserData(prev => ({
                 ...prev,
                 totalPoints: Math.max(0, prev.totalPoints + pointsEarned),
                 quizzesCompleted: newQuizzesCompleted,
                 currentStreak: newStreakValue,
                 personalVerseDetectiveCompletions: updatedCompletions,
-                personalVerseReviews: recordPersonalReview(prev.personalVerseReviews, verseDetectiveData.verse.personalReviewKey, Boolean(results.success) && !(results.hintsUsed > 0), verseDetectiveData.personalReviewAttemptId, Date.now()),
                 verseDetectiveCompleted: updatedVerseDetectiveCompleted,
                 verseDetectiveCorrect: updatedVerseDetectiveCorrect
               }));
@@ -12442,7 +12451,11 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
           <PersonalVerseBank
             onBack={() => setCurrentView('home')}
             userData={userData}
-            onUpdateUserData={setUserData}
+            onUpdateUserData={updatePersonalBank}
+            bankSyncStatus={personalBankSync.status}
+            bankStorageIssue={personalBankSync.storageIssue}
+            canImportLocalBank={personalBankSync.canImport}
+            onImportLocalBank={personalBankSync.importLocal}
             dailyReviewMode={dailyReviewMode}
             onContinueDailyReview={() => dailyReviewMode === 'verse-detective'
               ? startPersonalVerseDetective(DAILY_REVIEW_SCOPE)
