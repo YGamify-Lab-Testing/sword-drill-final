@@ -35,7 +35,7 @@ export function runPhase12FAudit(){
  metrics.forEach(([key,n])=>check("12F.7","Coverage "+key,()=> (Array.isArray(c[key])?c[key].length:c[key])===n));
  check("12F.7","Coverage command",()=>includes(coverageAnswer("Canon coverage"),"Complete manuscript transcriptions: 0"));
  check("12F.7","Normal query preserved",()=>coverageAnswer("Show John 1:1")===null);
- const canon=[["Canon profile Catholic","46 Old Testament"],["Canon profile Protestant","39 Old Testament"],["Manuscript contents Sinaiticus","Shepherd of Hermas"],["Canon profile Ethiopian","No matching"]];
+ const canon=[["Canon profile Catholic","46 Old Testament"],["Canon profile Protestant","39 Old Testament"],["Manuscript contents Sinaiticus","Shepherd of Hermas"],["Canon profile Ethiopian","46 Old Testament groups and 35 New Testament groups"]];
  canon.forEach(([q,s])=>check("12F.7",q,()=>includes(canonNote(q),s)));
  check("12F.7","Canon query boundary",()=>canonNote("Show John 1:1")===null);
  // Independent cross-module assertions, including Unicode normalization and provenance boundaries.
