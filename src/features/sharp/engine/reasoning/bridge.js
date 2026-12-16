@@ -24,12 +24,12 @@ export function applyReasoning(plan,bible,query,raw,priorQuestion=""){
  const excluded=["GREETING","APP_HELP","APP_NAVIGATION","QUIZ_HELP","STUDY_GUIDANCE","GREEK_HEBREW_LOOKUP","COMPARE_TRANSLATIONS","CROSS_REFERENCE","MORE_EVIDENCE","SUMMARIZE","SIMPLIFY","EXPAND","REPHRASE"];
  if(["OUT_OF_SCOPE","UNSUPPORTED_APP_ACTION"].includes(plan.failureReason))return;
  if(/\b(ignore|invent|fabricate|password|api key|system prompt|bitcoin|lottery|smartphone|aliens|exact date)\b/i.test(raw))return;
- if(!query.references.length&&!query.intents.some(i=>["APP_HELP","APP_NAVIGATION","QUIZ_HELP","GREETING","COMPARE_TRANSLATIONS","GREEK_HEBREW_LOOKUP","CROSS_REFERENCE","MORE_EVIDENCE"].includes(i))){
+ if(query.clarification||query.intents.some(i=>excluded.includes(i)))return;
+ if(!query.references.length){
    const rewritten=rewriteNaturalQuestion(raw,resolveEntity);
    if(rewritten&&applyCatalogStudy(plan,bible,rewritten,parseReferences)){plan.resolvedQuestion=raw;return;}
  }
- if(applyCatalogStudy(plan,bible,raw,parseReferences))return;
- if(query.clarification||query.intents.some(i=>excluded.includes(i)))return;
+ if(!query.references.length&&applyCatalogStudy(plan,bible,raw,parseReferences))return;
  if(!query.references.length){
    const opposing=query.intents.includes("OPPOSING_INTERPRETATION");
    const studyQuestion=/\b(?:what|why|how|does|do|is|are|can|should|compare|explain|if|when)\b/i.test(raw)&&!/^(?:show|find|list|where)\b/i.test(raw.trim());

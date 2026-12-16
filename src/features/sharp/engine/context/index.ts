@@ -1,3 +1,4 @@
+import { ambiguousIdentity } from "../reasoning/ambiguity";
 import { ConversationState, Depth } from "../../types";
 export function createConversation(translation = "KJV"): ConversationState {
   return {
@@ -34,6 +35,8 @@ export function resolveContext(
     query,
   );
   if (correction) return { question: correction[1] };
+  const ambiguity=ambiguousIdentity(query);
+  if(ambiguity)return {question:query,clarification:ambiguity.message};
   const explicitSubject =
     /\b(moses|paul|jesus|abraham|david|peter|judas|mary)\b/i.exec(query)?.[1];
   if (
