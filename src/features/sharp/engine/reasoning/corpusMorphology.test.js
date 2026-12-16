@@ -6,11 +6,11 @@ import {ETHIOPIAN_OT,ETHIOPIAN_NT,ethiopianCanonAnswer} from './ethiopianCanon';
 import counts from '../../data/corpusCoverage.json';
 const read=s=>fs.readFileSync(path.join(process.cwd(),'public','sharp-corpus',s.file),'utf8');
 test('pinned catalog has 39 Hebrew and 27 Greek books and consistent bundled sources',()=>{
- const c=corpusCatalog();expect(c.filter(x=>x.kind==='hebrew')).toHaveLength(39);expect(c.filter(x=>x.kind==='greek')).toHaveLength(27);expect(c.filter(x=>x.bundled)).toHaveLength(counts.length);expect(new Set(c.map(x=>x.id)).size).toBe(66);
+ const c=corpusCatalog();expect(c.filter(x=>x.kind==='hebrew')).toHaveLength(39);expect(c.filter(x=>x.kind==='greek')).toHaveLength(27);expect(c.filter(x=>x.bundled)).toHaveLength(66);expect(counts).toHaveLength(66);expect(counts.reduce((n,r)=>n+r.verses,0)).toBe(31170);expect(new Set(c.map(x=>x.id)).size).toBe(66);
 });
 test.each(counts)('all source rows in $book match checked inventory',record=>{
  const s=corpusCatalog().find(x=>x.id===record.code),raw=read(s);let verses=0,words=0,irregular=0;
- if(s.kind==='hebrew'){for(const m of raw.matchAll(/<verse\b([^>]*)>[\s\S]*?<\/verse>/g)){const id=m[1].match(/osisID="([^"]+)"/)[1];const [,ch,v]=id.split('.');verses++;try{const rows=parseHebrewVerse('<osis>'+m[0]+'</osis>',s.id,+ch,+v);if(!rows)throw Error('Missing row');words+=rows.length;}catch{irregular++;}}}
+ if(s.kind==='hebrew'){for(const m of raw.matchAll(/<verse\b([^>]*)>[\s\S]*?<\/verse>/g)){const id=m[1].match(/osisID="([^"]+)"/)[1];const [,ch,v]=id.split('.');verses++;try{const rows=parseHebrewVerse('<osis>'+m[0]+'</osis>',s.id,+ch,+v);if(!rows)throw Error('Missing row');words+=rows.length;}catch{irregular++;const rendered=formatCorpusVerse({source:s,chapter:+ch,verse:+v,filter:''},'<osis>'+m[0]+'</osis>');expect(rendered.lines[0]).toContain('Irregular Hebrew token structure');expect(rendered.lines).toContain(m[0]);}}}
  else for(const l of raw.trim().split('\n').slice(1)){const [ch,v]=l.split(',');const row=parseGreekVerse('chapter,verse,text\n'+l,+ch,+v);expect(row).not.toBeNull();verses++;if(row.tokens===null)irregular++;else words+=row.tokens.length;}
  expect({verses,words,irregular}).toEqual({verses:record.verses,words:record.words,irregular:record.irregular});
 });

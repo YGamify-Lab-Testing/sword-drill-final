@@ -15,13 +15,17 @@ export function corpusRequest(input){
 }
 const attr=(s,k)=>s.match(new RegExp("(?:^|\\s)"+k+'="([^"]*)"'))?.[1]||"";
 const decode=s=>s.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'");
-export function parseHebrewVerse(xml,id,chapter,verse){
+export function getHebrewSourceBlock(xml,id,chapter,verse){
  if(typeof xml!=="string"||xml.length>6000000||!xml.includes("<osis")||!xml.trim().endsWith("</osis>"))throw Error("Invalid or truncated OSHB source.");
  const wanted=id+"."+chapter+"."+verse,blocks=[...xml.matchAll(/<verse\b([^>]*)>([\s\S]*?)<\/verse>/g)].filter(m=>attr(m[1],"osisID")===wanted);
- if(blocks.length!==1)return null;
+ return blocks.length===1?{raw:blocks[0][0],body:blocks[0][2]}:null;
+}
+export function parseHebrewVerse(xml,id,chapter,verse){
+ const block=getHebrewSourceBlock(xml,id,chapter,verse);
+ if(!block)return null;
  const result=[];
  // Preserve original code points, morpheme separators and separately marked qere/ketiv.
- const body=blocks[0][2],notes=[...body.matchAll(/<note\b[^>]*>[\s\S]*?<\/note>/g)].map(m=>m[0]);
+ const body=block.body,notes=[...body.matchAll(/<note\b[^>]*>[\s\S]*?<\/note>/g)].map(m=>m[0]);
  const read=(part,variant=false)=>{for(const w of part.matchAll(/<w\b([^>]*)>([\s\S]*?)<\/w>/g)){const form=w[2];if(/<[^>]+>/.test(form))throw Error("Unsupported embedded word markup; no parse inferred.");const lemma=attr(w[1],"lemma"),morph=attr(w[1],"morph"),wordId=attr(w[1],"id");if(!form||!lemma||!morph||!wordId)throw Error("Incomplete source token.");result.push({form:decode(form),lemma,morph,id:wordId,reading:variant?"variant note":attr(w[1],"type")==="x-ketiv"?"ketiv":"main text"});}};
  read(body.replace(/<note\b[^>]*>[\s\S]*?<\/note>/g,""));notes.forEach(n=>read(n,true));
  if(!result.length||new Set(result.map(r=>r.id)).size!==result.length)throw Error("No unique source tokens.");
@@ -51,7 +55,15 @@ export function formatCorpusVerse(req,raw){
  const s=req.source;const provenance=s.kind==="hebrew"?["Original work of the Open Scriptures Hebrew Bible available at https://github.com/openscriptures/morphhb","WLC text: public domain; lemma and morphology annotations: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source revision "+H,"Codes: https://hb.openscriptures.org/parsing/HebrewMorphologyCodes.html","Source-native Hebrew versification; may differ from English Bible numbering. Hebrew diacritics and source separators preserved. Variant-note tokens are separately labelled."]:["Robinson-Pierpont 2018 with 2023 adjustments, public-domain released source (unaccented parsed CSV). Revision "+G,"Source: https://github.com/byztxt/byzantine-majority-text","Parsing-code documentation: https://github.com/byztxt/robinson-documentation","This is an edited Greek text, not an individual manuscript transcription."];
  const title=s.book+" "+req.chapter+":"+req.verse+" — "+(s.kind==="hebrew"?"OSHB / WLC":"Robinson-Pierpont");
  let lines=[];
- if(s.kind==="hebrew"){const rows=parseHebrewVerse(raw,s.id,req.chapter,req.verse);if(!rows)lines=["Reference not uniquely present in this source. No reading inferred."];else{const f=req.filter.toLowerCase();const hits=rows.filter(r=>!f||r.form===req.filter||r.lemma.toLowerCase()===f||r.morph.toLowerCase()===f||(/^h\d+$/i.test(f)&&r.lemma.split("/").some(x=>x.split(" ")[0]===f.slice(1))));lines=hits.length?hits.map(r=>r.form+" — lemma "+r.lemma+" — "+r.morph+" ["+r.reading+"] (ID "+r.id+")"):["No exact matching source token."];}}
+ if(s.kind==="hebrew"){
+  const block=getHebrewSourceBlock(raw,s.id,req.chapter,req.verse);
+  if(!block)lines=["Reference not uniquely present in this source. No reading inferred."];
+  else{
+   let rows;
+   try{rows=parseHebrewVerse(raw,s.id,req.chapter,req.verse);}catch(e){lines=["Irregular Hebrew token structure; exact source XML follows without inferred grammatical parsing.",block.raw];}
+   if(rows){const f=req.filter.toLowerCase();const hits=rows.filter(r=>!f||r.form===req.filter||r.lemma.toLowerCase()===f||r.morph.toLowerCase()===f||(/^h\d+$/i.test(f)&&r.lemma.split("/").some(x=>x.split(" ")[0]===f.slice(1))));lines=hits.length?hits.map(r=>r.form+" — lemma "+r.lemma+" — "+r.morph+" ["+r.reading+"] (ID "+r.id+")"):["No exact matching source token."];}
+  }
+ }
  else{const r=parseGreekVerse(raw,req.chapter,req.verse);if(!r)lines=["Reference not uniquely present in this source."];else if(r.empty)lines=["The source edition contains an explicitly empty row at this reference. This is not a manuscript omission claim."];else if(r.tokens===null)lines=["Irregular source token structure; exact source row follows without inferred parsing.",r.raw];else{const f=req.filter.toLowerCase();const hits=r.tokens.filter(x=>!f||x.form===req.filter||x.strongs.some(n=>n.toLowerCase()===f)||x.morph.toLowerCase()===f);lines=hits.length?hits.map(x=>x.form+" — "+x.strongs.join("/")+" — "+x.morph):["No exact matching source token."];}}
  return {title,lines:[...lines,...provenance,s.url,"Source annotations are reproduced as data, not independently generated grammatical analyses."]};
 }
