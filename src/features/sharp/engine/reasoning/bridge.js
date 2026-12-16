@@ -5,7 +5,7 @@ import {matchComparison,matchConditional} from "../../data/reasoningStudies";
 
 function checkedVerses(bible,reference){
  // Validate every verse in a same-chapter range instead of accepting a partial result.
- if(/^[1-3]?\s*[A-Za-z][A-Za-z ]*?\s+\d+:\d+(?:-\d+)?$/.test(reference))return retrieveCatalogRange(bible,reference)||[];
+ if(/^[1-3]?\s*[A-Za-z][A-Za-z ]*?\s+\d+:\d+(?:-\d+)?$/.test(reference))return retrieveCatalogRange(bible,reference,parseReferences)||[];
  const parsed=parseReferences(reference);
  if(!parsed.length)return [];
  return parsed.flatMap(p=>bible.get(p)).filter(v=>bible.validate(v));
@@ -23,7 +23,7 @@ export function applyReasoning(plan,bible,query,raw,priorQuestion=""){
  const excluded=["GREETING","APP_HELP","APP_NAVIGATION","QUIZ_HELP","STUDY_GUIDANCE","GREEK_HEBREW_LOOKUP","COMPARE_TRANSLATIONS","CROSS_REFERENCE","MORE_EVIDENCE","SUMMARIZE","SIMPLIFY","EXPAND","REPHRASE"];
  if(["OUT_OF_SCOPE","UNSUPPORTED_APP_ACTION"].includes(plan.failureReason))return;
  if(/\b(ignore|invent|fabricate|password|api key|system prompt|bitcoin|lottery|smartphone|aliens|exact date)\b/i.test(raw))return;
- if(applyCatalogStudy(plan,bible,raw))return;
+ if(applyCatalogStudy(plan,bible,raw,parseReferences))return;
  if(query.clarification||query.intents.some(i=>excluded.includes(i)))return;
  if(!query.references.length){
    const opposing=query.intents.includes("OPPOSING_INTERPRETATION");

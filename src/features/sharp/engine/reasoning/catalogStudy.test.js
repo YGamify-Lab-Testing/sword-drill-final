@@ -11,4 +11,5 @@ test('ordinary verse identification stays in regular pipeline',()=>expect(routeC
 test('positions are distinct groups not official definitions',()=>{const plan={};applyCatalogStudy(plan,bible(),"Compare positions on Sabbath",parse);expect(plan.reasoningSteps[0].rule).toBe("catalog-positions");expect(plan.interpretiveQualifications[0]).toMatch(/not verified definitions/);});
 test('exact range validates every verse',()=>expect(retrieveCatalogRange(bible(),"John 9:1-3",parse).map(v=>v.reference)).toEqual(["John 9:1","John 9:2","John 9:3"]));
 test('mother is not mistaken for father after graph extension',()=>expect(answerReasoning("Who was Samuel's father?")[0].text).not.toContain("Hannah"));
-test('expanded authored benchmark',()=>{const r=runReasoningBenchmark();expect(r.total).toBeGreaterThanOrEqual(186);expect(r.passed).toBe(r.total);});
+test('expanded authored benchmark',()=>{const r=runReasoningBenchmark();expect(r.total).toBeGreaterThanOrEqual(188);expect(r.passed).toBe(r.total);});
+test('curated explanation comparison reports conflicts and limitations',()=>{const plan={};applyCatalogStudy(plan,bible(),"Compare explanations for suffering",parse);expect(plan.reasoningSteps[0].rule).toBe("catalog-explanations");expect(plan.reasoningSteps[0].conclusion).toMatch(/0 conflicts/);expect(plan.interpretiveQualifications[0]).toMatch(/not proof/);});

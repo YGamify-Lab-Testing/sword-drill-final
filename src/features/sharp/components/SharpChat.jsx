@@ -202,7 +202,7 @@ export default function SharpChat({
       <details className="sharp2-proof">
         <summary>Try a reasoning question</summary>
         <div className="sharp2-chips">
-          {["Identify Nathan","Compare positions on Sabbath","Investigate claim All suffering is punishment for personal sin","Evaluate argument: A -> B; A; therefore B"].map(q=><button key={q} disabled={!canAsk} onClick={()=>ask(q)}>{q}</button>)}
+          {["Identify Nathan","Compare positions on Sabbath","Investigate claim All suffering is punishment for personal sin","Compare explanations for suffering","Evaluate the suffering pattern","Evaluate argument: A -> B; A; therefore B"].map(q=><button key={q} disabled={!canAsk} onClick={()=>ask(q)}>{q}</button>)}
         </div>
       </details>
       <div className="sharp2-tools">
