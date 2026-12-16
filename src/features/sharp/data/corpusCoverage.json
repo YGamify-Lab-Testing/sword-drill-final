@@ -145,5 +145,68 @@
     "verses": 105,
     "words": 2127,
     "irregular": 1
+  },
+  {
+    "book": "Matthew",
+    "code": "MAT",
+    "verses": 1071,
+    "words": 18679,
+    "irregular": 3
+  },
+  {
+    "book": "Mark",
+    "code": "MAR",
+    "verses": 678,
+    "words": 11592,
+    "irregular": 1
+  },
+  {
+    "book": "Luke",
+    "code": "LUK",
+    "verses": 1151,
+    "words": 19878,
+    "irregular": 0
+  },
+  {
+    "book": "Acts",
+    "code": "ACT",
+    "verses": 1007,
+    "words": 18671,
+    "irregular": 0
+  },
+  {
+    "book": "Romans",
+    "code": "ROM",
+    "verses": 433,
+    "words": 7194,
+    "irregular": 1
+  },
+  {
+    "book": "1 Corinthians",
+    "code": "1CO",
+    "verses": 437,
+    "words": 6887,
+    "irregular": 2
+  },
+  {
+    "book": "2 Corinthians",
+    "code": "2CO",
+    "verses": 257,
+    "words": 4507,
+    "irregular": 0
+  },
+  {
+    "book": "Hebrews",
+    "code": "HEB",
+    "verses": 303,
+    "words": 4975,
+    "irregular": 1
+  },
+  {
+    "book": "Revelation",
+    "code": "REV",
+    "verses": 404,
+    "words": 9870,
+    "irregular": 1
   }
 ]
