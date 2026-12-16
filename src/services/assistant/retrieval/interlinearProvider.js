@@ -182,7 +182,7 @@ function findVerse(bookData, chapter, verse) {
  * @param {string} book - Book name
  * @param {number} chapter - Chapter number
  * @param {number} verse - Verse number
- * @returns {Promise<Object|null>} Interlinear verse object
+ * @returns {Promise<{reference:string,book:string,chapter:number,verse:number,language:string,words:Array<{original:string,english:string,strongs:string|null,wordOrder:number,sourceOrder?:number}>}|null>} Interlinear verse object
  */
 export async function getInterlinearVerse(book, chapter, verse) {
   const bookData = await loadBook(book);

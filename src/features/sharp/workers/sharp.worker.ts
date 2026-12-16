@@ -12,6 +12,18 @@ import { STUDY_DIAGNOSTICS } from "../adapters/knowledge";
 import { FACTS, CONTEXTS } from "../data/reasoningFacts";
 import { COMPARISONS, CONDITIONALS } from "../data/reasoningStudies";
 import { alignmentCount } from "../engine/reasoning/lexical";
+type InterlinearWord = { original: string; english: string; strongs: string | null; wordOrder: number; sourceOrder?: number };
+type InterlinearVerse = { reference: string; book: string; chapter: number; verse: number; language: string; words: InterlinearWord[] };
+function isInterlinearVerse(value: unknown): value is InterlinearVerse {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Partial<InterlinearVerse>;
+  return typeof v.reference === "string" && typeof v.book === "string" &&
+    typeof v.chapter === "number" && Number.isInteger(v.chapter) &&
+    typeof v.verse === "number" && Number.isInteger(v.verse) &&
+    typeof v.language === "string" && Array.isArray(v.words) && v.words.length > 0 &&
+    v.words.every(w => w && typeof w.original === "string" && typeof w.english === "string" &&
+      (w.strongs === null || typeof w.strongs === "string") && Number.isInteger(w.wordOrder));
+}
 let engine: SharpEngine | null = null;
 const send = (requestId: number, ok: boolean, data?: unknown, error?: string) =>
   globalThis.postMessage({ requestId, ok, data, error });
@@ -97,10 +109,12 @@ globalThis.onmessage = (event: MessageEvent) => {
         const parsed=parseReferences(input);if(parsed.length!==1||!parsed[0].verse||parsed[0].endChapter)throw Error("Invalid or unsupported verse.");
         const p=parsed[0],bible=engine.retrieval.bible,citations=bible.get(p).filter(v=>bible.validate(v));
         if(citations.length!==1)throw Error("Verse unavailable in the selected installed edition.");
-        const interlinear=await getInterlinearVerse(p.book,p.chapter,Number(p.verse));
-        if(!interlinear?.words?.length)throw Error("Interlinear source unavailable for this verse; no alignment was invented.");
+        const verseNumber=p.verse;
+        if(typeof verseNumber!=="number"||!Number.isInteger(verseNumber)||verseNumber<1)throw Error("Invalid verse number.");
+        const interlinear: unknown=await getInterlinearVerse(p.book,p.chapter,verseNumber);
+        if(!isInterlinearVerse(interlinear)||interlinear.chapter!==p.chapter||interlinear.verse!==verseNumber||interlinear.book!==p.book)throw Error("Interlinear source unavailable or mismatched for this verse; no alignment was invented.");
         const data={...interlinear,translation:bible.translation,source:"Bundled interlinear_bibledata dataset; original-language token links, not a manuscript collation",notes:"Tokens preserve source array order. Strong’s links are dataset annotations, not independent morphological verification or alignment to the selected English edition."};
-        if(action==="answer"){send(requestId,true,{id:"interlinear-"+Date.now(),text:data.reference+" · "+data.language+"\n"+data.words.map((w:any)=>w.original+" — "+(w.strongs||"unassigned")+" — "+w.english).join("\n")+"\n"+data.notes,citations,suggestions:["Explain "+data.reference],diagnostics:{localOnly:true}});}
+        if(action==="answer"){send(requestId,true,{id:"interlinear-"+Date.now(),text:data.reference+" · "+data.language+"\n"+data.words.map(w=>w.original+" — "+(w.strongs||"unassigned")+" — "+w.english).join("\n")+"\n"+data.notes,citations,suggestions:["Explain "+data.reference],diagnostics:{localOnly:true}});}
         else send(requestId,true,{interlinear:data});return;
       }
       if (action === "answer") {
