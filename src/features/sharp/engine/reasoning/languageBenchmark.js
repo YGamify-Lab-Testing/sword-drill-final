@@ -2,12 +2,12 @@ import {runReasoningBenchmark} from "./benchmark";
 import {rewriteNaturalQuestion} from "./naturalLanguage";
 import {resolveEntity,answerReasoning,mentionedPeople} from "./index";
 import {routeCatalogStudy,applyCatalogStudy} from "./catalogStudy";
-import {topicAlias,personAlias,vocabularyQuestion} from "./vocabulary";
+import {topicAlias} from "./vocabulary";
 import {ambiguousIdentity} from "./ambiguity";
 import {splitQuestions} from "./decomposition";
 import {evaluateEnglishArgument} from "./englishArgument";
 import {resolveFollowUp} from "../context/followUp";
-import {correctPersonSpelling,grammarQuestion} from "./spelling";
+import {correctPersonSpelling} from "./spelling";
 const graph=[
 ["Who fathered Samuel?","Elkanah","1 Samuel 1:19-20"],["Who gave birth to Samuel?","Hannah","1 Samuel 1:20"],["Who was the dad of Isaac?","Abraham","Genesis 21:3"],["Who was the mom of Manasseh?","Asenath","Genesis 41:50-51"],["Who did Moses marry?","Zipporah","Exodus 2:21"],["What children did Eli have?","Hophni","1 Samuel 1:3"],["Where did Jesus grow up?","Nazareth","Luke 4:16"],["What was Paul's birthplace?","Tarsus","Acts 22:3"],["Who took over after Felix?","Festus","Acts 24:27"],["What office did Ezra hold?","scribe","Ezra 7:6"],["Did Jesus descend from Abraham?","Matthew's genealogy","Matthew 1:1"],["Did Moses and Miriam share a parent?","Yes.","Numbers 26:59"],["Did Boaz marry Ruth?","Yes.","Ruth 4:13"],["Was Abraham Jacob's grandparent?","Yes.","Genesis 21:3"],["Was Jacob Abraham's grandchild?","Yes.","Genesis 21:3"],["Could you tell me who gave birth to Samuel?","Hannah","1 Samuel 1:20"],["Who did Abraham have as a spouse?","Sarah","Genesis 17:15"],["Which people were Samuel's parents?","Hannah","1 Samuel 1:20"],["Was Jesus descended from Abraham?","Matthew's genealogy","Matthew 1:1"],["Which relationship connects Peter and Andrew?","siblings","Matthew 4:18"]
 ];
