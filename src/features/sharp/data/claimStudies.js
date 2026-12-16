@@ -6,11 +6,39 @@ export const CLAIM_CASES=[
 ["Both genealogies explicitly identify Mary as their subject","Matthew 1:16; Luke 3:23","Luke 1:27","Distinguish explicit wording from proposed explanations."],
 ["All sacrifices are condemned","Leviticus 4:27-31; Exodus 29:38-42","Isaiah 1:11-17","Distinguish prescribed worship from corrupt worship."],
 ["The law annuls Abraham's promise","Galatians 3:17-18","Exodus 19:5-6","Distinguish the earlier promise from covenant conditions."],
-["Jesus never experienced human distress","Matthew 26:37-39; Hebrews 5:7","John 1:1-3","Divine status and human experience are distinct questions."]
+["Jesus never experienced human distress","Matthew 26:37-39; Hebrews 5:7","John 1:1-3","Divine status and human experience are distinct questions."],
+["Every wealthy person is righteous","Luke 16:19-31; James 5:1-6","Proverbs 10:22","Material prosperity is not a sufficient test of righteousness."],
+["Every poor person is unrighteous","Luke 21:1-4; James 2:5","Proverbs 10:4","Distinguish a wisdom observation from a universal moral assessment."],
+["Christians never face persecution","John 15:18-20; 2 Timothy 3:12","Psalm 91:1-4","Promises of protection do not erase explicit warnings of persecution."],
+["Temptation itself is always sin","Hebrews 4:15; James 1:14-15","Matthew 4:1","Distinguish encountering temptation from yielding to it."],
+["All anger is sinful","Ephesians 4:26-27; Mark 3:5","James 1:19-20","Distinguish anger from sinful response and uncontrolled human anger."],
+["Prayer guarantees every requested outcome","2 Corinthians 12:7-9; 1 John 5:14","John 14:13-14","Consider God's will and the context of the promises."],
+["Physical descent from Abraham guarantees righteousness","John 8:39-44; Romans 4:11-12","Genesis 17:7","Distinguish genealogical descent, covenant signs and faith."],
+["Women never prophesied in Scripture","Judges 4:4; Luke 2:36; Acts 21:9","1 Corinthians 14:34-35","The examples challenge the universal assertion; they do not independently settle every church-office question."],
+["Only Israelites ever worshipped the God of Israel","Ruth 1:16; Jonah 3:5-10","Deuteronomy 7:6","Distinguish Israel's covenant status from the response of people outside Israel."],
+["God never showed mercy to enemies","Jonah 3:10; Matthew 5:44-45","Nahum 1:2-3","Distinguish mercy from the denial of judgment."],
+["The Old Testament never speaks of resurrection","Daniel 12:2; Isaiah 26:19","Ecclesiastes 9:5","Consider genre and distinguish the state of the dead from a future resurrection."],
+["The New Testament never speaks of judgment","Acts 17:30-31; Revelation 20:12-13","John 3:17","Distinguish the purpose of Jesus' mission from final judgment."],
+["The apostles never disagreed","Acts 15:36-39; Galatians 2:11-14","Acts 4:32","Distinguish unity of mission from absence of disagreement."],
+["Every miracle establishes that the speaker is truthful","Deuteronomy 13:1-3; Matthew 24:24","John 20:30-31","Signs must be examined in connection with the speaker's message."],
+["Forgiveness means wrongdoing never occurred","2 Samuel 12:13-14; Luke 17:3-4","Psalm 103:12","Distinguish forgiveness from denial of wrongdoing or its consequences."],
+["The Bible teaches that human plans always succeed","James 4:13-16; Proverbs 19:21","Proverbs 16:3","Distinguish planning wisely from guaranteeing an outcome."],
+["Jesus never received worship","Matthew 14:33; Matthew 28:9","Matthew 4:10","Examine whom the narratives describe as receiving worship and the meaning of the relevant words."],
+["The Holy Spirit is never described as speaking","Acts 13:2; Acts 10:19-20","John 16:13","Narrative descriptions of speech are relevant; this alone does not settle a complete doctrine."],
+["Paul never entered a synagogue","Acts 13:14; Acts 17:1-2","Acts 18:5-6","Distinguish particular departures or disputes from his wider practice."],
+["God never addresses people outside Israel","Jonah 3:1-5; Genesis 20:3-7","Romans 3:1-2","Israel's entrusted oracles do not imply that God never addresses others."]
 ].map(([claim,challenge,context,limit],i)=>({id:i+1,claim,challenge:challenge.split('; '),context:context.split('; '),limit}));
 export const POSITION_STUDIES=[
 ["Godhead","Trinitarian reading","John 1:1; Matthew 28:19","Unitarian reading","John 17:3; 1 Corinthians 8:6","Compare person, essence and divine titles."],
 ["Salvation","Faith emphasis","Romans 3:28; Ephesians 2:8-9","Living faith emphasis","James 2:24; Romans 2:6-8","These emphases need not be mutually exclusive."],
 ["Covenant","Continuity emphasis","Matthew 5:17-19; Jeremiah 31:33","Discontinuity emphasis","Hebrews 8:13; Galatians 3:24-25","Specify which obligations are in question."],
-["Sabbath","Continuing observance","Exodus 20:8-11; Mark 2:27-28","Non-obligation reading","Colossians 2:16-17; Romans 14:5","Examine the scope of Paul's arguments."]
+["Sabbath","Continuing observance","Exodus 20:8-11; Mark 2:27-28","Non-obligation reading","Colossians 2:16-17; Romans 14:5","Examine the scope of Paul's arguments."],
+["Baptism","Baptism and repentance","Acts 2:38; Romans 6:3-4","Faith and salvation","Acts 16:30-33; Ephesians 2:8-9","Examine how baptism, repentance and faith relate without assuming they are contradictory."],
+["Resurrection","Bodily resurrection","Luke 24:39; 1 Corinthians 15:42-44","Transformation of the body","1 Corinthians 15:50-53; Philippians 3:21","A transformed body need not mean absence of bodily resurrection."],
+["Judgment","Judgment according to deeds","Romans 2:6-8; Revelation 20:12","Salvation as gift","Ephesians 2:8-10; Titus 3:5","Distinguish the basis of salvation and the role of deeds in judgment."],
+["Spiritual gifts","Gifts within the church","1 Corinthians 12:4-11; 1 Corinthians 14:1","Partial gifts and completion","1 Corinthians 13:8-12; Ephesians 4:11-13","The timing and scope of completion are disputed."],
+["Election","Divine initiative","Romans 9:15-16; Ephesians 1:4-5","Human response","Romans 10:9-13; Joshua 24:15","The texts address related questions of divine initiative and human response."],
+["Apostasy","Warnings against falling away","Hebrews 6:4-6; Hebrews 10:26-29","Assurance of preservation","John 10:27-29; Romans 8:38-39","Distinguish the warnings, their audience, and the conditions attached to assurance."],
+["Messianic kingdom","Present kingdom language","Luke 17:20-21; Colossians 1:13","Future kingdom expectation","Matthew 25:31-34; Revelation 11:15","Present and future dimensions are not necessarily mutually exclusive."],
+["Food laws","Torah distinctions","Leviticus 11:2-8; Deuteronomy 14:3-8","New Testament disputes over eating","Romans 14:1-4; Colossians 2:16-17","Specify the foods, audiences, and questions of ritual practice before drawing conclusions."]
 ].map(([topic,a,ar,b,br,limit])=>({topic,a,ar:ar.split('; '),b,br:br.split('; '),limit}));

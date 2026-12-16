@@ -1,0 +1,14 @@
+import {applyCatalogStudy,routeCatalogStudy,retrieveCatalogRange} from './catalogStudy';
+import {answerReasoning} from './index';
+import {runReasoningBenchmark} from './benchmark';
+const parse=ref=>{const m=ref.match(/^(.+) (\d+):(\d+)$/);return m?[{book:m[1],chapter:Number(m[2]),verse:Number(m[3])}]:[];};
+const bible=(missing="",invalid="")=>({get:p=>{const reference=p.book+" "+p.chapter+":"+p.verse;return reference===missing?[]:[{id:reference,reference,type:"scripture",text:"fixture",translation:"TEST"}];},validate:v=>v.reference!==invalid});
+test('identity uses both source groups and discloses limits',()=>{const plan={};expect(applyCatalogStudy(plan,bible(),"Identify Nathan",parse)).toBe(true);expect(plan.responseType).toBe("answer");expect(plan.supportingEvidence.some(v=>v.reference==="2 Samuel 5:14")).toBe(true);expect(plan.supportingEvidence.some(v=>v.reference==="2 Samuel 12:1")).toBe(true);expect(plan.reasoningSteps[0].rule).toBe("catalog-identity");expect(plan.interpretiveQualifications[0]).toMatch(/not by itself/);});
+test('one missing verse refuses an entire source range',()=>{const plan={};applyCatalogStudy(plan,bible("John 9:2"),"Investigate claim All suffering is punishment for personal sin",parse);expect(plan.responseType).toBe("limitation");expect(plan.primaryClaims).toEqual([]);expect(plan.supportingEvidence).toEqual([]);});
+test('failed verse validation refuses the range',()=>expect(retrieveCatalogRange(bible("","John 9:2"),"John 9:1-3",parse)).toBeNull());
+test('unknown explicit claims do not get a verdict',()=>{const plan={};expect(applyCatalogStudy(plan,bible(),"Investigate claim Mars is heaven",parse)).toBe(true);expect(plan.responseType).toBe("limitation");expect(plan.supportingEvidence).toEqual([]);});
+test('ordinary verse identification stays in regular pipeline',()=>expect(routeCatalogStudy("Identify the verse about faith")).toBeNull());
+test('positions are distinct groups not official definitions',()=>{const plan={};applyCatalogStudy(plan,bible(),"Compare positions on Sabbath",parse);expect(plan.reasoningSteps[0].rule).toBe("catalog-positions");expect(plan.interpretiveQualifications[0]).toMatch(/not verified definitions/);});
+test('exact range validates every verse',()=>expect(retrieveCatalogRange(bible(),"John 9:1-3",parse).map(v=>v.reference)).toEqual(["John 9:1","John 9:2","John 9:3"]));
+test('mother is not mistaken for father after graph extension',()=>expect(answerReasoning("Who was Samuel's father?")[0].text).not.toContain("Hannah"));
+test('expanded authored benchmark',()=>{const r=runReasoningBenchmark();expect(r.total).toBeGreaterThanOrEqual(186);expect(r.passed).toBe(r.total);});

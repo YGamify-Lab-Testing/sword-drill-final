@@ -1,4 +1,6 @@
 import {answerReasoning} from './index';
+import {D_REL,D_STUDY,D_CATALOG} from './phase12dBenchmark';
+import {routeCatalogStudy} from './catalogStudy';
 import {matchComparison,matchConditional} from '../../data/reasoningStudies';
 // Independently written expectations, not generated from the graph.
 export const BENCHMARK=[
@@ -50,9 +52,11 @@ export const STUDY_BENCHMARK=[
 ['comparison','What is the exact date of the end of the world?',null,null],
 ['conditional','What if I buy a lottery ticket?',null,null]
 ];
-BENCHMARK.push(...HISTORY_BENCHMARK);
+BENCHMARK.push(...HISTORY_BENCHMARK,...D_REL);
+STUDY_BENCHMARK.push(...D_STUDY);
 export function runReasoningBenchmark(run=answerReasoning){
  const results=BENCHMARK.map(([question,expected,reference])=>{const answer=run(question)?.[0];const supported=Boolean(answer?.facts?.length);const pass=expected===null?!supported:supported&&answer.text.toLowerCase().includes(expected.toLowerCase())&&answer.facts.some(f=>[f.reference,...(f.extraReferences||[])].includes(reference));return {question,pass,expected:expected===null?'No supported conclusion':expected,reference,actual:answer?.text||'No matched rule'};});
  for(const [kind,question,expected,reference] of STUDY_BENCHMARK){const a=(kind==='comparison'?matchComparison:matchConditional)(question);const refs=a?.refs||a?.parts?.flatMap(p=>p.refs)||[];results.push({question,pass:expected===null?!a:a?.id===expected&&refs.includes(reference),expected:expected||'No matched study',reference,actual:a?.id||'No matched study'});}
- return {passed:results.filter(r=>r.pass).length,total:results.length,results,kind:'authored relationship and study-routing questions; not full conversational or Bible-pack validation'};
+ for(const [question,kind,expected,reference] of D_CATALOG){const a=routeCatalogStudy(question),r=a?.row,actual=r?.claim||r?.name||r?.topic||null;const refs=r?[...(r.challenge||[]),...(r.context||[]),...(r.ar||[]),...(r.br||[])]:[];results.push({question,pass:(a?.kind||null)===kind&&actual===expected&&(!reference||refs.includes(reference)),expected:expected||'No matched record',reference,actual:actual||'No matched record'});}
+ return {passed:results.filter(r=>r.pass).length,total:results.length,results,kind:'authored relationship, study-routing and catalog-routing questions; not full conversational or Bible-pack validation'};
 }

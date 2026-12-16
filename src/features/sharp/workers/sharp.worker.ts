@@ -2,6 +2,7 @@ import { SharpEngine } from "../engine";
 import {ARCHAEOLOGY,TEXTUAL_STUDIES,findHistoricalStudy} from "../data/historicalIntelligence";
 import {loadGenealogyCatalog,lookupGenealogy} from "../engine/genealogyCatalog";
 import {runReasoningBenchmark} from "../engine/reasoning/benchmark";
+import {evaluateArgument} from "../engine/reasoning/formalLogic";
 import {getInterlinearVerse} from "../../../services/assistant/retrieval/interlinearProvider";
 import { researchGraph } from "../engine/researchGraph";
 import { parseReferences, CANON } from "../engine/retrieval/references";
@@ -11,6 +12,8 @@ import { makeLexicon } from "../adapters/lexicon";
 import { STUDY_DIAGNOSTICS } from "../adapters/knowledge";
 import { FACTS, CONTEXTS } from "../data/reasoningFacts";
 import { COMPARISONS, CONDITIONALS } from "../data/reasoningStudies";
+import { CLAIM_CASES, POSITION_STUDIES } from "../data/claimStudies";
+import { IDENTITIES } from "../data/identityStudies";
 import { alignmentCount } from "../engine/reasoning/lexical";
 type InterlinearWord = { original: string; english: string; strongs: string | null; wordOrder: number; sourceOrder?: number };
 type InterlinearVerse = { reference: string; book: string; chapter: number; verse: number; language: string; words: InterlinearWord[] };
@@ -40,7 +43,7 @@ globalThis.onmessage = (event: MessageEvent) => {
           })),
         );
         send(requestId, true, { translations, diagnostics: [
-          "SHARP 3.0 local reasoning pack: "+FACTS.length+" source-linked fact records, "+CONTEXTS.length+" passage contexts, "+COMPARISONS.length+" comparison studies, "+CONDITIONALS.length+" conditional studies and "+alignmentCount+" selected lexical alignments.",
+          "SHARP 3.0 local reasoning pack: "+FACTS.length+" source-linked fact records, "+CONTEXTS.length+" passage contexts, "+COMPARISONS.length+" comparison studies, "+CONDITIONALS.length+" conditional studies, "+CLAIM_CASES.length+" claim investigations, "+POSITION_STUDIES.length+" competing-reading studies, "+IDENTITIES.length+" identity comparisons and "+alignmentCount+" selected lexical alignments.",
           ...STUDY_DIAGNOSTICS
         ] });
         return;
@@ -116,6 +119,20 @@ globalThis.onmessage = (event: MessageEvent) => {
         const data={...interlinear,translation:bible.translation,source:"Bundled interlinear_bibledata dataset; original-language token links, not a manuscript collation",notes:"Tokens preserve source array order. Strong’s links are dataset annotations, not independent morphological verification or alignment to the selected English edition."};
         if(action==="answer"){send(requestId,true,{id:"interlinear-"+Date.now(),text:data.reference+" · "+data.language+"\n"+data.words.map(w=>w.original+" — "+(w.strongs||"unassigned")+" — "+w.english).join("\n")+"\n"+data.notes,citations,suggestions:["Explain "+data.reference],diagnostics:{localOnly:true}});}
         else send(requestId,true,{interlinear:data});return;
+      }
+      if(action==="answer"){
+        const question=String(payload.question||"").trim();
+        if(/^evaluate argument:/i.test(question)){
+          const match=question.match(/^evaluate argument:\s*(.+?)\s*;\s*therefore\s+(.+)$/is);
+          const suggestion="Evaluate argument: A -> B; A; therefore B";
+          let answer:string;
+          try{
+            if(!match||question.length>1000)throw Error("Format: "+suggestion);
+            const result=evaluateArgument(match[1].split(";").map(s=>s.trim()).join("\n"),match[2].trim());
+            answer=[result.status+".",result.models+" consistent assignments; "+result.negative+" countermodels.",result.counterexample?"Countermodel: "+JSON.stringify(result.counterexample):"",result.qualification].filter(Boolean).join("\n\n");
+          }catch(error){answer=error instanceof Error?error.message:"Invalid argument.";}
+          send(requestId,true,{id:"logic-"+Date.now(),text:answer,citations:[],suggestions:[suggestion,"Investigate claim All suffering is punishment for personal sin"],diagnostics:{localOnly:true}});return;
+        }
       }
       if (action === "answer") {
         send(

@@ -199,6 +199,12 @@ export default function SharpChat({
       </div>
       <details className="sharp2-proof"><summary>Research Intelligence tools</summary><ResearchIntelligencePanel edition={translation} disabled={ready?.translation!==translation||busy} onValidate={references=>request("validateCitations",{references})} onReference={reference=>onOpenScripture?.({reference,translation})} onNavigate={onNavigate}/></details>
       <details className="sharp2-proof"><summary>Knowledge Graph explorer</summary><SharpKnowledgeGraph bloodlinesUnlocked={Boolean(userData.unlockables?.bloodlines)} request={request} edition={translation} disabled={ready?.translation!==translation||busy} onReference={reference=>onOpenScripture?.({reference,translation})}/></details>
+      <details className="sharp2-proof">
+        <summary>Try a reasoning question</summary>
+        <div className="sharp2-chips">
+          {["Identify Nathan","Compare positions on Sabbath","Investigate claim All suffering is punishment for personal sin","Evaluate argument: A -> B; A; therefore B"].map(q=><button key={q} disabled={!canAsk} onClick={()=>ask(q)}>{q}</button>)}
+        </div>
+      </details>
       <div className="sharp2-tools">
         <label>
           Bible edition
