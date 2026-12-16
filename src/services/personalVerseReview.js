@@ -57,3 +57,32 @@ export function choosePersonalReviewVerse(verses, progress = {}, now = Date.now(
   }
   return [...rows].sort((a,b) => a.review.nextReviewAt - b.review.nextReviewAt)[0].verse;
 }
+
+
+// Daily queue is computed from saved verses, not group memberships, so shared
+// scriptures appear once per translation. Misses become due again after 10 min.
+export const DAILY_REVIEW_SCOPE = 'daily-review';
+export function getDailyReviewQueue(verses = [], progress = {}, now = Date.now()) {
+  const valid = verses.filter(v => v.reference && typeof v.text === 'string' && v.text.trim());
+  const { rows } = getPersonalReviewStats(valid, progress, now);
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const reviewedToday = rows.filter(row => row.review.lastReviewAt >= start.getTime() && row.review.lastReviewAt <= now);
+  const dueRows = rows.filter(row => row.due).sort((a, b) =>
+    Number(b.weak) - Number(a.weak) ||
+    (a.review.nextReviewAt || 0) - (b.review.nextReviewAt || 0) ||
+    a.verse.reference.localeCompare(b.verse.reference));
+  const cleared = reviewedToday.filter(row => !row.due).length;
+  const next = rows.filter(row => !row.due).map(row => row.review.nextReviewAt);
+  return {
+    dueVerses: dueRows.map(row => row.verse),
+    due: dueRows.length,
+    weakDue: dueRows.filter(row => row.weak).length,
+    newDue: dueRows.filter(row => !row.review.attempts).length,
+    reviewedToday: reviewedToday.length,
+    cleared,
+    total: cleared + dueRows.length,
+    percent: cleared + dueRows.length ? Math.round(100 * cleared / (cleared + dueRows.length)) : 0,
+    nextReviewAt: next.length ? Math.min(...next) : null
+  };
+}
