@@ -411,5 +411,19 @@
     "verses": 719,
     "words": 12354,
     "irregular": 0
+  },
+  {
+    "book": "1 Chronicles",
+    "code": "1Chr",
+    "verses": 943,
+    "words": 10790,
+    "irregular": 0
+  },
+  {
+    "book": "2 Chronicles",
+    "code": "2Chr",
+    "verses": 822,
+    "words": 13354,
+    "irregular": 0
   }
 ]
