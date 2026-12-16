@@ -5,6 +5,7 @@ import { getKjvStrongsChapter } from '../services/kjvStrongsProvider';
 import { ESV_TRANSLATION, getEsvChapter, searchEsv } from '../services/esvApiService';
 import AddVerseConfirmation from './AddVerseConfirmation';
 import {makeStudyPassage,passageKey} from '../services/passageStudy';
+import {localBibleBookUrl} from '../services/localBibleProvider';
 import { saveVocabulary, readVocabulary } from '../services/languageVocabulary';
 
 export const parseBibleReference = (reference, bibleBooks) => {
@@ -389,7 +390,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
       // Load from local Bible files using the validated translation
       // Files are named by book name (e.g., Genesis.json)
       // Using process.env.PUBLIC_URL to ensure correct path in all environments
-      const url = `${process.env.PUBLIC_URL}/bible/${activeTranslation.toLowerCase()}/${book.name}.json`;
+      const url = localBibleBookUrl(activeTranslation,book.name);
       console.log('Fetching:', url);
 
       const response = await fetch(url);
@@ -469,7 +470,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
         finish();
         return;
       }
-      const url = `${process.env.PUBLIC_URL}/bible/${translation.toLowerCase()}/${book.name}.json`;
+      const url = localBibleBookUrl(translation,book.name);
       console.log('Fetching secondary translation:', url);
 
       const response = await fetch(url);
@@ -713,7 +714,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
           }
           continue;
         }
-        const url = `${process.env.PUBLIC_URL}/bible/${activeTranslation.toLowerCase()}/${book.name}.json`;
+        const url = localBibleBookUrl(activeTranslation,book.name);
 
         try {
           const response = await fetch(url);
@@ -966,9 +967,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
                 <label className="block text-slate-300 text-xs font-semibold mb-1">
                   Translation
                 </label>
-                <div className="w-full px-3 py-2 bg-slate-700 text-slate-200 border border-slate-600 rounded-lg text-sm">
-                  ESV only via Crossway API
-                </div>
+                <select value={secondaryTranslation} onChange={e=>handleSecondaryTranslationChange(e.target.value)} className="w-full px-3 py-2 bg-slate-700 text-slate-200 border border-slate-600 rounded-lg text-sm">{['ESV','KJV','ASV','WEB','YLT'].map(t=><option key={t} value={t}>{t}</option>)}</select>
               </div>
             )}
 
