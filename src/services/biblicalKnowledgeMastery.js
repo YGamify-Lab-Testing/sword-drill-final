@@ -1,3 +1,4 @@
+import {recordAdvanced,mergeAdvanced} from './advancedAssessment';
 import {updateAssessment,mergeAssessment} from './biblicalAssessment';
 import {KNOWLEDGE_STUDIES,DOMAINS} from '../data/biblicalKnowledgeStudies';
 const EXAM_DOMAINS=['all',...DOMAINS,'comprehensive','timeline','genealogy','manuscripts','geography'];
@@ -31,6 +32,10 @@ export function buildKnowledgeSession(mode,progress={},domain='all',length=10,no
 export function updateKnowledgeProgress(progress={},op){
  if(typeof op.attemptId!=='string'||!op.attemptId||!Number.isFinite(op.at)||op.at<=0||(progress.recentIds||[]).includes(op.attemptId))return progress;
  const recentIds=[...(progress.recentIds||[]),op.attemptId].slice(-160);
+ if(op.type==='advancedAssessment'){
+ const previous=progress.advancedAssessment||{};const advancedAssessment=recordAdvanced(previous,op);if(advancedAssessment===previous)return progress;
+ return {...progress,recentIds,advancedAssessment};
+ }
  if(op.type==='assessment'){
  const previous=progress.assessment||{};const assessment=updateAssessment(previous,op);if(assessment===previous)return progress;
  if(!assessment.history?.length)return progress;
@@ -52,5 +57,5 @@ export function mergeKnowledgeProgress(a={},b={}){
  const items={...a.items},exams={...a.exams};
  for(const [id,r] of Object.entries(b.items||{})){if(!ids.has(id))continue;const old=items[id];if(!old){items[id]=r;continue;}const latest=(old.lastAt||0)>=(r.lastAt||0)?old:r,skills={...old.skills};for(const k of SKILLS){const v=r.skills?.[k];if(v)skills[k]={attempts:Math.max(skills[k]?.attempts||0,v.attempts||0),correct:Math.max(skills[k]?.correct||0,v.correct||0)};}items[id]={...latest,attempts:Math.max(old.attempts||0,r.attempts||0),correct:Math.max(old.correct||0,r.correct||0),skills};}
  for(const [domain,r] of Object.entries(b.exams||{})){if(!EXAM_DOMAINS.includes(domain))continue;const old=exams[domain]||{},latest=(old.lastAt||0)>=(r.lastAt||0)?old:r;exams[domain]={...latest,attempts:Math.max(old.attempts||0,r.attempts||0),best:Math.max(old.best||0,r.best||0)};}
- return {items,exams,assessment:mergeAssessment(a.assessment||{},b.assessment||{}),recentIds:[...new Set([...(a.recentIds||[]),...(b.recentIds||[])])].slice(-160)};
+ return {items,exams,assessment:mergeAssessment(a.assessment||{},b.assessment||{}),advancedAssessment:mergeAdvanced(a.advancedAssessment||{},b.advancedAssessment||{}),recentIds:[...new Set([...(a.recentIds||[]),...(b.recentIds||[])])].slice(-160)};
 }

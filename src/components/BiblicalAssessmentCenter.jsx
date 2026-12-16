@@ -1,11 +1,13 @@
 import React,{useState,useRef} from 'react';
+import AdvancedAssessmentCenter from './AdvancedAssessmentCenter';
 import {ASSESSMENT_VERSION,DOMAINS} from '../data/biblicalAssessmentQuestions';
 import {buildAssessment,scoreAssessment,assessmentProfile} from '../services/biblicalAssessment';
 import {readerReference} from '../services/encyclopedia';
 const btn='min-h-[44px] rounded-lg bg-slate-700 px-3 py-2 text-sm font-semibold disabled:opacity-50';
 const uid=()=>window.crypto?.randomUUID?.()||'assessment-'+Date.now()+'-'+Math.random().toString(36).slice(2);
-export default function BiblicalAssessmentCenter({progress={},onRecord,onReference,onNavigate,syncStatus}){
+export default function BiblicalAssessmentCenter({progress={},advancedProgress={},onRecord,onReference,onNavigate,syncStatus}){
  const [session,setSession]=useState(null),[index,setIndex]=useState(0),[selected,setSelected]=useState(''),[answers,setAnswers]=useState([]),[done,setDone]=useState(false),[notice,setNotice]=useState('');
+ const [advanced,setAdvanced]=useState(true);
  const guard=useRef(false),profile=assessmentProfile(progress);
  const start=domain=>{setSession({id:uid(),domain,questions:buildAssessment(domain)});setIndex(0);setSelected('');setAnswers([]);setDone(false);setNotice('');guard.current=false;};
  const q=session?.questions[index],result=done&&session?scoreAssessment(answers,session.domain):null;
@@ -13,10 +15,11 @@ export default function BiblicalAssessmentCenter({progress={},onRecord,onReferen
  const exit=()=>{if(!done&&!window.confirm('Exit the assessment? Incomplete attempts are not scored or saved.'))return;setSession(null);setNotice('');};
  const refs=qs=><div className="flex flex-wrap gap-2">{qs.refs.map(r=>{const ref=readerReference(r);return <button key={r} disabled={!ref} className={btn} onClick={()=>ref&&onReference(ref)}>{r}</button>;})}</div>;
  const label=id=>DOMAINS.find(d=>d.id===id)?.label||id;
+ if(advanced)return <AdvancedAssessmentCenter progress={advancedProgress} legacyIndex={profile.index} onLegacy={()=>setAdvanced(false)} onRecord={onRecord} onReference={onReference} onNavigate={onNavigate} syncStatus={syncStatus}/>;
  return <section className="rounded-xl border border-cyan-700 bg-slate-900/70 p-3 space-y-4">
  <header><h2 className="text-xl font-bold text-cyan-300">Biblical Intelligence Assessment Center</h2><p className="text-sm text-slate-300">Biblical Knowledge Index (BKI) · Internal formative assessment, not an IQ score, accredited credential, or measure of faith.</p></header>
  {notice&&<p role="status" className="text-amber-300 text-sm">{notice}</p>}
- {!session&&<>
+ {!session&&<><button className={btn+' w-full'} onClick={()=>setAdvanced(true)}>Open advanced assessment (BKI v2)</button>
  <div className="rounded-lg bg-slate-800 p-4 space-y-2"><p className="text-sm text-slate-300">Latest comprehensive BKI</p><p className="text-4xl font-bold text-cyan-300">{profile.index===null?'—':profile.index+'/100'}</p><p className="text-xs">{profile.full?new Date(profile.full.at).toLocaleDateString()+' · '+profile.full.correct+'/'+profile.full.total+' correct':'Complete all eight domains in one assessment to establish your index.'}</p><p className="text-xs text-slate-400">Domain coverage: {profile.coverage}/8 · Sync: {syncStatus||'local'}</p><button className={btn+' w-full bg-cyan-700'} onClick={()=>start('all')}>Start 32-question comprehensive assessment</button></div>
  <p className="text-xs text-slate-400">Eight equally weighted domains, four questions each. Latest full score only; separate domain retests do not change the BKI. Scores reflect this small recognition-based question bank, not comprehensive language proficiency or verbatim recall. Repeated questions can improve familiarity. Untested is not zero. Results older than 90 days are flagged for refresh.</p>
  <h3 className="font-bold">Discipline profile</h3>

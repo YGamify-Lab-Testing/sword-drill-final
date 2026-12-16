@@ -1,3 +1,4 @@
+import {advancedProfile} from './advancedAssessment';
 import {assessmentProfile} from './biblicalAssessment';
 import {knowledgeStats} from './biblicalKnowledgeMastery';
 import {masteryStats as prophecyStats} from './prophecyMastery';
@@ -85,6 +86,9 @@ export function learningRecommendations(data={},now=Date.now(),languageMastery={
  if(tasks.length)out.push({title:tasks.length+' study assignment'+(tasks.length===1?'':'s')+' due',detail:'Open your private study planner',workspaceTab:'groups'});
  const knowledge=knowledgeStats(data.personalKnowledgeProgress||{},now);
  if(knowledge.due)out.push({title:knowledge.attempts?'Review biblical knowledge':'Begin Biblical Knowledge Mastery',detail:knowledge.due+' studies due or not yet practiced',workspaceTab:'knowledge-mastery'});
+ const advanced=advancedProfile(data.personalKnowledgeProgress?.advancedAssessment||{},now);
+ if(!advanced.full)out.push({title:'Establish your advanced BKI v2',detail:'Balanced benchmark across eight disciplines',workspaceTab:'biblical-assessment'});
+ else if(advanced.priority.length){const gap=advanced.priority[0];out.push({title:'Advanced study: '+gap.label,detail:gap.score===null?'Take an adaptive diagnostic':gap.due+' previously assessed concepts due for refresh',workspaceTab:'biblical-assessment'});}
  const assessment=assessmentProfile(data.personalKnowledgeProgress?.assessment||{},now);
  if(!assessment.full)out.push({title:'Establish your Biblical Knowledge Index',detail:assessment.coverage+'/8 domains assessed; take the comprehensive diagnostic',workspaceTab:'biblical-assessment'});
  else if(assessment.recommendations.length){const gap=assessment.recommendations[0];out.push({title:'Review '+gap.label,detail:gap.score===null?'Take a diagnostic':gap.stale?'Refresh your diagnostic':'Latest diagnostic '+gap.score+'%',workspaceTab:'biblical-assessment'});}
