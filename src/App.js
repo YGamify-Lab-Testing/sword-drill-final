@@ -145,6 +145,8 @@ import StreakRedemptionOffer from './components/StreakRedemptionOffer';
 import CourseWithFocus from './components/CourseWithFocus';
 import { FocusProvider } from './contexts/FocusContext';
 import AcademyAbout from './components/AcademyAbout';
+import AcademyWorkspace from './components/AcademyWorkspace';
+import {admissionBlock} from './services/academyWorkspace';
 import CORE from "./core/core/index.js";
 
 const {
@@ -826,6 +828,7 @@ const saveProgressToLocalStorage = (progress) => {
     delete payload.personalStudyPassages;
     delete payload.personalPassageProgress;
     delete payload.personalRecitationProgress;
+    delete payload.personalWorkspaceItems;
 
     localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(payload));
   } catch (error) {
@@ -3023,6 +3026,8 @@ const getQuizCooldownMs = (quizType) => {
 
   // Handle course access with admission payment
   const handleCourseAccess = (courseId) => {
+    const prerequisite=admissionBlock(courseId,userData);
+    if(prerequisite){showToast(prerequisite,'error');return;}
     const course = COURSE_ADMISSION[courseId];
   if (!course) {
     setCurrentView(courseId);
@@ -10251,6 +10256,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
                     {showCoursesDropdown && (
                       <div className="ml-4 mt-1 space-y-2 border-l-2 border-amber-500/30 pl-2">
+                        <button type="button" onClick={()=>{setCurrentView('academy-workspace');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-cyan-600 bg-cyan-900/30 text-cyan-200 font-semibold">Learning Workspace · Transcript, research & groups</button>
                         {/* About Academy */}
                         <button
                           onClick={() => {
@@ -10288,7 +10294,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                                   Biblical Languages
                                 </div>
                                 <div className="space-y-1">
-                                  {['greek-course', 'hebrew-course', 'paleo-hebrew-course', 'aramaic-course', 'amharic-course'].map(courseId => {
+                                  {['greek-i-course','hebrew-i-course','greek-ii-course','hebrew-ii-course','greek-course', 'hebrew-course', 'paleo-hebrew-course', 'aramaic-course', 'amharic-course'].map(courseId => {
                                     const course = COURSE_ADMISSION[courseId];
                                     const isUnlocked = userData.unlockables?.[`course_${courseId}`];
                                     return (
@@ -10318,7 +10324,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                                   Biblical Studies
                                 </div>
                                 <div className="space-y-1">
-                                  {['demonology-course', 'mosaic-law-course', 'feast-days-course', 'second-temple-judaism-course', 'pneumatology-course', 'christology-course', 'biblical-hermeneutics-course', 'biblical-exegetical-methods-course', 'philosophy-associate-course', 'argumentation-course', 'eschatology-course'].map(courseId => {
+                                  {['biblical-hermeneutics-course','biblical-exegetical-methods-course','old-testament-survey-course','new-testament-survey-course','second-temple-judaism-course','biblical-archaeology-associate-course','textual-transmission-course','mosaic-law-course','christology-course','pneumatology-course','demonology-course','biblical-ethics-course','philosophy-associate-course','argumentation-course','eschatology-course','feast-days-course','capstone-course'].map(courseId => {
                                     const course = COURSE_ADMISSION[courseId];
                                     const isUnlocked = userData.unlockables?.[`course_${courseId}`];
                                     return (
@@ -10397,7 +10403,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                                   Advanced Biblical Studies
                                 </div>
                                 <div className="space-y-1">
-                                  {['hermeneutics-course', 'textual-criticism-course', 'biblical-canon-course', 'apologetics-course', 'biblical-archaeology-course', 'world-religions-course'].map(courseId => {
+                                  {['hermeneutics-course', 'textual-criticism-course', 'biblical-canon-course', 'apologetics-course', 'biblical-archaeology-course', 'world-religions-course','diploma-capstone-course'].map(courseId => {
                                     const course = COURSE_ADMISSION[courseId];
                                     const isUnlocked = userData.unlockables?.[`course_${courseId}`];
                                     return (
@@ -10736,8 +10742,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         {currentView === 'smith-dictionary' && <SmithDictionaryView />}
         {currentView === 'learning-plan' && <LearningPlansView />}
         {currentView === 'bible-study-plans' && <BibleStudyPlansView />}
+        {currentView === 'academy-workspace' && <AcademyWorkspace key={personalBankSync.scope} userData={userData} syncStatus={personalBankSync.status} onUpdate={updatePersonalBank} onCourse={handleCourseAccess} onNavigate={view=>{setCurrentView(view);setShowMenu(false);}} onReference={ref=>{setPendingReference(ref);setSharpReaderTranslation(null);setCurrentView('bible-reader');}} onBack={()=>setCurrentView('home')} />}
         {currentView === 'academy-about' && (
-          <AcademyAbout onBack={() => setCurrentView('home')} />
+          <AcademyAbout onBack={() => setCurrentView('academy-workspace')} />
         )}
         {currentView === 'bible-reader' && (
           <div className="space-y-4">
