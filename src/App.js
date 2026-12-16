@@ -826,6 +826,7 @@ const saveProgressToLocalStorage = (progress) => {
     delete payload.personalBankSync;
     delete payload.personalStudyPassages;
     delete payload.personalPassageProgress;
+    delete payload.personalRecitationProgress;
 
     localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(payload));
   } catch (error) {
@@ -12462,6 +12463,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             onImportLocalBank={personalBankSync.importLocal}
             openStudyInitially={openStudyInitially}
             onPassageReview={op=>personalBankSync.recordPassageReview(op,personalBankSync.scope)}
+            onRecitationReview={op=>personalBankSync.recordRecitation(op,personalBankSync.scope)}
             onOpenReader={()=>{setOpenStudyInitially(false);setPendingReference(null);setCurrentView('bible-reader');}}
             dailyReviewMode={dailyReviewMode}
             onContinueDailyReview={() => dailyReviewMode === 'verse-detective'
