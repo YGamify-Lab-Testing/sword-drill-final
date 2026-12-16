@@ -4,6 +4,7 @@ import { ArrowLeft, BookOpen, Trash2, Sparkles, Filter, Folder, Plus, Pencil, Ch
 import { personalVerseKey, getPersonalReviewStats, getDailyReviewQueue, DAILY_REVIEW_SCOPE } from '../services/personalVerseReview';
 import PersonalMasteryAnalytics from './PersonalMasteryAnalytics';
 import ScriptureStudyMode from './ScriptureStudyMode';
+import RecitationCenter from './RecitationCenter';
 export { personalVerseKey };
 
 // null means the entire bank; an unknown or deleted group must never fall back to all verses.
@@ -22,7 +23,7 @@ export const getPersonalQuizVerses = (userData, groupId = null) => {
   return verses.filter(verse => keys.has(personalVerseKey(verse)));
 };
 
-const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonalQuiz, dailyReviewMode, onContinueDailyReview, bankSyncStatus = 'local', bankStorageIssue, canImportLocalBank, onImportLocalBank, onPassageReview, onOpenReader, openStudyInitially }) => {
+const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonalQuiz, dailyReviewMode, onContinueDailyReview, bankSyncStatus = 'local', bankStorageIssue, canImportLocalBank, onImportLocalBank, onPassageReview, onOpenReader, openStudyInitially, onRecitationReview }) => {
   const [filterBook, setFilterBook] = useState('');
   const [reviewFilter, setReviewFilter] = useState('all');
   const [reviewNow, setReviewNow] = useState(Date.now);
@@ -177,6 +178,8 @@ const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonal
         </section>
 
         <ScriptureStudyMode userData={userData} onUpdateUserData={onUpdateUserData} onPassageReview={onPassageReview} onOpenReader={onOpenReader} initiallyExpanded={openStudyInitially} />
+
+        <RecitationCenter userData={userData} onSave={onRecitationReview} />
 
         <PersonalMasteryAnalytics verses={personalVerses} progress={reviewProgress} now={reviewNow} />
 
