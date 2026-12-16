@@ -88,7 +88,7 @@ import WalkthroughTutorial from './components/WalkthroughTutorial';
 import HebrewCalendarModal from './components/HebrewCalendarModal';
 import ActivityCalendarModal from './components/ActivityCalendarModal';
 import BibleReader from './components/BibleReader';
-import PersonalVerseBank from './components/PersonalVerseBank';
+import PersonalVerseBank, { getPersonalQuizVerses } from './components/PersonalVerseBank';
 import LoadingScreen from './components/LoadingScreen';
 import BibleTrivia from './components/BibleTrivia';
 import ChurchHistoryCourse from './components/ChurchHistoryCourse';
@@ -1735,6 +1735,7 @@ const SwordDrillApp = () => {
   const [showBibleReader, setShowBibleReader] = useState(false);
   const [showCurrencyInfo, setShowCurrencyInfo] = useState(null); // Track which currency info modal to show (points, manna, talents, keys, scrolls)
   const [showPersonalQuizModal, setShowPersonalQuizModal] = useState(false);
+  const [personalQuizGroupId, setPersonalQuizGroupId] = useState(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [hasHydratedProgress, setHasHydratedProgress] = useState(false);
   const [bibleStudyPlans, setBibleStudyPlans] = useState([]);
@@ -3595,7 +3596,7 @@ const pickCuratedReference = (quizType, userData, usePersonalVerses = false) => 
     showToast(`Talents Collected!\n\n+${talentsEarned} Talents\nGrowth: +${growth} from ${growthRatePct}% weekly returns`, 'success');
   };
 
-  const startQuiz = async (type, usePersonalVerses = false) => {
+  const startQuiz = async (type, usePersonalVerses = false, groupId = null) => {
     // Check daily quiz limit (skip for personal verses - they're practice and award minimal points)
     if (!usePersonalVerses && !canTakeQuiz(type)) {
       const remaining = getRemainingQuizzes(type);
@@ -3612,8 +3613,19 @@ const pickCuratedReference = (quizType, userData, usePersonalVerses = false) => 
       const preferredTranslation = normalizeTranslation(userData.selectedTranslation || 'ESV');
       const quizTranslation = preferredTranslation;
       // Pick a curated reference based on level, avoiding quiz-type cooldowns
-      const reference = pickCuratedReference(type, userData, usePersonalVerses);
-      const verseTextInfo = await resolveVerseText(reference, quizTranslation, { simplifiedMode: userData.simplifiedMode });
+      const personalPool = usePersonalVerses ? getPersonalQuizVerses(userData, groupId).filter(v => v.reference && typeof v.text === 'string' && v.text.trim()) : [];
+      if (usePersonalVerses && !personalPool.length) {
+        showToast('No saved verses in this collection. Add verses before starting a quiz.', 'warning');
+        setLoading(false);
+        return;
+      }
+      const eligiblePersonal = personalPool.filter(v => !isVerseOnCooldown(v.reference, type, userData.verseProgress));
+      const availablePersonal = eligiblePersonal.length ? eligiblePersonal : personalPool;
+      const pickedPersonal = usePersonalVerses ? availablePersonal[Math.floor(Math.random() * availablePersonal.length)] : null;
+      const reference = pickedPersonal ? pickedPersonal.reference : pickCuratedReference(type, userData, false);
+      const verseTextInfo = pickedPersonal
+        ? { text: stripVerseNumbers(pickedPersonal.text), translation: pickedPersonal.translation || quizTranslation }
+        : await resolveVerseText(reference, quizTranslation, { simplifiedMode: userData.simplifiedMode });
     const normalizedQuizTranslation = verseTextInfo.translation || quizTranslation || 'ESV';
 
     let verse = {
@@ -4088,14 +4100,14 @@ const startVerseDetective = async () => {
 };
 
 // Start Personal Verse Detective quiz
-const startPersonalVerseDetective = async () => {
+const startPersonalVerseDetective = async (groupId = null) => {
   setLoading(true);
 
   try {
-    const personalVerses = userData.personalMemoryVerses || [];
+    const personalVerses = getPersonalQuizVerses(userData, groupId).filter(v => v.reference && typeof v.text === 'string' && v.text.trim());
 
     if (personalVerses.length === 0) {
-      showToast('No personal memory verses found. Please add verses to your Personal Verse Bank first.', 'warning');
+      showToast('No saved verses in this collection. Add verses before starting a quiz.', 'warning');
       setLoading(false);
       return;
     }
@@ -4109,7 +4121,7 @@ const startPersonalVerseDetective = async () => {
     const randomVerse = personalVerses[Math.floor(Math.random() * personalVerses.length)];
     const reference = randomVerse.reference;
 
-    const verseTextInfo = await resolveVerseText(reference, randomVerse.translation || 'ESV', { simplifiedMode: userData.simplifiedMode });
+    const verseTextInfo = { text: stripVerseNumbers(randomVerse.text), translation: randomVerse.translation || 'ESV' };
     const verse = {
       id: reference,
       reference,
@@ -12410,8 +12422,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             onBack={() => setCurrentView('home')}
             userData={userData}
             onUpdateUserData={setUserData}
-            onStartPersonalQuiz={() => {
-              // Show quiz selection modal for personal verses
+            onStartPersonalQuiz={(groupId = null) => {
+              setPersonalQuizGroupId(groupId);
               setShowPersonalQuizModal(true);
             }}
           />
@@ -12874,7 +12886,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       {/* Personal Quiz Selection Modal */}
       {showPersonalQuizModal && (
         <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={() => setShowPersonalQuizModal(false)}>
-          <div className="bg-slate-800 rounded-xl max-w-2xl w-full p-6" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-slate-800 rounded-xl max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-4 sm:p-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-6">
               <div>
                 <h2 className="text-2xl font-bold text-white flex items-center gap-2">
@@ -12882,7 +12894,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                   Personal Verse Quiz
                 </h2>
                 <p className="text-slate-400 text-sm mt-1">
-                  Choose a quiz type to practice with your {(userData.personalMemoryVerses || []).length} personal memory verses
+                  {personalQuizGroupId === null ? 'All personal verses' : personalQuizGroupId === 'ungrouped' ? 'Ungrouped verses' : (userData.personalVerseGroups || []).find(g => g.id === personalQuizGroupId)?.name || 'Unavailable group'} · {getPersonalQuizVerses(userData, personalQuizGroupId).length} verses
                 </p>
               </div>
               <button onClick={() => setShowPersonalQuizModal(false)} className="text-white hover:text-cyan-400 transition-all">
@@ -12894,9 +12906,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               <button
                 onClick={() => {
                   setShowPersonalQuizModal(false);
-                  startQuiz('fill-blank', true);
+                  startQuiz('fill-blank', true, personalQuizGroupId);
                 }}
-                disabled={loading}
+                disabled={loading || !getPersonalQuizVerses(userData, personalQuizGroupId).length}
                 className="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white p-4 rounded-xl border-2 border-cyan-500 hover:border-cyan-400 transition-all text-left disabled:opacity-50"
               >
                 <div className="font-bold text-lg">Fill in the Blank</div>
@@ -12906,9 +12918,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               <button
                 onClick={() => {
                   setShowPersonalQuizModal(false);
-                  startQuiz('multiple-choice', true);
+                  startQuiz('multiple-choice', true, personalQuizGroupId);
                 }}
-                disabled={loading}
+                disabled={loading || !getPersonalQuizVerses(userData, personalQuizGroupId).length}
                 className="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white p-4 rounded-xl border-2 border-cyan-500 hover:border-cyan-400 transition-all text-left disabled:opacity-50"
               >
                 <div className="font-bold text-lg">Multiple Choice</div>
@@ -12918,9 +12930,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               <button
                 onClick={() => {
                   setShowPersonalQuizModal(false);
-                  startQuiz('reference-recall', true);
+                  startQuiz('reference-recall', true, personalQuizGroupId);
                 }}
-                disabled={loading}
+                disabled={loading || !getPersonalQuizVerses(userData, personalQuizGroupId).length}
                 className="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white p-4 rounded-xl border-2 border-cyan-500 hover:border-cyan-400 transition-all text-left disabled:opacity-50"
               >
                 <div className="font-bold text-lg">Reference Recall</div>
@@ -12930,9 +12942,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               <button
                 onClick={() => {
                   setShowPersonalQuizModal(false);
-                  startQuiz('verse-scramble', true);
+                  startQuiz('verse-scramble', true, personalQuizGroupId);
                 }}
-                disabled={loading}
+                disabled={loading || !getPersonalQuizVerses(userData, personalQuizGroupId).length}
                 className="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white p-4 rounded-xl border-2 border-cyan-500 hover:border-cyan-400 transition-all text-left disabled:opacity-50"
               >
                 <div className="font-bold text-lg">Verse Scramble</div>
@@ -12942,9 +12954,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               <button
                 onClick={() => {
                   setShowPersonalQuizModal(false);
-                  startPersonalVerseDetective();
+                  startPersonalVerseDetective(personalQuizGroupId);
                 }}
-                disabled={loading}
+                disabled={loading || !getPersonalQuizVerses(userData, personalQuizGroupId).length}
                 className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white p-4 rounded-xl border-2 border-emerald-500 hover:border-emerald-400 transition-all text-left disabled:opacity-50"
               >
                 <div className="font-bold text-lg"> Verse Detective</div>
