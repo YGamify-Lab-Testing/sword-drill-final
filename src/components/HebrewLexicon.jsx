@@ -4,7 +4,7 @@ import { getUsageCount, getSampleReferences, getUniqueBooks, getFilteredReferenc
 import { getVerseByReference } from '../services/bibleTextService';
 const strongsHebrewDictionary = require('../data/strongs-master/strongs-master/hebrew/strongs-hebrew-dictionary.js');
 
-const HebrewLexicon = ({ onBack }) => {
+const HebrewLexicon = ({ onBack, onResearchNote }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLetter, setSelectedLetter] = useState(null);
   const [selectedEntry, setSelectedEntry] = useState(null);
@@ -353,6 +353,7 @@ const HebrewLexicon = ({ onBack }) => {
         </button>
 
         <div className={`p-8 rounded-xl border-2 ${getWordTypeColor(selectedEntry)}`}>
+          {onResearchNote&&<button type="button" className="mb-3 rounded-lg bg-cyan-800 px-3 py-2 text-sm text-white min-h-[44px]" onClick={()=>onResearchNote({title:selectedEntry.strongsNum+' '+(selectedEntry.lemma||''),source:"Strong's Hebrew lexicon",body:[selectedEntry.strongs_def,selectedEntry.kjv_def,selectedEntry.derivation].filter(Boolean).join('\n\n').slice(0,12000),tags:'hebrew, lexicon'})}>Save to research notebook</button>}
           <div className="flex items-start justify-between mb-4">
             <span className="text-4xl font-bold text-amber-400">{selectedEntry.strongsNum}</span>
             {getWordTypeBadge(selectedEntry)}
