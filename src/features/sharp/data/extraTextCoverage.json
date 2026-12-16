@@ -21,7 +21,13 @@
       "32:1",
       "32:3",
       "106:1"
-    ]
+    ],
+    "supplementedChapters": [
+      44
+    ],
+    "chapterAccessTotal": 108,
+    "supplementSource": "https://www.gutenberg.org/cache/epub/77935/pg77935-images.html",
+    "supplementNote": "Unnumbered chapter; sourceEntries and missingChapters describe original Scrollmapper copy only."
   },
   {
     "name": "Jubilees",
