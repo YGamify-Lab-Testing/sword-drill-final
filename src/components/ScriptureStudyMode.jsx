@@ -7,14 +7,14 @@ const box='rounded-xl border border-slate-600 bg-slate-800 p-3 space-y-3';
 const shuffle=rows=>{const out=[...rows];for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}if(out.length>1&&out.every((v,i)=>v===rows[i]))out.push(out.shift());return out;};
 
 function Challenge({passage,chunkIndex,stage,onResult,onBack}){
-  const rows=studyChunks(passage)[chunkIndex];
-  const [order]=useState(()=>shuffle(rows));
+  const rows=chunkIndex===-1?passage.verses:studyChunks(passage)[chunkIndex];
+  const [order]=useState(()=>stage===2?shuffle(rows):rows);
   const [picked,setPicked]=useState([]);
   const [answers,setAnswers]=useState({});
   const [result,setResult]=useState(null);
   const [reveal,setReveal]=useState(false);
   const submitted=useRef(false);
-  const blanks=rows.map(row=>makeBlanks(row.text));
+  const blanks=stage===1?rows.map(row=>makeBlanks(row.text)):[];
   const submit=()=>{
     if(submitted.current)return;
     let correct=true;
@@ -27,7 +27,7 @@ function Challenge({passage,chunkIndex,stage,onResult,onBack}){
   return <div className={box}>
     <button type="button" onClick={onBack} className={btn+' bg-slate-700 flex items-center gap-2'}><ArrowLeft size={16}/> Passage overview</button>
     <h3 className="font-bold text-cyan-200">{passage.reference} · {passage.translation}</h3>
-    <p className="text-sm text-slate-400">Verses {rows[0].verse}–{rows[rows.length-1].verse} · Stage {stage+1}/4</p>
+    <p className="text-sm text-slate-400">Verses {rows[0].verse}–{rows[rows.length-1].verse} · {chunkIndex===-1?'Full passage challenge':'Stage '+(stage+1)+'/4'}</p>
     <h4 className="font-semibold">{STUDY_STAGES[stage]}</h4>
     {stage===0&&rows.map(row=><p key={row.verse} className="leading-relaxed"><span className="text-cyan-300 text-sm mr-2">{row.verse}</span>{row.text}</p>)}
     {stage===1&&blanks.map((words,i)=><div key={rows[i].verse} className="flex flex-wrap items-baseline gap-1"><span className="text-cyan-300 text-sm">{rows[i].verse}</span>{words.map((w,j)=>w.hidden?<input key={j} aria-label={'Verse '+rows[i].verse+' missing word '+(j+1)} autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={result!==null} value={answers[i+'-'+j]||''} onChange={e=>setAnswers(a=>({...a,[i+'-'+j]:e.target.value}))} className="w-28 max-w-full rounded px-2 py-2 bg-slate-900 border border-cyan-700 text-white"/>:<span key={j}>{w.word}</span>)}</div>)}
@@ -61,6 +61,7 @@ export default function ScriptureStudyMode({userData,onUpdateUserData,onPassageR
       </>}
       {passage&&!challenge&&<><button type="button" onClick={()=>setActive(null)} className={btn+' bg-slate-700 flex gap-2 items-center'}><ArrowLeft size={16}/> All passages</button><h3 className="font-bold">{passage.name}</h3><p className="text-sm text-slate-400">{passage.reference} · {passage.translation} · {passageStats(passage,progress).percent}% complete</p>
       {studyChunks(passage).map((rows,i)=>{const stage=Math.min(4,progress[active]?.stages?.[i]||0);return <div key={i} className="rounded bg-slate-900 p-3 space-y-2"><p className="font-semibold">Verses {rows[0].verse}–{rows[rows.length-1].verse}</p><p className="text-xs text-slate-400">{stage===4?'All four stages completed':STUDY_STAGES[stage]} · {stage}/4</p><button type="button" onClick={()=>launch(i,stage===4?3:stage)} className={btn+' bg-cyan-700 flex items-center gap-2'}>{stage===4?<Check size={16}/>:null}{stage===4?'Practice recall again':'Start next stage'}</button></div>;})}</>}
+      {passage&&!challenge&&passageStats(passage,progress).mastered===studyChunks(passage).length&&<div className="rounded-xl border border-emerald-700 bg-slate-900 p-3 space-y-2"><h4 className="font-bold text-emerald-300">Full passage challenge</h4><p className="text-sm text-slate-300">Recall every verse in order, without the text. {progress[active]?.stages?.[-1]===4?'Completed — practice again anytime.':'Complete all verses in one session.'}</p><button type="button" onClick={()=>launch(-1,3)} className={btn+' bg-emerald-700 w-full'}>Recall entire passage</button></div>}
       {passage&&challenge&&<Challenge key={challenge.id} passage={passage} chunkIndex={challenge.chunk} stage={challenge.stage} onBack={()=>setChallenge(null)} onResult={correct=>onPassageReview({id:active,chunk:challenge.chunk,stage:challenge.stage,correct,attemptId:challenge.id,at:Date.now()})}/>}
       {passages.some(p=>p.translation==='ESV')&&<p className="text-xs text-slate-400">Scripture from the ESV® Bible, © 2001 by Crossway. All rights reserved. <a href="https://www.esv.org/" className="underline" target="_blank" rel="noreferrer">ESV.org</a></p>}
       <p className="text-xs text-slate-400">Study progress is separate from individual verse mastery and quiz points.</p>
