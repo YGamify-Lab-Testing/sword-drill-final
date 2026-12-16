@@ -125,7 +125,6 @@ import { getRandomMemoryTip } from './data/memoryTips';
 import { getAllReferencesForDifficulty } from './data/versesByDifficulty';
 import { DAILY_VERSES_POOL } from './dailyVerses';
 import { getLocalVerseByReference, getLocalVersesRange } from './services/localBibleProvider';
-import { getVerseByReference as getStaticVerseByReference } from './services/assistant/retrieval/bibleProvider';
 import { recordQuizAttempt } from './services/quizTracker';
 import PracticeReview from './components/PracticeReview';
 import SpiritualGiftsExam from './components/SpiritualGiftsExam';
@@ -276,7 +275,7 @@ const ECONOMY = {
   }
 };
 
-const SUPPORTED_TRANSLATIONS = ['ESV'];
+const SUPPORTED_TRANSLATIONS = ['ESV','KJV','ASV','WEB','YLT'];
 const normalizeTranslation = (t) => {
   const raw = (t || '').toUpperCase().trim();
   const normalized = raw.replace(/[\s-]+/g, '_');
@@ -2356,7 +2355,7 @@ useEffect(() => {
           currentStreak: mergedStreak,
           totalPoints: result.progress.totalPoints || 0,
           achievements: Array.isArray(result.progress.achievements) ? result.progress.achievements : [],
-          selectedTranslation: normalizeTranslation(result.user.selectedTranslation || 'ESV'),
+          selectedTranslation: normalizeTranslation(result.progress.selectedTranslation || result.user.selectedTranslation || 'ESV'),
           includeApocrypha: result.user.includeApocrypha || false,
           verseProgress: verseProgressData,
           currentLevel: result.progress.currentLevel || 'Beginner',
@@ -2842,7 +2841,7 @@ const completeLogin = async (user) => {
         currentStreak: Math.max(recalculatedStreak, firebaseStreak),
         totalPoints: data.progress.totalPoints || 0,
         achievements: Array.isArray(data.progress.achievements) ? data.progress.achievements : [],
-        selectedTranslation: normalizeTranslation(data.user.selectedTranslation || 'ESV'),
+        selectedTranslation: normalizeTranslation(data.progress.selectedTranslation || data.user.selectedTranslation || 'ESV'),
         includeApocrypha: data.user.includeApocrypha || false,
         verseProgress: verseProgressData,
         currentLevel: data.progress.currentLevel || 'Beginner',
@@ -3190,16 +3189,8 @@ const resolveVerseText = async (reference, translationPref, options = {}) => {
   const local = await getLocalVerseByReference(preferred, reference, options);
   if (local) return { text: stripVerseNumbers(local.text), translation: local.translation || preferred };
 
-  // 2) Try small static sample set
-  const staticHit = getStaticVerseByReference(reference, preferred);
-  if (staticHit) return { text: stripVerseNumbers(staticHit.text), translation: staticHit.translation || preferred };
-
-  // 3) Try daily pool
-  const daily = DAILY_VERSES_POOL.find(v => (v.reference || '').toLowerCase() === reference.toLowerCase());
-  if (daily) return { text: stripVerseNumbers(daily.text), translation: preferred };
-
-  // 4) Fallback placeholder to keep UI functional
-  return { text: `Verse text for ${reference} (translation ${preferred}) not available locally.`, translation: preferred };
+  // Never substitute another version or quiz a placeholder as scripture.
+  throw new Error('Scripture unavailable in '+preferred+': '+reference);
 };
 
 const pickCuratedReference = (quizType, userData, usePersonalVerses = false) => {
@@ -9237,7 +9228,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         <div className="bg-slate-700/50 rounded-xl p-4 border border-slate-600">
           <label className="block text-white font-bold mb-3">Bible Translation</label>
           <select
-            value="ESV"
+            value={normalizeTranslation(userData.selectedTranslation)}
             onChange={(e) => {
               const next = normalizeTranslation(e.target.value);
                 setUserData({ ...userData, selectedTranslation: next });
@@ -9249,12 +9240,13 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             className="w-full px-4 py-3 rounded-lg bg-slate-800 text-white border border-slate-600 focus:border-amber-500 focus:outline-none"
           >
             <option value="ESV">English Standard Version (ESV)</option>
+            <option value="KJV">King James Version (KJV)</option>
+            <option value="ASV">American Standard Version (ASV)</option>
+            <option value="WEB">World English Bible (WEB)</option>
+            <option value="YLT">Young’s Literal Translation (YLT)</option>
           </select>
           <p className="text-slate-400 text-xs mt-2">
-            Scripture text is served through the Crossway ESV API for approved Bible features.
-          </p>
-          <p className="hidden">
-            ESV is the only active Scripture translation.
+            ESV uses the Crossway API for approved features. KJV, ASV, WEB and YLT use the bundled public-domain scripture text.
           </p>
 
           {/* Translation Style Info */}
@@ -10761,7 +10753,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             </button>
             <BibleReader
               userId={currentUser?.uid}
-              selectedTranslation={sharpReaderTranslation || userData.selectedTranslation}
+              selectedTranslation={normalizeTranslation(sharpReaderTranslation || userData.selectedTranslation)}
               initialReference={pendingReference}
               userData={userData}
               onUpdateUserData={updatePersonalBank}
@@ -11104,7 +11096,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
           <SwordDrillUltimate
             userLevel={userData.currentLevel || 'Beginner'}
             verseProgress={userData.verseProgress || {}}
-            getLocalVerseByReference={(ref) => getLocalVerseByReference('ESV', ref)}
+            getLocalVerseByReference={(ref) => getLocalVerseByReference(normalizeTranslation(userData.selectedTranslation), ref)}
             onComplete={(results) => {
               // Fade out background music
               fadeOutMusic();
