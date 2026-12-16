@@ -89,6 +89,7 @@ import HebrewCalendarModal from './components/HebrewCalendarModal';
 import ActivityCalendarModal from './components/ActivityCalendarModal';
 import BibleReader from './components/BibleReader';
 import PersonalVerseBank, { getPersonalQuizVerses } from './components/PersonalVerseBank';
+import { personalVerseKey, recordPersonalReview, choosePersonalReviewVerse } from './services/personalVerseReview';
 import LoadingScreen from './components/LoadingScreen';
 import BibleTrivia from './components/BibleTrivia';
 import ChurchHistoryCourse from './components/ChurchHistoryCourse';
@@ -1111,6 +1112,7 @@ const mergeProgressRecords = (localProgress = {}, remoteProgress = {}, localStre
     // Preserve the Personal Bank across login hydration.
     personalMemoryVerses: localProgress.personalMemoryVerses ?? remoteProgress.personalMemoryVerses ?? [],
     personalVerseGroups: localProgress.personalVerseGroups ?? remoteProgress.personalVerseGroups ?? [],
+    personalVerseReviews: localProgress.personalVerseReviews ?? remoteProgress.personalVerseReviews ?? {},
     currentLevel: remoteProgress.currentLevel || localProgress.currentLevel || 'Beginner',
     lastCourseLocation,
     unlockables,
@@ -2345,6 +2347,7 @@ useEffect(() => {
           currentLevel: result.progress.currentLevel || 'Beginner',
           personalMemoryVerses: result.progress.personalMemoryVerses,
           personalVerseGroups: result.progress.personalVerseGroups,
+          personalVerseReviews: result.progress.personalVerseReviews,
           ...extractCourseProgressFields(result.progress),
           unlockables: result.progress.unlockables || { lxx: false, masoretic: false, sinaiticus: false, smithDictionary: false, bloodlines: false, kjvStrongs: false },
           newlyUnlockedAchievements: result.progress.newlyUnlockedAchievements || [],
@@ -2829,6 +2832,7 @@ const completeLogin = async (user) => {
         currentLevel: data.progress.currentLevel || 'Beginner',
         personalMemoryVerses: data.progress.personalMemoryVerses,
         personalVerseGroups: data.progress.personalVerseGroups,
+        personalVerseReviews: data.progress.personalVerseReviews,
         ...extractCourseProgressFields(data.progress),
         unlockables: data.progress.unlockables || { lxx: false, masoretic: false, sinaiticus: false, smithDictionary: false, bloodlines: false, kjvStrongs: false },
         newlyUnlockedAchievements: data.progress.newlyUnlockedAchievements || [],
@@ -3619,9 +3623,7 @@ const pickCuratedReference = (quizType, userData, usePersonalVerses = false) => 
         setLoading(false);
         return;
       }
-      const eligiblePersonal = personalPool.filter(v => !isVerseOnCooldown(v.reference, type, userData.verseProgress));
-      const availablePersonal = eligiblePersonal.length ? eligiblePersonal : personalPool;
-      const pickedPersonal = usePersonalVerses ? availablePersonal[Math.floor(Math.random() * availablePersonal.length)] : null;
+      const pickedPersonal = usePersonalVerses ? choosePersonalReviewVerse(personalPool, userData.personalVerseReviews) : null;
       const reference = pickedPersonal ? pickedPersonal.reference : pickCuratedReference(type, userData, false);
       const verseTextInfo = pickedPersonal
         ? { text: stripVerseNumbers(pickedPersonal.text), translation: pickedPersonal.translation || quizTranslation }
@@ -3632,7 +3634,8 @@ const pickCuratedReference = (quizType, userData, usePersonalVerses = false) => 
       id: reference,
       reference,
       text: verseTextInfo.text,
-      translation: normalizedQuizTranslation
+      translation: normalizedQuizTranslation,
+      ...(pickedPersonal ? { personalReviewKey: personalVerseKey(pickedPersonal) } : {})
     };
 
     const words = verse.text.split(' ');
@@ -4118,7 +4121,7 @@ const startPersonalVerseDetective = async (groupId = null) => {
     const canEarnPoints = completionsToday < 3;
 
     // Pick a random personal verse
-    const randomVerse = personalVerses[Math.floor(Math.random() * personalVerses.length)];
+    const randomVerse = choosePersonalReviewVerse(personalVerses, userData.personalVerseReviews);
     const reference = randomVerse.reference;
 
     const verseTextInfo = { text: stripVerseNumbers(randomVerse.text), translation: randomVerse.translation || 'ESV' };
@@ -4126,7 +4129,8 @@ const startPersonalVerseDetective = async (groupId = null) => {
       id: reference,
       reference,
       text: verseTextInfo.text,
-      translation: verseTextInfo.translation || 'ESV'
+      translation: verseTextInfo.translation || 'ESV',
+      personalReviewKey: personalVerseKey(randomVerse)
     };
 
     // Generate wrong references using advanced multiple-choice logic
@@ -4272,6 +4276,7 @@ const startPersonalVerseDetective = async (groupId = null) => {
       verse,
       wrongReferences: uniqueWrongReferences,
       isPersonalVerse: true,
+      personalReviewAttemptId: 'detective-' + Date.now() + '-' + Math.random().toString(36).slice(2),
       canEarnPoints,
       completionsToday
     });
@@ -4473,6 +4478,14 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
   // Play immediately after grading, before scoring, achievements or persistence.
   if (!feedbackAlreadyPlayed) playSound(isCorrect ? 'correct' : 'incorrect');
+  if (effectiveQuizState.isPersonalVerse && quizVerse.personalReviewKey) {
+    const reviewedAt = Date.now();
+    const attemptId = 'quiz-' + effectiveQuizState.quizId;
+    setUserData(prev => ({
+      ...prev,
+      personalVerseReviews: recordPersonalReview(prev.personalVerseReviews, quizVerse.personalReviewKey, Boolean(isCorrect), attemptId, reviewedAt)
+    }));
+  }
 
   // Calculate points using new point system
   const userLevel = userData.currentLevel || 'Beginner';
@@ -11175,6 +11188,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                 quizzesCompleted: newQuizzesCompleted,
                 currentStreak: newStreakValue,
                 personalVerseDetectiveCompletions: updatedCompletions,
+                personalVerseReviews: recordPersonalReview(prev.personalVerseReviews, verseDetectiveData.verse.personalReviewKey, Boolean(results.success) && !(results.hintsUsed > 0), verseDetectiveData.personalReviewAttemptId, Date.now()),
                 verseDetectiveCompleted: updatedVerseDetectiveCompleted,
                 verseDetectiveCorrect: updatedVerseDetectiveCorrect
               }));
