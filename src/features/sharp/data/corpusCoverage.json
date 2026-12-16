@@ -383,5 +383,19 @@
     "verses": 618,
     "words": 9884,
     "irregular": 1
+  },
+  {
+    "book": "1 Samuel",
+    "code": "1Sam",
+    "verses": 811,
+    "words": 13335,
+    "irregular": 0
+  },
+  {
+    "book": "2 Samuel",
+    "code": "2Sam",
+    "verses": 695,
+    "words": 11130,
+    "irregular": 0
   }
 ]
