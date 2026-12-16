@@ -157,7 +157,9 @@ async function main() {
     await ask("Corpus morphology John 10:30; G1520", "εν — G1520 — A-NSN");
     await ask("Canon profile Ethiopian", "81 grouped entries");
     await ask("Extra text Jubilees 2:1", "complete history of the creation");
+    await ask("Extra text Enoch 44", "another phenomenon");
     await ask("Extra text Enoch 44:1", "No matching entry");
+    await ask("Extra text Jubilees 24:1", "Ambiguous duplicate source labels");
     await ask("Corpus morphology Ezekiel 1:1", "OSHB / WLC");
     await page.getByText("Knowledge Graph explorer", {exact:true}).click();
     await page.getByRole("button",{name:"Run 80-case manuscript evidence audit"}).click();
