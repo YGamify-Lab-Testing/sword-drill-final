@@ -425,5 +425,12 @@
     "verses": 822,
     "words": 13354,
     "irregular": 0
+  },
+  {
+    "book": "Job",
+    "code": "Job",
+    "verses": 1070,
+    "words": 8387,
+    "irregular": 2
   }
 ]
