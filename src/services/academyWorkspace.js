@@ -1,0 +1,64 @@
+// Academy catalog derived from the existing course routes and published curriculum.
+const entry=(route,key,name,credits=0)=>({route:route+'-course',key:key+'Progress',name,credits});
+export const LANGUAGE_CORE=[entry('greek-i','greekI','Biblical Greek I',3),entry('hebrew-i','hebrewI','Biblical Hebrew I',3)];
+export const ASSOCIATE_CORE=[
+ entry('biblical-hermeneutics','biblicalHermeneutics','Biblical Hermeneutics',3),entry('biblical-exegetical-methods','biblicalExegeticalMethods','Exegetical Methods',3),
+ entry('old-testament-survey','otSurvey','Old Testament Survey',3),entry('new-testament-survey','ntSurvey','New Testament Survey',3),
+ entry('second-temple-judaism','secondTempleJudaism','Second Temple Judaism',3),entry('biblical-archaeology-associate','archaeology','Biblical Archaeology',3),
+ entry('textual-transmission','textualTransmission','Textual Transmission',3),entry('mosaic-law','mosaicLaw','Mosaic Law',3),entry('christology','christology','Christology',3),
+ entry('pneumatology','pneumatology','Pneumatology',3),entry('demonology','demonology','Demonology',3),entry('biblical-ethics','biblicalEthics','Biblical Ethics',3),
+ entry('philosophy-associate','philosophyAssociate','Biblical Philosophy',3),entry('argumentation','argumentation','Christian Argumentation',3),entry('eschatology','eschatology','Eschatology',3)];
+export const ASSOCIATE_CAPSTONE=entry('capstone','capstone','Associate Capstone',3);
+export const DIPLOMA_CORE=[entry('hermeneutics','hermeneutics','Advanced Hermeneutics'),entry('textual-criticism','textualCriticism','Textual Criticism'),entry('biblical-canon','biblicalCanon','Biblical Canon'),entry('apologetics','apologetics','Apologetics'),entry('biblical-archaeology','archaeology','Biblical Archaeology (shared course)'),entry('world-religions','worldReligions','World Religions'),entry('church-history','churchHistory','Church History'),entry('kings-of-israel','kingsOfIsrael','Kings of Israel')];
+export const DIPLOMA_CAPSTONE=entry('diploma-capstone','diplomaCapstone','Diploma Capstone');
+export const ELECTIVES=[entry('greek-ii','greekII','Biblical Greek II',3),entry('hebrew-ii','hebrewII','Biblical Hebrew II',3)];
+export const ACADEMY_CATALOG=[...LANGUAGE_CORE,...ASSOCIATE_CORE,ASSOCIATE_CAPSTONE,...DIPLOMA_CORE,DIPLOMA_CAPSTONE,...ELECTIVES];
+export function courseRecord(course,userData={}){
+ const p=userData[course.key]||{};
+ const scores=Array.isArray(p.examResults)?p.examResults:[];
+ const score=Number.isFinite(p.bestExamPercent)?p.bestExamPercent:scores.length?Math.max(...scores.filter(Number.isFinite)):null;
+ return {...course,passed:p.examCompleted===true,score:Number.isFinite(score)?score:null,started:Boolean(p.examCompleted||p.completedLessons?.length||p.completedQuizzes?.length||p.completedModules?.length||Object.values(p.completedLessons||{}).some(v=>Array.isArray(v)&&v.length)),unlocked:Boolean(userData.unlockables?.['course_'+course.route])};
+}
+export function academyStatus(data={}){
+ const language=LANGUAGE_CORE.map(c=>courseRecord(c,data));
+ const associate=ASSOCIATE_CORE.map(c=>courseRecord(c,data));
+ const cap=courseRecord(ASSOCIATE_CAPSTONE,data);
+ const diploma=DIPLOMA_CORE.map(c=>courseRecord(c,data));
+ const dipCap=courseRecord(DIPLOMA_CAPSTONE,data);
+ const associateCoursework=language.some(c=>c.passed)&&associate.every(c=>c.passed)&&cap.passed;
+ const diplomaCoursework=associateCoursework&&diploma.every(c=>c.passed)&&dipCap.passed;
+ const coreCredits=associate.filter(c=>c.passed).reduce((n,c)=>n+c.credits,0)+(language.some(c=>c.passed)?3:0)+(cap.passed?3:0);
+ const scored=[...language,...associate,cap,...diploma.filter(c=>c.key!=='archaeologyProgress'),dipCap,...ELECTIVES.map(c=>courseRecord(c,data))].filter(c=>c.score!==null);
+ return {language,associate,cap,diploma,dipCap,associateCoursework,diplomaCoursework,coreCredits,requiredCredits:ASSOCIATE_CORE.length*3+6,average:scored.length?Math.round(scored.reduce((n,c)=>n+c.score,0)/scored.length):null,scoredCount:scored.length};
+}
+export function admissionBlock(route,data={}){
+ if(data.unlockables?.['course_'+route])return null; // Preserve previously purchased access.
+ if(route==='greek-ii-course'&&!courseRecord(LANGUAGE_CORE[0],data).passed)return 'Pass Biblical Greek I first.';
+ if(route==='hebrew-ii-course'&&!courseRecord(LANGUAGE_CORE[1],data).passed)return 'Pass Biblical Hebrew I first.';
+ const s=academyStatus(data);
+ if(route==='capstone-course'&&(!s.language.some(c=>c.passed)||!s.associate.every(c=>c.passed)))return 'Complete the required Associate courses and one language before the capstone.';
+ if(route==='diploma-capstone-course'&&(!s.associateCoursework||!s.diploma.every(c=>c.passed)))return 'Complete Associate and Diploma coursework first.';
+ if(DIPLOMA_CORE.some(c=>c.route===route)&&!s.associateCoursework)return 'Complete the Associate coursework before entering Diploma-level study.';
+ return null;
+}
+export const KNOWLEDGE_LINKS=[
+ {id:'david',name:'David',kind:'Person',refs:['1 Samuel 16:13','2 Samuel 7:12-16','Psalm 23:1'],links:['covenant','jerusalem'],view:'biblical-bloodlines'},
+ {id:'covenant',name:'Davidic Covenant',kind:'Doctrine',refs:['2 Samuel 7:12-16','Luke 1:32-33'],links:['david','messiah'],view:'bible-study-plans'},
+ {id:'jerusalem',name:'Jerusalem',kind:'Place',refs:['2 Samuel 5:6-10','Acts 2:5'],links:['david','pentecost'],view:'bible-geoguesser'},
+ {id:'messiah',name:'Messiah / Christ',kind:'Doctrine',refs:['Isaiah 9:6-7','John 1:1-14'],links:['covenant','logos'],view:'sharp-assistant'},
+ {id:'logos',name:'Logos',kind:'Greek word',refs:['John 1:1','John 1:14'],links:['messiah','manuscripts'],view:'greek-lexicon'},
+ {id:'pentecost',name:'Pentecost',kind:'Event',refs:['Leviticus 23:15-21','Acts 2:1-4'],links:['jerusalem','spirit'],view:'storyline-quiz'},
+ {id:'spirit',name:'Holy Spirit',kind:'Doctrine',refs:['John 14:26','Acts 2:1-4'],links:['pentecost'],view:'sharp-assistant'},
+ {id:'manuscripts',name:'Codex Sinaiticus',kind:'Manuscript',refs:['John 1:1'],links:['logos'],view:'unlockable-sinaiticus'}
+];
+export function learningRecommendations(data={},now=Date.now()){
+ const due=(data.personalMemoryVerses||[]).filter(v=>{const k=JSON.stringify([v.book,Number(v.chapter),Number(v.verse),v.translation]);const p=data.personalVerseReviews?.[k];return !p?.nextReviewAt||p.nextReviewAt<=now;}).length;
+ const s=academyStatus(data);
+ const out=[];
+ if(due)out.push({title:due+' scriptures due for review',detail:'Spaced repetition',view:'personal-verse-bank'});
+ if((data.personalStudyPassages||[]).some(p=>{const k=JSON.stringify([p.book,Number(p.chapter),Number(p.start),Number(p.end),p.translation]);const stages=data.personalPassageProgress?.[k]?.stages||{};return Array.from({length:Math.ceil(p.verses.length/4)},(_,i)=>i).some(i=>(stages[i]||0)<4)||stages[-1]!==4;}))out.push({title:'Continue passage mastery',detail:'Incomplete saved passage study',view:'personal-verse-bank'});
+ const next=[...s.language.filter(c=>!s.language.some(x=>x.passed)),...s.associate,s.cap,...s.diploma,s.dipCap].find(c=>!c.passed&&!admissionBlock(c.route,data));
+ if(next)out.push({title:next.name,detail:next.started?'Resume Academy coursework':'Next eligible Academy course',course:next.route});
+ out.push({title:'Practice biblical geography',detail:'Explore locations and history',view:'bible-geoguesser'},{title:'Study original-language vocabulary',detail:'Greek lexicon practice',view:'greek-lexicon'});
+ return out;
+}
