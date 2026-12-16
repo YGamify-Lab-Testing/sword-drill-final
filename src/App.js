@@ -89,7 +89,7 @@ import HebrewCalendarModal from './components/HebrewCalendarModal';
 import ActivityCalendarModal from './components/ActivityCalendarModal';
 import BibleReader from './components/BibleReader';
 import PersonalVerseBank, { getPersonalQuizVerses } from './components/PersonalVerseBank';
-import { personalVerseKey, recordPersonalReview, choosePersonalReviewVerse } from './services/personalVerseReview';
+import { personalVerseKey, recordPersonalReview, choosePersonalReviewVerse, DAILY_REVIEW_SCOPE } from './services/personalVerseReview';
 import LoadingScreen from './components/LoadingScreen';
 import BibleTrivia from './components/BibleTrivia';
 import ChurchHistoryCourse from './components/ChurchHistoryCourse';
@@ -1738,6 +1738,7 @@ const SwordDrillApp = () => {
   const [showCurrencyInfo, setShowCurrencyInfo] = useState(null); // Track which currency info modal to show (points, manna, talents, keys, scrolls)
   const [showPersonalQuizModal, setShowPersonalQuizModal] = useState(false);
   const [personalQuizGroupId, setPersonalQuizGroupId] = useState(null);
+  const [dailyReviewMode, setDailyReviewMode] = useState(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [hasHydratedProgress, setHasHydratedProgress] = useState(false);
   const [bibleStudyPlans, setBibleStudyPlans] = useState([]);
@@ -3619,11 +3620,13 @@ const pickCuratedReference = (quizType, userData, usePersonalVerses = false) => 
       // Pick a curated reference based on level, avoiding quiz-type cooldowns
       const personalPool = usePersonalVerses ? getPersonalQuizVerses(userData, groupId).filter(v => v.reference && typeof v.text === 'string' && v.text.trim()) : [];
       if (usePersonalVerses && !personalPool.length) {
-        showToast('No saved verses in this collection. Add verses before starting a quiz.', 'warning');
+        showToast(groupId === DAILY_REVIEW_SCOPE ? 'All caught up! No scriptures are due right now.' : 'No saved verses in this collection. Add verses before starting a quiz.', 'warning');
         setLoading(false);
         return;
       }
-      const pickedPersonal = usePersonalVerses ? choosePersonalReviewVerse(personalPool, userData.personalVerseReviews) : null;
+      const isDailyReview = usePersonalVerses && groupId === DAILY_REVIEW_SCOPE;
+      if (isDailyReview) setDailyReviewMode(type);
+      const pickedPersonal = usePersonalVerses ? (isDailyReview ? personalPool[0] : choosePersonalReviewVerse(personalPool, userData.personalVerseReviews)) : null;
       const reference = pickedPersonal ? pickedPersonal.reference : pickCuratedReference(type, userData, false);
       const verseTextInfo = pickedPersonal
         ? { text: stripVerseNumbers(pickedPersonal.text), translation: pickedPersonal.translation || quizTranslation }
@@ -3635,7 +3638,7 @@ const pickCuratedReference = (quizType, userData, usePersonalVerses = false) => 
       reference,
       text: verseTextInfo.text,
       translation: normalizedQuizTranslation,
-      ...(pickedPersonal ? { personalReviewKey: personalVerseKey(pickedPersonal) } : {})
+      ...(pickedPersonal ? { personalReviewKey: personalVerseKey(pickedPersonal), dailyReview: isDailyReview } : {})
     };
 
     const words = verse.text.split(' ');
@@ -4110,7 +4113,7 @@ const startPersonalVerseDetective = async (groupId = null) => {
     const personalVerses = getPersonalQuizVerses(userData, groupId).filter(v => v.reference && typeof v.text === 'string' && v.text.trim());
 
     if (personalVerses.length === 0) {
-      showToast('No saved verses in this collection. Add verses before starting a quiz.', 'warning');
+      showToast(groupId === DAILY_REVIEW_SCOPE ? 'All caught up! No scriptures are due right now.' : 'No saved verses in this collection. Add verses before starting a quiz.', 'warning');
       setLoading(false);
       return;
     }
@@ -4121,7 +4124,9 @@ const startPersonalVerseDetective = async (groupId = null) => {
     const canEarnPoints = completionsToday < 3;
 
     // Pick a random personal verse
-    const randomVerse = choosePersonalReviewVerse(personalVerses, userData.personalVerseReviews);
+    const isDailyReview = groupId === DAILY_REVIEW_SCOPE;
+    if (isDailyReview) setDailyReviewMode('verse-detective');
+    const randomVerse = isDailyReview ? personalVerses[0] : choosePersonalReviewVerse(personalVerses, userData.personalVerseReviews);
     const reference = randomVerse.reference;
 
     const verseTextInfo = { text: stripVerseNumbers(randomVerse.text), translation: randomVerse.translation || 'ESV' };
@@ -4130,7 +4135,8 @@ const startPersonalVerseDetective = async (groupId = null) => {
       reference,
       text: verseTextInfo.text,
       translation: verseTextInfo.translation || 'ESV',
-      personalReviewKey: personalVerseKey(randomVerse)
+      personalReviewKey: personalVerseKey(randomVerse),
+      dailyReview: isDailyReview
     };
 
     // Generate wrong references using advanced multiple-choice logic
@@ -4919,7 +4925,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
     setShowCorrectToast(true);
     setTimeout(() => {
       setShowCorrectToast(false);
-      setCurrentView('home');
+      setCurrentView(quizVerse.dailyReview ? 'personal-verse-bank' : 'home');
       setQuizState(null);
     }, 2300);
   } else {
@@ -4945,7 +4951,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       type: quizState.type,
       verse: quizState.verse,
       verseText: quizVerse.text,
-      verseReference: quizVerse.reference
+      verseReference: quizVerse.reference,
+      dailyReview: Boolean(quizVerse.dailyReview)
     });
 
     // Show correct answer modal FIRST (before toast)
@@ -11253,11 +11260,11 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
               showToast(message, 'success');
               setVerseDetectiveData(null);
-              setCurrentView('home');
+              setCurrentView(verseDetectiveData.verse.dailyReview ? 'personal-verse-bank' : 'home');
             }}
             onSkip={() => {
               setVerseDetectiveData(null);
-              setCurrentView('home');
+              setCurrentView(verseDetectiveData.verse.dailyReview ? 'personal-verse-bank' : 'home');
             }}
             userPoints={userData.totalPoints}
             isPaidMode={true}
@@ -12436,6 +12443,10 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             onBack={() => setCurrentView('home')}
             userData={userData}
             onUpdateUserData={setUserData}
+            dailyReviewMode={dailyReviewMode}
+            onContinueDailyReview={() => dailyReviewMode === 'verse-detective'
+              ? startPersonalVerseDetective(DAILY_REVIEW_SCOPE)
+              : dailyReviewMode ? startQuiz(dailyReviewMode, true, DAILY_REVIEW_SCOPE) : setShowPersonalQuizModal(true)}
             onStartPersonalQuiz={(groupId = null) => {
               setPersonalQuizGroupId(groupId);
               setShowPersonalQuizModal(true);
@@ -12905,10 +12916,10 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               <div>
                 <h2 className="text-2xl font-bold text-white flex items-center gap-2">
                   <span className="text-3xl"></span>
-                  Personal Verse Quiz
+                  {personalQuizGroupId === DAILY_REVIEW_SCOPE ? 'Daily Review' : 'Personal Verse Quiz'}
                 </h2>
                 <p className="text-slate-400 text-sm mt-1">
-                  {personalQuizGroupId === null ? 'All personal verses' : personalQuizGroupId === 'ungrouped' ? 'Ungrouped verses' : (userData.personalVerseGroups || []).find(g => g.id === personalQuizGroupId)?.name || 'Unavailable group'} · {getPersonalQuizVerses(userData, personalQuizGroupId).length} verses
+                  {personalQuizGroupId === DAILY_REVIEW_SCOPE ? 'Due across all collections' : personalQuizGroupId === null ? 'All personal verses' : personalQuizGroupId === 'ungrouped' ? 'Ungrouped verses' : (userData.personalVerseGroups || []).find(g => g.id === personalQuizGroupId)?.name || 'Unavailable group'} · {getPersonalQuizVerses(userData, personalQuizGroupId).length} verses
                 </p>
               </div>
               <button onClick={() => setShowPersonalQuizModal(false)} className="text-white hover:text-cyan-400 transition-all">
@@ -13169,6 +13180,11 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             <button
               onClick={() => {
                 setShowCorrectAnswerModal(false);
+                if (correctAnswerData.dailyReview) {
+                  setCurrentView('personal-verse-bank');
+                  setQuizState(null);
+                  return;
+                }
                 // Show incorrect toast after modal
                 setShowIncorrectToast(true);
                 setTimeout(() => {
