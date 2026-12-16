@@ -1751,6 +1751,7 @@ const SwordDrillApp = () => {
   const [personalQuizGroupId, setPersonalQuizGroupId] = useState(null);
   const [dailyReviewMode, setDailyReviewMode] = useState(null);
   const [openStudyInitially,setOpenStudyInitially]=useState(false);
+  const [initialResearchNote,setInitialResearchNote]=useState(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [hasHydratedProgress, setHasHydratedProgress] = useState(false);
   const [bibleStudyPlans, setBibleStudyPlans] = useState([]);
@@ -10256,7 +10257,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
                     {showCoursesDropdown && (
                       <div className="ml-4 mt-1 space-y-2 border-l-2 border-amber-500/30 pl-2">
-                        <button type="button" onClick={()=>{setCurrentView('academy-workspace');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-cyan-600 bg-cyan-900/30 text-cyan-200 font-semibold">Learning Workspace · Transcript, research & groups</button>
+                        <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('academy-workspace');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-cyan-600 bg-cyan-900/30 text-cyan-200 font-semibold">Learning Workspace · Transcript, research & groups</button>
                         {/* About Academy */}
                         <button
                           onClick={() => {
@@ -10742,7 +10743,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         {currentView === 'smith-dictionary' && <SmithDictionaryView />}
         {currentView === 'learning-plan' && <LearningPlansView />}
         {currentView === 'bible-study-plans' && <BibleStudyPlansView />}
-        {currentView === 'academy-workspace' && <AcademyWorkspace key={personalBankSync.scope} userData={userData} syncStatus={personalBankSync.status} onUpdate={updatePersonalBank} onCourse={handleCourseAccess} onNavigate={view=>{setCurrentView(view);setShowMenu(false);}} onReference={ref=>{setPendingReference(ref);setSharpReaderTranslation(null);setCurrentView('bible-reader');}} onBack={()=>setCurrentView('home')} />}
+        {currentView === 'academy-workspace' && <AcademyWorkspace key={personalBankSync.scope} userId={currentUser?.uid} initialNote={initialResearchNote} userData={userData} syncStatus={personalBankSync.status} onUpdate={updatePersonalBank} onCourse={handleCourseAccess} onNavigate={view=>{setCurrentView(view);setShowMenu(false);}} onReference={ref=>{setPendingReference(ref);setSharpReaderTranslation(null);setCurrentView('bible-reader');}} onBack={()=>{setInitialResearchNote(null);setCurrentView('home');}} />}
         {currentView === 'academy-about' && (
           <AcademyAbout onBack={() => setCurrentView('academy-workspace')} />
         )}
@@ -10765,6 +10766,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               userData={userData}
               onUpdateUserData={updatePersonalBank}
               onOpenStudyBank={()=>{setOpenStudyInitially(true);setCurrentView('personal-verse-bank');}}
+              onResearchNote={note=>{setInitialResearchNote(note);setCurrentView('academy-workspace');}}
             />
           </div>
         )}
