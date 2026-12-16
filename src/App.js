@@ -10260,6 +10260,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                       <div className="ml-4 mt-1 space-y-2 border-l-2 border-amber-500/30 pl-2">
                         <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('academy-workspace');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-cyan-600 bg-cyan-900/30 text-cyan-200 font-semibold">Learning Workspace · Transcript, research & groups</button>
                         <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('biblical-encyclopedia');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-amber-600 bg-amber-900/30 text-amber-200 font-semibold">Biblical Encyclopedia · Christological Prophecies Fulfilled</button>
+                        <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('prophecy-mastery');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-amber-600 bg-amber-900/30 text-amber-200 font-semibold">Christological Prophecy Mastery · Challenges & Exams</button>
                         {/* About Academy */}
                         <button
                           onClick={() => {
