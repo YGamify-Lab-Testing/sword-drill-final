@@ -830,6 +830,7 @@ const saveProgressToLocalStorage = (progress) => {
     delete payload.personalRecitationProgress;
     delete payload.personalWorkspaceItems;
     delete payload.personalProphecyProgress;
+    delete payload.personalKnowledgeProgress;
 
     localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(payload));
   } catch (error) {
@@ -10261,6 +10262,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                         <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('academy-workspace');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-cyan-600 bg-cyan-900/30 text-cyan-200 font-semibold">Learning Workspace · Transcript, research & groups</button>
                         <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('biblical-encyclopedia');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-amber-600 bg-amber-900/30 text-amber-200 font-semibold">Biblical Encyclopedia · Christological Prophecies Fulfilled</button>
                         <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('prophecy-mastery');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-amber-600 bg-amber-900/30 text-amber-200 font-semibold">Christological Prophecy Mastery · Challenges & Exams</button>
+                        <button type="button" onClick={()=>{setInitialResearchNote(null);setCurrentView('knowledge-mastery');setShowMenu(false);}} className="w-full text-left px-3 py-3 rounded-lg border border-cyan-600 bg-cyan-900/30 text-cyan-200 font-semibold">Biblical Knowledge Mastery · Five domains</button>
                         {/* About Academy */}
                         <button
                           onClick={() => {
@@ -10746,7 +10748,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         {currentView === 'smith-dictionary' && <SmithDictionaryView />}
         {currentView === 'learning-plan' && <LearningPlansView />}
         {currentView === 'bible-study-plans' && <BibleStudyPlansView />}
-        {(currentView === 'academy-workspace'||currentView === 'biblical-encyclopedia'||currentView === 'prophecy-mastery') && <AcademyWorkspace key={personalBankSync.scope+':'+currentView} initialTab={currentView==='prophecy-mastery'?'prophecy-mastery':currentView==='biblical-encyclopedia'?'encyclopedia':'academy'} onProphecyReview={op=>personalBankSync.recordProphecy(op,personalBankSync.scope)} userId={currentUser?.uid} initialNote={initialResearchNote?.scope===personalBankSync.scope?initialResearchNote:null} userData={userData} syncStatus={personalBankSync.status} onUpdate={updatePersonalBank} onCourse={handleCourseAccess} onNavigate={view=>{const unlocks={'biblical-bloodlines':'bloodlines','unlockable-lxx':'lxx','unlockable-sinaiticus':'sinaiticus','unlockable-masoretic':'masoretic'};if(unlocks[view]&&!userData.unlockables?.[unlocks[view]]){showToast('Unlock this resource from the normal app menu first.','error');return;}setInitialResearchNote(null);setCurrentView(view);setShowMenu(false);}} onReference={ref=>{setPendingReference(ref);setSharpReaderTranslation(null);setCurrentView('bible-reader');}} onBack={()=>{setInitialResearchNote(null);setCurrentView('home');}} />}
+        {(currentView === 'academy-workspace'||currentView === 'biblical-encyclopedia'||currentView === 'prophecy-mastery'||currentView === 'knowledge-mastery') && <AcademyWorkspace key={personalBankSync.scope+':'+currentView} initialTab={currentView==='knowledge-mastery'?'knowledge-mastery':currentView==='prophecy-mastery'?'prophecy-mastery':currentView==='biblical-encyclopedia'?'encyclopedia':'academy'} onProphecyReview={op=>personalBankSync.recordProphecy(op,personalBankSync.scope)} onKnowledgeReview={op=>personalBankSync.recordKnowledge(op,personalBankSync.scope)} userId={currentUser?.uid} initialNote={initialResearchNote?.scope===personalBankSync.scope?initialResearchNote:null} userData={userData} syncStatus={personalBankSync.status} onUpdate={updatePersonalBank} onCourse={handleCourseAccess} onNavigate={view=>{const unlocks={'biblical-bloodlines':'bloodlines','unlockable-lxx':'lxx','unlockable-sinaiticus':'sinaiticus','unlockable-masoretic':'masoretic'};if(unlocks[view]&&!userData.unlockables?.[unlocks[view]]){showToast('Unlock this resource from the normal app menu first.','error');return;}setInitialResearchNote(null);setCurrentView(view);setShowMenu(false);}} onReference={ref=>{setPendingReference(ref);setSharpReaderTranslation(null);setCurrentView('bible-reader');}} onBack={()=>{setInitialResearchNote(null);setCurrentView('home');}} />}
         {currentView === 'academy-about' && (
           <AcademyAbout onBack={() => setCurrentView('academy-workspace')} />
         )}
