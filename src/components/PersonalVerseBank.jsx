@@ -1,209 +1,228 @@
 import React, { useState } from 'react';
-import { ArrowLeft, BookOpen, Trash2, Sparkles, Filter } from 'lucide-react';
+import { ArrowLeft, BookOpen, Trash2, Sparkles, Filter, Folder, Plus, Pencil, Check, X } from 'lucide-react';
+
+export const personalVerseKey = verse => JSON.stringify([
+  verse.book, Number(verse.chapter), Number(verse.verse), verse.translation
+]);
 
 const PersonalVerseBank = ({ onBack, userData, onUpdateUserData, onStartPersonalQuiz }) => {
   const [filterBook, setFilterBook] = useState('');
-  const [sortBy, setSortBy] = useState('dateAdded'); // dateAdded, book, reference
+  const [sortBy, setSortBy] = useState('dateAdded');
+  const [activeGroupId, setActiveGroupId] = useState('all');
+  const [nameEditor, setNameEditor] = useState(null);
+  const [groupName, setGroupName] = useState('');
+  const [nameError, setNameError] = useState('');
+  const [draftKeys, setDraftKeys] = useState(null);
+  const [status, setStatus] = useState('');
 
   const personalVerses = userData?.personalMemoryVerses || [];
+  const groups = userData?.personalVerseGroups || [];
+  const liveKeys = new Set(personalVerses.map(personalVerseKey));
+  const activeGroup = groups.find(group => group.id === activeGroupId);
+  const groupedKeys = new Set(groups.flatMap(group => group.verseKeys || []));
+  const scopedVerses = personalVerses.filter(verse =>
+    activeGroup ? (activeGroup.verseKeys || []).includes(personalVerseKey(verse))
+      : activeGroupId === 'ungrouped' ? !groupedKeys.has(personalVerseKey(verse)) : true
+  );
+  const uniqueBooks = [...new Set(scopedVerses.map(v => v.book))].sort();
+  const filteredVerses = scopedVerses.filter(verse => !filterBook || verse.book === filterBook)
+    .sort((a, b) => sortBy === 'dateAdded'
+      ? new Date(b.dateAdded) - new Date(a.dateAdded)
+      : a.book.localeCompare(b.book) || a.chapter - b.chapter || a.verse - b.verse);
 
-  // Get unique books from personal verses
-  const uniqueBooks = [...new Set(personalVerses.map(v => v.book))].sort();
-
-  // Filter and sort verses
-  const filteredVerses = personalVerses
-    .filter(verse => !filterBook || verse.book === filterBook)
-    .sort((a, b) => {
-      if (sortBy === 'dateAdded') {
-        return new Date(b.dateAdded) - new Date(a.dateAdded);
-      } else if (sortBy === 'book') {
-        return a.book.localeCompare(b.book) || a.chapter - b.chapter || a.verse - b.verse;
-      } else if (sortBy === 'reference') {
-        return a.book.localeCompare(b.book) || a.chapter - b.chapter || a.verse - b.verse;
-      }
-      return 0;
-    });
-
-  const removeVerse = (verse) => {
-    const confirmed = window.confirm(
-      `Remove ${verse.reference} from your Personal Verse Bank?`
-    );
-
-    if (confirmed) {
-      const updatedVerses = personalVerses.filter(v =>
-        !(v.book === verse.book &&
-          v.chapter === verse.chapter &&
-          v.verse === verse.verse &&
-          v.translation === verse.translation)
-      );
-
-      onUpdateUserData({
-        ...userData,
-        personalMemoryVerses: updatedVerses
-      });
+  const save = (nextGroups, nextVerses = personalVerses) => onUpdateUserData({
+    ...userData, personalVerseGroups: nextGroups, personalMemoryVerses: nextVerses
+  });
+  const selectGroup = id => {
+    setActiveGroupId(id); setFilterBook(''); setDraftKeys(null); setNameEditor(null); setStatus('');
+  };
+  const openNameEditor = group => {
+    setNameEditor(group ? group.id : 'new'); setGroupName(group?.name || '');
+    setNameError(''); setDraftKeys(null);
+  };
+  const submitName = event => {
+    event.preventDefault();
+    const name = groupName.trim().replace(/\s+/g, ' ');
+    if (!name) { setNameError('Enter a group name.'); return; }
+    if (groups.some(group => group.id !== nameEditor && group.name.toLowerCase() === name.toLowerCase())) {
+      setNameError('A group with this name already exists.'); return;
     }
+    if (nameEditor === 'new') {
+      const id = globalThis.crypto?.randomUUID?.() || ('group-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+      save([...groups, { id, name, verseKeys: [] }]);
+      selectGroup(id);
+      setDraftKeys([]);
+      setStatus('Group created. Select verses below to add them.');
+    } else {
+      save(groups.map(group => group.id === nameEditor ? { ...group, name } : group));
+      setStatus('Group renamed.');
+    }
+    setNameEditor(null); setNameError('');
   };
-
-  const formatDate = (isoDate) => {
-    const date = new Date(isoDate);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const deleteGroup = () => {
+    if (!activeGroup || !window.confirm('Delete "' + activeGroup.name + '"? Your saved verses will stay in the Personal Bank.')) return;
+    save(groups.filter(group => group.id !== activeGroup.id));
+    selectGroup('all'); setStatus('Group deleted. Your verses are still saved.');
   };
+  const toggleDraft = key => setDraftKeys(previous => previous.includes(key)
+    ? previous.filter(item => item !== key) : [...previous, key]);
+  const saveMembership = () => {
+    if (!activeGroup || !draftKeys) return;
+    const verseKeys = [...new Set(draftKeys)].filter(key => liveKeys.has(key));
+    save(groups.map(group => group.id === activeGroup.id ? { ...group, verseKeys } : group));
+    setDraftKeys(null); setFilterBook(''); setStatus('Group updated.');
+  };
+  const addToGroup = (verse, id) => {
+    if (!id) return;
+    const key = personalVerseKey(verse);
+    save(groups.map(group => group.id === id
+      ? { ...group, verseKeys: [...new Set([...(group.verseKeys || []), key])] } : group));
+    setStatus('Added to ' + groups.find(group => group.id === id)?.name + '.');
+  };
+  const removeFromGroup = verse => {
+    if (!activeGroup) return;
+    const key = personalVerseKey(verse);
+    save(groups.map(group => group.id === activeGroup.id
+      ? { ...group, verseKeys: (group.verseKeys || []).filter(item => item !== key) } : group));
+    setStatus('Removed from group. Verse remains in your bank.');
+  };
+  const removeVerse = verse => {
+    if (!window.confirm('Remove ' + verse.reference + ' from your Personal Verse Bank and all groups?')) return;
+    const key = personalVerseKey(verse);
+    save(groups.map(group => ({ ...group, verseKeys: (group.verseKeys || []).filter(item => item !== key) })),
+      personalVerses.filter(item => personalVerseKey(item) !== key));
+    setStatus('Verse removed from bank.');
+  };
+  const groupCount = group => (group.verseKeys || []).filter(key => liveKeys.has(key)).length;
+  const field = 'min-h-[44px] bg-slate-700 text-white border border-slate-600 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 focus:outline-none';
+  const button = 'min-h-[44px] px-3 py-2 rounded-lg font-semibold text-sm transition-colors';
+  const groupChip = id => button + (activeGroupId === id
+    ? ' bg-cyan-600 text-white' : ' bg-slate-800 border border-slate-600 text-slate-200 hover:border-cyan-400');
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-cyan-900/20 to-slate-900 text-white p-6">
-      <div className="max-w-5xl mx-auto">
-        {/* Header */}
-        <div className="flex items-center gap-4 mb-6">
-          <button
-            onClick={onBack}
-            className="p-2 hover:bg-slate-700 rounded-lg transition-all"
-          >
-            <ArrowLeft size={24} />
-          </button>
-          <div className="flex-1">
-            <h1 className="text-3xl font-bold flex items-center gap-3">
-              <BookOpen className="text-cyan-400" size={32} />
-              Personal Verse Bank
-            </h1>
-            <p className="text-slate-400 mt-1">
-              Your collection of {personalVerses.length} personal memory verses
-            </p>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-cyan-900/20 to-slate-900 text-white p-3 sm:p-6">
+      <div className="max-w-5xl mx-auto space-y-4">
+        <header className="flex items-center gap-3">
+          <button type="button" aria-label="Back" onClick={onBack} className="p-3 rounded-lg hover:bg-slate-700"><ArrowLeft size={24} /></button>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-3xl font-bold flex items-center gap-2"><BookOpen className="text-cyan-400 shrink-0" size={26} /> Personal Verse Bank</h1>
+            <p className="text-slate-400 text-sm mt-1">{personalVerses.length} saved verses · {groups.length} custom groups</p>
           </div>
-        </div>
+        </header>
 
-        {/* Quiz Button */}
-        {personalVerses.length > 0 && (
-          <div className="mb-6 p-4 bg-gradient-to-r from-cyan-600/20 to-blue-600/20 border-2 border-cyan-500/50 rounded-xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-lg flex items-center gap-2">
-                  <Sparkles className="text-cyan-400" size={20} />
-                  Quiz Your Personal Verses
-                </h3>
-                <p className="text-slate-300 text-sm mt-1">
-                  Practice with your personal memory verses in any verse-based quiz
-                </p>
-              </div>
-              <button
-                onClick={onStartPersonalQuiz}
-                className="px-6 py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 rounded-lg font-bold transition-all shadow-lg hover:shadow-cyan-500/50"
-              >
-                Start Personal Quiz
+        <section className="p-3 sm:p-4 bg-slate-800/60 rounded-xl border border-slate-600 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-bold flex items-center gap-2"><Folder size={20} className="text-cyan-400" /> My Groups</h2>
+            <button type="button" onClick={() => openNameEditor(null)} className={button + ' bg-cyan-700 hover:bg-cyan-600 flex items-center gap-1'}><Plus size={17} /> New Group</button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" aria-pressed={activeGroupId === 'all'} onClick={() => selectGroup('all')} className={groupChip('all')}>All Verses ({personalVerses.length})</button>
+            <button type="button" aria-pressed={activeGroupId === 'ungrouped'} onClick={() => selectGroup('ungrouped')} className={groupChip('ungrouped')}>Ungrouped ({personalVerses.filter(v => !groupedKeys.has(personalVerseKey(v))).length})</button>
+            {groups.map(group => (
+              <button type="button" key={group.id} aria-pressed={activeGroupId === group.id} onClick={() => selectGroup(group.id)} className={groupChip(group.id) + ' max-w-full break-words text-left'}>
+                {group.name} ({groupCount(group)})
               </button>
-            </div>
-          </div>
-        )}
-
-        {/* Filters and Sorting */}
-        {personalVerses.length > 0 && (
-          <div className="mb-6 p-4 bg-slate-800/50 rounded-lg border border-slate-600">
-            <div className="flex items-center gap-4 flex-wrap">
-              <div className="flex items-center gap-2">
-                <Filter size={18} className="text-slate-400" />
-                <span className="text-slate-300 text-sm font-semibold">Filter:</span>
-                <select
-                  value={filterBook}
-                  onChange={(e) => setFilterBook(e.target.value)}
-                  className="px-3 py-2 bg-slate-700 text-white border border-slate-600 rounded-lg focus:border-cyan-500 focus:outline-none"
-                >
-                  <option value="">All Books ({personalVerses.length})</option>
-                  {uniqueBooks.map(book => (
-                    <option key={book} value={book}>
-                      {book} ({personalVerses.filter(v => v.book === book).length})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-slate-300 text-sm font-semibold">Sort by:</span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="px-3 py-2 bg-slate-700 text-white border border-slate-600 rounded-lg focus:border-cyan-500 focus:outline-none"
-                >
-                  <option value="dateAdded">Date Added (Newest First)</option>
-                  <option value="book">Book & Reference</option>
-                </select>
-              </div>
-
-              <div className="ml-auto text-slate-400 text-sm">
-                Showing {filteredVerses.length} of {personalVerses.length} verses
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Verse List */}
-        {filteredVerses.length > 0 ? (
-          <div className="space-y-4">
-            {filteredVerses.map((verse, index) => (
-              <div
-                key={index}
-                className="group bg-slate-800/50 border border-slate-600 hover:border-cyan-500/50 rounded-lg p-4 transition-all hover:shadow-lg hover:shadow-cyan-500/10"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="flex-1">
-                    {/* Reference */}
-                    <div className="flex items-center gap-3 mb-2">
-                      <BookOpen size={18} className="text-cyan-400" />
-                      <span className="text-cyan-400 font-bold text-lg">
-                        {verse.reference}
-                      </span>
-                      <span className="text-slate-500 text-sm">
-                        ({verse.translation})
-                      </span>
-                      <span className="ml-auto text-slate-500 text-xs">
-                        Added {formatDate(verse.dateAdded)}
-                      </span>
-                    </div>
-
-                    {/* Verse Text */}
-                    <p className="text-slate-200 leading-relaxed pl-7">
-                      {verse.text}
-                    </p>
-                  </div>
-
-                  {/* Remove Button */}
-                  <button
-                    onClick={() => removeVerse(verse)}
-                    className="opacity-0 group-hover:opacity-100 p-2 bg-red-600 hover:bg-red-700 rounded-lg transition-all"
-                    title="Remove from Personal Verse Bank"
-                  >
-                    <Trash2 size={16} className="text-white" />
-                  </button>
-                </div>
-              </div>
             ))}
           </div>
-        ) : personalVerses.length === 0 ? (
-          <div className="text-center py-16">
-            <BookOpen size={64} className="mx-auto mb-4 text-slate-600" />
-            <h3 className="text-xl font-bold text-slate-400 mb-2">
-              No Personal Memory Verses Yet
-            </h3>
-            <p className="text-slate-500 mb-6">
-              Open Bible Reader and long-press any verse to save it to your Personal Verse Bank.
-            </p>
-            <button
-              onClick={onBack}
-              className="px-6 py-3 bg-cyan-600 hover:bg-cyan-700 rounded-lg font-bold transition-all"
-            >
-              Go to Bible Reader
-            </button>
+          {nameEditor && (
+            <form onSubmit={submitName} className="p-3 rounded-lg bg-slate-900 space-y-2">
+              <label htmlFor="personal-group-name" className="block text-sm font-semibold">{nameEditor === 'new' ? 'Name your group' : 'Rename group'}</label>
+              <input id="personal-group-name" autoFocus maxLength={60} value={groupName} onChange={e => { setGroupName(e.target.value); setNameError(''); }} placeholder="e.g. Divinity of Christ" className={field + ' w-full'} />
+              {nameError && <p role="alert" className="text-amber-300 text-sm">{nameError}</p>}
+              <div className="flex gap-2">
+                <button type="submit" className={button + ' bg-cyan-700'}>{nameEditor === 'new' ? 'Create Group' : 'Save Name'}</button>
+                <button type="button" onClick={() => setNameEditor(null)} className={button + ' bg-slate-700'}>Cancel</button>
+              </div>
+            </form>
+          )}
+          {activeGroup && (
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-700">
+              <button type="button" onClick={() => { setNameEditor(null); setDraftKeys((activeGroup.verseKeys || []).filter(key => liveKeys.has(key))); }} className={button + ' bg-cyan-700 flex items-center gap-1'}><Plus size={16} /> Manage Verses</button>
+              <button type="button" onClick={() => openNameEditor(activeGroup)} className={button + ' bg-slate-700 flex items-center gap-1'}><Pencil size={16} /> Rename</button>
+              <button type="button" onClick={deleteGroup} className={button + ' text-red-300 bg-slate-700 flex items-center gap-1'}><Trash2 size={16} /> Delete Group</button>
+            </div>
+          )}
+          {status && <p role="status" className="text-sm text-cyan-200 break-words">{status}</p>}
+        </section>
+
+        {activeGroup && draftKeys !== null && (
+          <section className="p-3 sm:p-4 bg-slate-800 rounded-xl border border-cyan-700 space-y-3">
+            <h2 className="font-bold break-words">Select verses for {activeGroup.name}</h2>
+            <p className="text-sm text-slate-400">Choose any saved verses. A verse can belong to several groups.</p>
+            {personalVerses.length === 0 ? <p className="text-sm text-slate-300">Save verses from Bible Reader first.</p> : (
+              <div className="max-h-80 overflow-y-auto space-y-1">
+                {personalVerses.map((verse, index) => {
+                  const key = personalVerseKey(verse);
+                  return <label key={key + index} className="flex items-start gap-3 p-3 rounded-lg hover:bg-slate-700 cursor-pointer">
+                    <input type="checkbox" checked={draftKeys.includes(key)} onChange={() => toggleDraft(key)} className="mt-1 w-5 h-5 accent-cyan-500 shrink-0" />
+                    <span className="min-w-0"><span className="block font-semibold text-cyan-300">{verse.reference} ({verse.translation})</span><span className="block text-sm text-slate-300 line-clamp-2">{verse.text}</span></span>
+                  </label>;
+                })}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setDraftKeys([...liveKeys])} className={button + ' bg-slate-700'}>Select All</button>
+              <button type="button" onClick={() => setDraftKeys([])} className={button + ' bg-slate-700'}>Clear</button>
+              <button type="button" onClick={saveMembership} className={button + ' bg-cyan-700 flex items-center gap-1'}><Check size={17} /> Save ({draftKeys.length})</button>
+              <button type="button" onClick={() => setDraftKeys(null)} className={button + ' bg-slate-700 flex items-center gap-1'}><X size={16} /> Cancel</button>
+            </div>
+          </section>
+        )}
+
+        {personalVerses.length > 0 && (
+          <section className="p-4 bg-gradient-to-r from-cyan-600/20 to-blue-600/20 border border-cyan-500/50 rounded-xl flex flex-wrap items-center justify-between gap-3">
+            <div><h3 className="font-bold flex items-center gap-2"><Sparkles className="text-cyan-400" size={20} /> Quiz Your Personal Verses</h3><p className="text-slate-300 text-sm mt-1">Practice all saved verses in a personal quiz.</p></div>
+            <button type="button" onClick={onStartPersonalQuiz} className={button + ' bg-cyan-700 hover:bg-cyan-600'}>Start Personal Quiz</button>
+          </section>
+        )}
+
+        {scopedVerses.length > 0 && (
+          <section className="p-3 bg-slate-800/50 rounded-lg border border-slate-600 flex flex-wrap items-center gap-2">
+            <Filter size={18} className="text-slate-400" />
+            <select aria-label="Filter by Bible book" value={filterBook} onChange={e => setFilterBook(e.target.value)} className={field + ' max-w-full'}>
+              <option value="">All Books ({scopedVerses.length})</option>
+              {uniqueBooks.map(book => <option key={book} value={book}>{book}</option>)}
+            </select>
+            <select aria-label="Sort verses" value={sortBy} onChange={e => setSortBy(e.target.value)} className={field + ' max-w-full'}>
+              <option value="dateAdded">Newest First</option><option value="book">Book & Reference</option>
+            </select>
+            <span className="text-xs text-slate-400">Showing {filteredVerses.length} of {scopedVerses.length}</span>
+          </section>
+        )}
+        <h2 className="font-bold text-slate-200 break-words">{activeGroup?.name || (activeGroupId === 'ungrouped' ? 'Ungrouped verses' : 'All saved verses')}</h2>
+        {filteredVerses.length ? (
+          <div className="space-y-3">
+            {filteredVerses.map((verse, index) => {
+              const key = personalVerseKey(verse);
+              const memberships = groups.filter(group => (group.verseKeys || []).includes(key));
+              const available = groups.filter(group => !memberships.includes(group));
+              return (
+                <article key={key + index} className="p-3 sm:p-4 bg-slate-800/50 border border-slate-600 rounded-lg space-y-3">
+                  <div className="flex items-center flex-wrap gap-2">
+                    <BookOpen size={18} className="text-cyan-400 shrink-0" />
+                    <span className="font-bold text-cyan-400">{verse.reference}</span><span className="text-slate-400 text-xs">({verse.translation})</span>
+                    {verse.dateAdded && <span className="text-slate-400 text-xs ml-auto">Added {new Date(verse.dateAdded).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>}
+                  </div>
+                  <p className="text-slate-200 leading-relaxed">{verse.text}</p>
+                  {memberships.length > 0 && <div className="flex flex-wrap gap-1">{memberships.map(group => <span key={group.id} className="text-xs px-2 py-1 rounded-full bg-cyan-900/60 text-cyan-200 break-all">{group.name}</span>)}</div>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {available.length > 0 && <select aria-label={'Add ' + verse.reference + ' to group'} value="" onChange={e => addToGroup(verse, e.target.value)} className={field + ' max-w-full min-w-0 flex-1'}>
+                      <option value="">Add to group…</option>{available.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+                    </select>}
+                    {activeGroup && <button type="button" onClick={() => removeFromGroup(verse)} className={button + ' bg-slate-700'}>Remove from group</button>}
+                    { !activeGroup && <button type="button" onClick={() => removeVerse(verse)} aria-label={'Delete ' + verse.reference + ' from bank'} title="Delete from bank" className={button + ' bg-red-900/60 text-red-200'}><Trash2 size={17} /></button>}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         ) : (
-          <div className="text-center py-16">
-            <Filter size={64} className="mx-auto mb-4 text-slate-600" />
-            <h3 className="text-xl font-bold text-slate-400 mb-2">
-              No verses match your filter
-            </h3>
-            <button
-              onClick={() => setFilterBook('')}
-              className="px-6 py-3 bg-cyan-600 hover:bg-cyan-700 rounded-lg font-bold transition-all"
-            >
-              Clear Filter
-            </button>
+          <div className="text-center py-10 text-slate-400">
+            <BookOpen size={44} className="mx-auto mb-3 text-slate-600" />
+            <p className="font-semibold">{filterBook ? 'No verses match this filter' : activeGroup ? 'This group is empty' : activeGroupId === 'ungrouped' && personalVerses.length ? 'All verses are grouped' : 'No personal memory verses yet'}</p>
+            {filterBook ? <button type="button" onClick={() => setFilterBook('')} className={button + ' mt-3 bg-slate-700'}>Clear Filter</button>
+              : activeGroup ? <p className="text-sm mt-2">Use Manage Verses to add saved scriptures.</p>
+              : !personalVerses.length ? <p className="text-sm mt-2">Long-press a verse in Bible Reader to save it to your bank.</p> : null}
           </div>
         )}
       </div>
