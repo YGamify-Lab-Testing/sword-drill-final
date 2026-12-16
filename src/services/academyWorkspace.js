@@ -51,9 +51,17 @@ export const KNOWLEDGE_LINKS=[
  {id:'logos',name:'Logos',kind:'Greek word',refs:['John 1:1','John 1:14'],links:['messiah','manuscripts'],view:'greek-lexicon'},
  {id:'pentecost',name:'Pentecost',kind:'Event',refs:['Leviticus 23:15-21','Acts 2:1-4'],links:['jerusalem','spirit'],view:'storyline-quiz'},
  {id:'spirit',name:'Holy Spirit',kind:'Doctrine',refs:['John 14:26','Acts 2:1-4'],links:['pentecost'],view:'sharp-assistant'},
- {id:'manuscripts',name:'Codex Sinaiticus',kind:'Manuscript',refs:['John 1:1'],links:['logos'],view:'unlockable-sinaiticus'}
+ {id:'manuscripts',name:'Codex Sinaiticus',kind:'Manuscript',refs:['John 1:1'],links:['logos','septuagint'],view:'unlockable-sinaiticus'},
+ {id:'septuagint',name:'Septuagint',kind:'Textual tradition',refs:['Isaiah 7:14','Matthew 1:23'],links:['manuscripts','messiah'],view:'unlockable-lxx'},
+ {id:'abraham',name:'Abraham',kind:'Person',refs:['Genesis 12:1-3','Genesis 15:6'],links:['covenant','faith','hebron'],view:'biblical-bloodlines'},
+ {id:'faith',name:'Faith',kind:'Doctrine',refs:['Genesis 15:6','Romans 4:3'],links:['abraham','messiah'],view:'sharp-assistant'},
+ {id:'hebron',name:'Hebron',kind:'Place',refs:['Genesis 23:19','2 Samuel 2:1-4'],links:['abraham','david'],view:'bible-geoguesser'},
+ {id:'moses',name:'Moses',kind:'Person',refs:['Exodus 3:1-15','Exodus 19:1-6'],links:['exodus','torah'],view:'biblical-bloodlines'},
+ {id:'exodus',name:'Exodus',kind:'Event',refs:['Exodus 12:31-42','Exodus 14:21-31'],links:['moses','passover'],view:'storyline-quiz'},
+ {id:'torah',name:'Torah',kind:'Hebrew word / textual collection',refs:['Deuteronomy 6:4-9','Psalm 1:2'],links:['moses','passover'],view:'hebrew-lexicon'},
+ {id:'passover',name:'Passover',kind:'Event / feast',refs:['Exodus 12:1-14','Luke 22:7-20'],links:['exodus','torah','messiah'],view:'calendar'}
 ];
-export function learningRecommendations(data={},now=Date.now()){
+export function learningRecommendations(data={},now=Date.now(),languageMastery={}){
  const due=(data.personalMemoryVerses||[]).filter(v=>{const k=JSON.stringify([v.book,Number(v.chapter),Number(v.verse),v.translation]);const p=data.personalVerseReviews?.[k];return !p?.nextReviewAt||p.nextReviewAt<=now;}).length;
  const s=academyStatus(data);
  const out=[];
@@ -61,6 +69,9 @@ export function learningRecommendations(data={},now=Date.now()){
  if((data.personalStudyPassages||[]).some(p=>{const k=JSON.stringify([p.book,Number(p.chapter),Number(p.start),Number(p.end),p.translation]);const stages=data.personalPassageProgress?.[k]?.stages||{};return Array.from({length:Math.ceil(p.verses.length/4)},(_,i)=>i).some(i=>(stages[i]||0)<4)||stages[-1]!==4;}))out.push({title:'Continue passage mastery',detail:'Incomplete saved passage study',view:'personal-verse-bank'});
  const next=[...s.language.filter(c=>!s.language.some(x=>x.passed)),...s.associate,s.cap,...s.diploma,s.dipCap].find(c=>!c.passed&&!admissionBlock(c.route,data));
  if(next)out.push({title:next.name,detail:next.started?'Resume Academy coursework':'Next eligible Academy course',course:next.route});
+ const routes={koineGreek:'greek-course',ancientHebrew:'hebrew-course',paleoHebrew:'paleo-hebrew-course',amharic:'amharic-course',aramaic:'aramaic-course',greekI:'greek-i-course',greekII:'greek-ii-course',hebrewI:'hebrew-i-course',hebrewII:'hebrew-ii-course'};
+ const weak=Object.entries(languageMastery).flatMap(([course,skills])=>Object.entries(skills||{}).map(([skill,r])=>({course,skill,attempts:r.attempts||0,accuracy:(r.correct||0)/Math.max(1,r.attempts||0)}))).filter(r=>routes[r.course]&&r.attempts>=3&&r.accuracy<0.8&&!admissionBlock(routes[r.course],data)).sort((a,b)=>a.accuracy-b.accuracy)[0];
+ if(weak)out.push({title:'Review '+weak.skill,detail:weak.course+' · '+Math.round(weak.accuracy*100)+'% recorded accuracy',course:routes[weak.course]});
  out.push({title:'Practice biblical geography',detail:'Explore locations and history',view:'bible-geoguesser'},{title:'Study original-language vocabulary',detail:'Greek lexicon practice',view:'greek-lexicon'});
  return out;
 }
