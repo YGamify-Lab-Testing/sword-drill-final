@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Search, X, Columns, BookOpen, Mic, MicOff } from 'lucide-react';
-import { simplifyText } from '../services/simplifiedMode';
 import { getKjvStrongsChapter } from '../services/kjvStrongsProvider';
 import { ESV_TRANSLATION, getEsvChapter, searchEsv } from '../services/esvApiService';
 import AddVerseConfirmation from './AddVerseConfirmation';
@@ -411,12 +410,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
           // Convert object to array format and remove paragraph markers
           const verses = Object.entries(chapterData).map(([verseNum, text]) => {
             // Remove paragraph marker at the beginning
-            let cleanedText = text.replace(/^¶\s*/, '');
-
-            // Apply simplified mode if enabled
-            if (userData?.simplifiedMode) {
-              cleanedText = simplifyText(cleanedText, activeTranslation);
-            }
+            const cleanedText = text.replace(/^¶\s*/, '');
 
             return {
               verse: parseInt(verseNum),
@@ -427,15 +421,11 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
           update(verses);
         } else {
           console.error(`Chapter ${chapter} not found in ${book.name}`);
-          update([
-            { verse: 1, text: `Chapter ${chapter} not found in ${book.name}. Available chapters: ${Object.keys(data.chapters).join(', ')}` }
-          ]);
+          throw new Error(`Chapter ${chapter} not available in ${activeTranslation}.`);
         }
       } else {
         console.error('Failed to fetch:', response.status, response.statusText);
-        update([
-          { verse: 1, text: `${book.name} not found in ${activeTranslation}. Status: ${response.status}` }
-        ]);
+        throw new Error(`${book.name} not available in ${activeTranslation}.`);
       }
     } catch (error) {
       console.error('Error loading chapter:', error);
@@ -487,12 +477,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
         if (chapterData) {
           const verses = Object.entries(chapterData).map(([verseNum, text]) => {
             // Remove paragraph marker at the beginning
-            let cleanedText = text.replace(/^¶\s*/, '');
-
-            // Apply simplified mode if enabled
-            if (userData?.simplifiedMode) {
-              cleanedText = simplifyText(cleanedText, translation);
-            }
+            const cleanedText = text.replace(/^¶\s*/, '');
 
             return {
               verse: parseInt(verseNum),
@@ -502,15 +487,11 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
           update(verses);
         } else {
           console.error(`Chapter ${chapter} not found in ${book.name} (${translation})`);
-          update([
-            { verse: 1, text: `Chapter ${chapter} not found in ${book.name}` }
-          ]);
+          throw new Error(`Chapter ${chapter} not available in ${translation}.`);
         }
       } else {
         console.error('Failed to fetch secondary translation:', response.status, response.statusText);
-        update([
-          { verse: 1, text: `${book.name} not found in ${translation}. Status: ${response.status}` }
-        ]);
+        throw new Error(`${book.name} not available in ${translation}.`);
       }
     } catch (error) {
       console.error('Error loading secondary chapter:', error);
