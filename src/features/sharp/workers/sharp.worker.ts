@@ -5,7 +5,7 @@ import {sourceComparison} from "../engine/reasoning/sourceComparison";
 import {morphologyAnswer} from "../engine/reasoning/morphology";
 import {transcriptionAnswer} from "../engine/reasoning/transcriptionLab";
 import {coverageAnswer,researchCoverage,canonNote} from "../engine/reasoning/manuscriptCoverage";
-import {runManuscriptAudit} from "../engine/reasoning/manuscriptAudit";
+import {runPhase12FAudit} from "../engine/reasoning/phase12fAudit";
 import {loadGenealogyCatalog,lookupGenealogy} from "../engine/genealogyCatalog";
 import {runLanguageBenchmark} from "../engine/reasoning/languageBenchmark";
 import {evaluateEnglishArgument,formatEnglishArgument} from "../engine/reasoning/englishArgument";
@@ -78,7 +78,7 @@ globalThis.onmessage = (event: MessageEvent) => {
       if (action === "reasoningBenchmark") {send(requestId,true,{reasoningBenchmark:runLanguageBenchmark()});return;}
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
       if (action === "manuscriptCoverage") {send(requestId,true,{manuscriptCoverage:researchCoverage()});return;}
-      if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runManuscriptAudit()});return;}
+      if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runPhase12FAudit()});return;}
       if (action === "historicalStudyCatalog") {send(requestId,true,{historicalStudies:[...ARCHAEOLOGY,...TEXTUAL_STUDIES,...MANUSCRIPTS]});return;}
       if (action === "researchGraphStats") { send(requestId,true,researchGraph().counts); return; }
       if (!engine)
