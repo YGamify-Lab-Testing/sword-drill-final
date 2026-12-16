@@ -439,5 +439,12 @@
     "verses": 2527,
     "words": 19651,
     "irregular": 1
+  },
+  {
+    "book": "Isaiah",
+    "code": "Isa",
+    "verses": 1291,
+    "words": 16974,
+    "irregular": 1
   }
 ]
