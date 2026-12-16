@@ -1,5 +1,5 @@
 import {rewriteNaturalQuestion} from "./naturalLanguage";
-import {answerReasoning,passageContext,resolveEntity} from "./index";
+import {answerReasoning,passageContext,resolveEntity,decomposeQuestion} from "./index";
 import {applyCatalogStudy,retrieveCatalogRange} from "./catalogStudy";
 import {parseReferences} from "../retrieval/references";
 import {matchComparison,matchConditional} from "../../data/reasoningStudies";
@@ -31,10 +31,11 @@ export function applyReasoning(plan,bible,query,raw,priorQuestion=""){
  }
  if(!query.references.length&&applyCatalogStudy(plan,bible,raw,parseReferences))return;
  if(!query.references.length){
+   const compound=decomposeQuestion(raw).length>1;
    const opposing=query.intents.includes("OPPOSING_INTERPRETATION");
    const studyQuestion=/\b(?:what|why|how|does|do|is|are|can|should|compare|explain|if|when)\b/i.test(raw)&&!/^(?:show|find|list|where)\b/i.test(raw.trim());
-   const conditional=studyQuestion&&!opposing?matchConditional(raw):null;
-   const comparison=(studyQuestion||opposing)&&!conditional?(matchComparison(raw)||(opposing&&priorQuestion?matchComparison(priorQuestion):null)):null;
+   const conditional=!compound&&studyQuestion&&!opposing?matchConditional(raw):null;
+   const comparison=!compound&&(studyQuestion||opposing)&&!conditional?(matchComparison(raw)||(opposing&&priorQuestion?matchComparison(priorQuestion):null)):null;
    if(opposing&&!comparison)return;
    if(conditional||comparison){
      const parts=conditional?[{text:conditional.consequence,refs:conditional.refs}]:comparison.parts;

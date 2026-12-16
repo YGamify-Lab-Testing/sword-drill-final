@@ -1,3 +1,4 @@
+import {splitQuestions} from "./decomposition";
 import {personAlias} from "./vocabulary";
 import {rewriteNaturalQuestion} from "./naturalLanguage";
 import {kinshipProof} from "./kinship";
@@ -147,11 +148,7 @@ function familyList(relation,entity){
  if(relation==="spouse"){const facts=[...by("spouse",entity),...inverse("spouse",entity)];return facts.length?result(entity+"'s recorded spouse relationships include "+list(facts.map(f=>f.subject===entity?f.object:f.subject))+".",facts,"symmetric-spouse","explicit"):unknown("spouse information for "+entity);}
  return null;
 }
-export function decomposeQuestion(q){
- // Only independently answerable interrogatives, not arbitrary conjunctions within names or doctrinal phrases.
- const parts=String(q).trim().split(/\s+(?:and|also)\s+(?=(?:who|what|where|when|why|how|was|is|did)\b)/i);
- return parts.length>1&&parts.length<=3?parts:[String(q)];
-}
+export function decomposeQuestion(q){return splitQuestions(q);}
 export function answerReasoning(q){
  const parts=decomposeQuestion(q),answers=parts.map(analyzeQuestion);
  return answers.some(Boolean)?answers.map((a,i)=>a||({text:"I could not resolve this part of the question from the installed rules: "+parts[i],facts:[],rule:"unsupported-subquestion",kind:"insufficient"})):null;
