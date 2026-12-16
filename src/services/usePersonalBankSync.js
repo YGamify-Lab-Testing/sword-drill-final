@@ -116,6 +116,10 @@ export function usePersonalBankSync(uid) {
     if(bank.personalPassageProgress[op.id]?.lastAttemptId===op.attemptId)return;
     enqueue([{...op,kind:'passageReview'}],expectedScope);
   },[enqueue]);
+  const recordRecitation=useCallback((op,expectedScope)=>{
+    if(ref.current.scope!==expectedScope)return false;
+    return enqueue([{...op,kind:'recitationReview'}],expectedScope);
+  },[enqueue]);
   const guest=uid?visible(load('guest')):emptyBank();
   const importBank=applyBankOperations(guest,[{kind:'import',bank:legacy}]);
   const canImport=!record.imported&&hasBank(importBank);
@@ -125,5 +129,5 @@ export function usePersonalBankSync(uid) {
       write(LEGACY,emptyBank());setLegacy(emptyBank());
     }
   };
-  return {bank,scope,status:view.scope===scope?status:'connecting',storageIssue,canImport,importLocal,updateBank,recordReview,recordPassageReview};
+  return {bank,scope,status:view.scope===scope?status:'connecting',storageIssue,canImport,importLocal,updateBank,recordReview,recordPassageReview,recordRecitation};
 }
