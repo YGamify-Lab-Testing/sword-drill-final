@@ -208,5 +208,47 @@
     "verses": 404,
     "words": 9870,
     "irregular": 1
+  },
+  {
+    "book": "Genesis",
+    "code": "Gen",
+    "verses": 1533,
+    "words": 20629,
+    "irregular": 0
+  },
+  {
+    "book": "Nahum",
+    "code": "Nah",
+    "verses": 47,
+    "words": 562,
+    "irregular": 0
+  },
+  {
+    "book": "Habakkuk",
+    "code": "Hab",
+    "verses": 56,
+    "words": 672,
+    "irregular": 0
+  },
+  {
+    "book": "Zephaniah",
+    "code": "Zeph",
+    "verses": 53,
+    "words": 769,
+    "irregular": 0
+  },
+  {
+    "book": "Haggai",
+    "code": "Hag",
+    "verses": 38,
+    "words": 601,
+    "irregular": 0
+  },
+  {
+    "book": "Malachi",
+    "code": "Mal",
+    "verses": 55,
+    "words": 876,
+    "irregular": 0
   }
 ]
