@@ -1,4 +1,4 @@
-import { personalVerseKey, recordPersonalReview, getPersonalReviewStats, choosePersonalReviewVerse } from './personalVerseReview';
+import { personalVerseKey, recordPersonalReview, getPersonalReviewStats, choosePersonalReviewVerse, getDailyReviewQueue } from './personalVerseReview';
 
 const DAY = 86400000;
 const start = 1700000000000;
@@ -29,4 +29,24 @@ test('weak due verses precede new verses, and selection never leaves supplied gr
   expect(choosePersonalReviewVerse([a,b],progress,start+600000,()=>0)).toEqual(a);
   expect(choosePersonalReviewVerse([b],progress,start+600000,()=>0)).toEqual(b);
   expect(choosePersonalReviewVerse([],progress,start)).toBeNull();
+});
+
+
+test('daily queue deduplicates shared verses, includes translations independently, and never includes future reviews', () => {
+  const x = {...a,text:'First'};
+  const y = {...b,text:'Second'};
+  const later = recordPersonalReview({},personalVerseKey(x),true,'x',start);
+  expect(getDailyReviewQueue([x,x,y],later,start)).toMatchObject({due:1,cleared:1,reviewedToday:1,percent:50,dueVerses:[y]});
+  expect(getDailyReviewQueue([x,x,y],later,start+DAY).dueVerses).toHaveLength(2);
+});
+
+test('missed scriptures return after ten minutes and weak due scriptures take priority', () => {
+  const x = {...a,text:'First'};
+  const y = {...b,text:'Second'};
+  const miss = recordPersonalReview({},personalVerseKey(y),false,'y',start);
+  expect(getDailyReviewQueue([x,y],miss,start).dueVerses).toEqual([x]);
+  const retry = getDailyReviewQueue([x,y],miss,start+600000);
+  expect(retry.dueVerses).toEqual([y,x]);
+  expect(retry.weakDue).toBe(1);
+  expect(retry.cleared).toBe(0);
 });
