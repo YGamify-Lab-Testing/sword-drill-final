@@ -98,6 +98,11 @@ const BOOK_NUMBERS = {
 
 // Cache for loaded books
 const bookCache = new Map();
+const INDEX_CACHE_LIMIT=4;
+export function indexInterlinearBook(bookData,bookName){
+ const map=new Map();if(!Array.isArray(bookData))return map;
+ for(const row of bookData){const p=parseVerseId(row?.id);if(!p||p.book!==bookName||!Array.isArray(row.verse)||!row.verse.length)continue;const key=p.chapter+':'+p.verse;if(map.has(key))map.set(key,null);else map.set(key,row);}return map;
+}
 
 function publicUrl(path) {
   return `${process.env.PUBLIC_URL || ''}${path}`;
@@ -109,11 +114,12 @@ function publicUrl(path) {
  * @returns {Promise<Array|null>} Array of verse objects
  */
 async function loadBook(bookName) {
+  bookName=bookName==='Psalm'?'Psalms':bookName;
   const file = BOOK_FILES[bookName];
   if (!file) return null;
 
   if (bookCache.has(bookName)) {
-    return bookCache.get(bookName);
+    const value=bookCache.get(bookName);bookCache.delete(bookName);bookCache.set(bookName,value);return value;
   }
 
   try {
@@ -122,11 +128,11 @@ async function loadBook(bookName) {
       throw new Error(`HTTP ${res.status}`);
     }
     const json = await res.json();
-    bookCache.set(bookName, json);
-    return json;
+    const indexed=indexInterlinearBook(json,bookName);if(!indexed.size)return null;
+    bookCache.set(bookName,indexed);if(bookCache.size>INDEX_CACHE_LIMIT)bookCache.delete(bookCache.keys().next().value);
+    return indexed;
   } catch (e) {
     console.warn(`[Interlinear] Could not load ${bookName}:`, e.message);
-    bookCache.set(bookName, null);
     return null;
   }
 }
@@ -138,14 +144,14 @@ async function loadBook(bookName) {
  * @returns {Object|null} Parsed reference
  */
 function parseVerseId(id) {
-  if (!id || id.length < 8) return null;
+  if (typeof id!=='string'||!/^\d{8}$/.test(id)) return null;
 
   const bookNum = parseInt(id.substring(0, 2));
   const chapter = parseInt(id.substring(2, 5));
   const verse = parseInt(id.substring(5, 8));
 
   const book = BOOK_NUMBERS[bookNum];
-  if (!book) return null;
+  if (!book||chapter<1||verse<1) return null;
 
   return { book, chapter, verse };
 }
@@ -158,6 +164,7 @@ function parseVerseId(id) {
  * @returns {Object|null} Verse data
  */
 function findVerse(bookData, chapter, verse) {
+  if(bookData instanceof Map)return bookData.get(chapter+':'+verse)||null;
   if (!bookData || !Array.isArray(bookData)) return null;
 
   for (const verseObj of bookData) {
@@ -185,9 +192,8 @@ export async function getInterlinearVerse(book, chapter, verse) {
   if (!verseData || !verseData.verse) return null;
 
   // Determine language (Greek or Hebrew)
-  const firstWord = verseData.verse[0];
-  const isGreek = firstWord && firstWord.number && firstWord.number.toLowerCase().startsWith('g');
-  const language = isGreek ? 'Greek' : 'Hebrew';
+  const bookNum=Number(verseData.id.slice(0,2));
+  const language=bookNum>=40?'Greek':(bookNum===27&&((chapter===2&&verse>=4)||(chapter>=3&&chapter<=7))||bookNum===15&&((chapter===4&&verse>=8)||chapter===5||chapter===6&&verse<=18||chapter===7&&verse>=12&&verse<=26)||bookNum===24&&chapter===10&&verse===11)?'Hebrew/Aramaic section':'Hebrew';
 
   return {
     reference: `${book} ${chapter}:${verse}`,
@@ -195,11 +201,11 @@ export async function getInterlinearVerse(book, chapter, verse) {
     chapter,
     verse,
     language,
-    words: verseData.verse.map(wordObj => ({
+    words: verseData.verse.map((wordObj,index) => ({
       original: wordObj.word || '',
       english: wordObj.text || '',
       strongs: wordObj.number ? wordObj.number.toUpperCase() : null,
-      wordOrder: wordObj.i
+      wordOrder: index, sourceOrder: wordObj.i
     }))
   };
 }

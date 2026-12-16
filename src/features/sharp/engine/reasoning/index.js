@@ -1,3 +1,4 @@
+import {kinshipProof} from "./kinship";
 import {FACTS,CONTEXTS} from "../../data/reasoningFacts";
 const unique=arr=>[...new Set(arr)];
 const norm=s=>String(s||"").toLowerCase().replace(/[’‘]/g,"'").replace(/[^\p{L}\p{N}' ]/gu," ").replace(/\s+/g," ").trim();
@@ -98,7 +99,10 @@ export function analyzeQuestion(question){
  const match=(pattern,fn)=>{const m=q.match(pattern);return m?fn(...m.slice(1)):null;};
  const one=(s,fn)=>{const e=resolveEntity(s);return e?fn(e):null;};
  const two=(a,b,fn)=>{const x=resolveEntity(a),y=resolveEntity(b);return x&&y&&x!==y?fn(x,y):null;};
- return match(/^(?:how (?:were|are|was|is) (.+?) (?:and|related to) (.+?)(?: related)?|what is the relationship between (.+?) and (.+))$/,(a,b,c,d)=>two(a||c,b||d,family))
+ const kin=(x,y,rel)=>{const proof=kinshipProof(FACTS,x,y,rel);return proof.length?result("Yes. The recorded parent links support "+rel+" between "+x+" and "+y+". Shared ancestry may be through a half-sibling relationship.",proof,"kinship-"+rel):unknown("the requested "+rel+" relationship between "+x+" and "+y);};
+ return match(/^(?:was|is) (.+?) (?:a |the )?(parent sibling|sibling child) of (.+)$/,(a,r,b)=>two(a,b,(x,y)=>kin(x,y,r.replace(" ","-"))))
+ ||match(/^(?:were|are) (.+?) and (.+?) first cousins$/,(a,b)=>two(a,b,(x,y)=>kin(x,y,"first-cousin")))
+ ||match(/^(?:how (?:were|are|was|is) (.+?) (?:and|related to) (.+?)(?: related)?|what is the relationship between (.+?) and (.+))$/,(a,b,c,d)=>two(a||c,b||d,family))
  ||match(/^(?:is|was) (.+?) (?:a descendant of|descended from|in the lineage of) (.+)$/,(a,b)=>two(a,b,ancestry))
  ||match(/^(?:is|was) (.+?) (?:an ancestor of|forefather of) (.+)$/,(a,b)=>two(a,b,(x,y)=>ancestry(y,x)))
  ||match(/^(?:is|was) (.+?) (?:the |a )?parent of (.+)$/,(a,b)=>two(a,b,(x,y)=>namedRelation(x,y,"parent","is a recorded parent of")))
@@ -120,7 +124,7 @@ export function analyzeQuestion(question){
  ||match(/^who (?:was|is) (.+)$/,(e)=>one(e,x=>by("role",x).length?directList(x,"role",false,(n,v)=>n+" is identified in the biblical account as "+v+"."):null))
  ||null;
 }
-const female=new Set(["Sarah","Hagar","Rebekah","Leah","Rachel","Bilhah","Zilpah","Tamar","Jochebed","Ruth","Bathsheba","Elizabeth","Mary","Miriam","Mary of Bethany","Martha","Michal"]);
+const female=new Set(["Eve","Sarah","Hagar","Rebekah","Leah","Rachel","Bilhah","Zilpah","Tamar","Jochebed","Ruth","Bathsheba","Elizabeth","Mary","Miriam","Mary of Bethany","Martha","Michal"]);
 function genderedParent(role,entity){
  const facts=inverse("parent",entity).filter(f=>role==="mother"?female.has(f.subject):!female.has(f.subject));
  return facts.length?result(list(facts.map(f=>f.subject))+" is recorded as "+entity+"'s "+role+".",facts,"gendered-parent-lookup","explicit"):unknown(entity+"'s "+role);

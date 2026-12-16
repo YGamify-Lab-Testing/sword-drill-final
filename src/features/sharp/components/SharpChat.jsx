@@ -198,7 +198,7 @@ export default function SharpChat({
         cloud conversation history is used.
       </div>
       <details className="sharp2-proof"><summary>Research Intelligence tools</summary><ResearchIntelligencePanel edition={translation} disabled={ready?.translation!==translation||busy} onValidate={references=>request("validateCitations",{references})} onReference={reference=>onOpenScripture?.({reference,translation})} onNavigate={onNavigate}/></details>
-      <details className="sharp2-proof"><summary>Knowledge Graph explorer</summary><SharpKnowledgeGraph request={request} edition={translation} disabled={ready?.translation!==translation||busy} onReference={reference=>onOpenScripture?.({reference,translation})}/></details>
+      <details className="sharp2-proof"><summary>Knowledge Graph explorer</summary><SharpKnowledgeGraph bloodlinesUnlocked={Boolean(userData.unlockables?.bloodlines)} request={request} edition={translation} disabled={ready?.translation!==translation||busy} onReference={reference=>onOpenScripture?.({reference,translation})}/></details>
       <div className="sharp2-tools">
         <label>
           Bible edition
@@ -302,6 +302,7 @@ export default function SharpChat({
                 "How were Moses and Aaron related?",
                 "Was Jesus a descendant of Abraham?",
                 "Explain John 1:1",
+                "Interlinear John 1:1",
                 "How do I change translations?",
               ].map((q) => (
                 <button key={q} disabled={!canAsk} onClick={() => ask(q)}>
