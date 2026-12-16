@@ -4,6 +4,7 @@ import { simplifyText } from '../services/simplifiedMode';
 import { getKjvStrongsChapter } from '../services/kjvStrongsProvider';
 import { ESV_TRANSLATION, getEsvChapter, searchEsv } from '../services/esvApiService';
 import AddVerseConfirmation from './AddVerseConfirmation';
+import {makeStudyPassage,passageKey} from '../services/passageStudy';
 import { saveVocabulary, readVocabulary } from '../services/languageVocabulary';
 
 export const parseBibleReference = (reference, bibleBooks) => {
@@ -45,7 +46,7 @@ export function normalizeSpokenReference(value) {
   return text.replace(/^(.*?\s\d+)\s+(\d+)(?=-|$)/,'$1:$2');
 }
 
-const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference = null, userData, onUpdateUserData, userId }) => {
+const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference = null, userData, onUpdateUserData, userId, onOpenStudyBank }) => {
   const [selectedBook, setSelectedBook] = useState(null);
   const [selectedChapter, setSelectedChapter] = useState(1);
   const [chapterContent, setChapterContent] = useState([]);
@@ -98,6 +99,8 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
   // Add verse confirmation modal state
   const [pendingVerse, setPendingVerse] = useState(null);
   const [showAddVerseConfirmation, setShowAddVerseConfirmation] = useState(false);
+  const [studyDraft,setStudyDraft]=useState(null);
+  const [studyError,setStudyError]=useState('');
 
   // Scroll position tracking
   const contentRef = useRef(null);
@@ -802,6 +805,25 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
     }
   };
 
+  const openStudyDraft=()=>{
+    const nums=chapterContent.map(v=>Number(v.verse)).filter(n=>Number.isInteger(n)&&n>0);
+    if(!selectedBook||!nums.length||loading||chapterError||activeTranslation==='KJV_STRONGS')return;
+    const first=Math.min(...nums),last=Math.max(...nums);
+    const from=Number(startVerse)||first,to=Number(endVerse)|| (startVerse?from:last);
+    setStudyDraft({book:selectedBook.name,chapter:selectedChapter,translation:activeTranslation,verses:chapterContent,start:from,end:to,first,last,name:''});
+    setStudyError('');
+  };
+  const saveStudyDraft=()=>{
+    if(!studyDraft||!onUpdateUserData||!userData)return;
+    const passage=makeStudyPassage(studyDraft);
+    if(!passage){setStudyError('Choose a complete, valid verse range. Missing or unavailable verses cannot be saved.');return;}
+    const existing=userData.personalStudyPassages||[];
+    if(existing.some(p=>passageKey(p)===passageKey(passage))){setStudyError('This passage and translation are already saved.');return;}
+    onUpdateUserData({...userData,personalStudyPassages:[...existing,passage]});
+    setStudyDraft(null);
+    onOpenStudyBank?.();
+  };
+
   const showAddVerseModal = (verse) => {
     setPendingVerse(verse);
     setShowAddVerseConfirmation(true);
@@ -1150,6 +1172,7 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
             </div>
           )}
 
+          {selectedBook&&!loading&&!chapterError&&chapterContent.length>0&&activeTranslation!=='KJV_STRONGS'&&onUpdateUserData&&<button type="button" onClick={openStudyDraft} className="w-full mb-3 rounded-lg bg-cyan-900/60 border border-cyan-700 text-cyan-100 font-semibold p-3 flex items-center justify-center gap-2"><BookOpen size={18}/> Save passage or chapter for study</button>}
           {/* Chapter Content */}
           {loading ? (
             <div className="text-center py-12">
@@ -1276,6 +1299,14 @@ const BibleReader = ({ selectedTranslation = ESV_TRANSLATION, initialReference =
           </div>
         </div>
       )}
+      {studyDraft&&<div role="dialog" aria-modal="true" aria-label="Save study passage" className="fixed inset-0 z-[10020] bg-black/80 p-4 flex items-center justify-center"><div className="bg-slate-800 border border-cyan-700 rounded-xl p-4 w-full max-w-md max-h-[85vh] overflow-y-auto space-y-3">
+        <h2 className="font-bold text-xl text-white">Save study passage</h2><p className="text-sm text-cyan-200">{studyDraft.book} {studyDraft.chapter} · {studyDraft.translation}</p>
+        <button type="button" className="p-3 rounded bg-slate-700 w-full text-white" onClick={()=>setStudyDraft(d=>({...d,start:d.first,end:d.last}))}>Select entire chapter</button>
+        <div className="grid grid-cols-2 gap-2">{[['start','First verse'],['end','Last verse']].map(([k,label])=><label key={k} className="text-sm text-slate-200">{label}<input type="number" min={studyDraft.first} max={studyDraft.last} value={studyDraft[k]} onChange={e=>setStudyDraft(d=>({...d,[k]:e.target.value}))} className="block w-full bg-slate-900 rounded p-3 text-white"/></label>)}</div>
+        <label className="block text-sm text-slate-200">Custom name (optional)<input maxLength={80} value={studyDraft.name} onChange={e=>setStudyDraft(d=>({...d,name:e.target.value}))} placeholder="e.g. The Good Shepherd" className="block w-full bg-slate-900 rounded p-3 text-white"/></label>
+        {studyError&&<p role="alert" className="text-amber-300 text-sm">{studyError}</p>}
+        <div className="flex gap-2"><button type="button" onClick={()=>setStudyDraft(null)} className="flex-1 p-3 bg-slate-700 rounded text-white">Cancel</button><button type="button" onClick={saveStudyDraft} className="flex-1 p-3 bg-cyan-700 rounded text-white font-bold">Save & study</button></div>
+      </div></div>}
       {showAddVerseConfirmation && pendingVerse && (
         <AddVerseConfirmation
           verse={{
