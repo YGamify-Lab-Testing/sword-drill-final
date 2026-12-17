@@ -97,8 +97,19 @@ async function main() {
   const origin = `http://127.0.0.1:${server.address().port}`;
   let browser;
   try {
+    let serverChromium = {};
+    if (process.env.SHARP_CHROMIUM_PACKAGE_ROOT) {
+      const { createRequire } = require("node:module");
+      const { pathToFileURL } = require("node:url");
+      const req = createRequire(path.join(process.env.SHARP_CHROMIUM_PACKAGE_ROOT, "package.json"));
+      const mod = await import(pathToFileURL(req.resolve("@sparticuz/chromium")).href);
+      const chrome = mod.default || mod;
+      serverChromium = { executablePath: await chrome.executablePath(), args: chrome.args };
+      console.log("SHARP QA: using pinned server-compatible Chromium");
+    }
     browser = await chromium.launch({
       headless: true,
+      ...serverChromium,
       ...(process.env.SHARP_CHROMIUM_PATH
         ? { executablePath: process.env.SHARP_CHROMIUM_PATH }
         : {}),
@@ -145,6 +156,7 @@ async function main() {
         .getByRole("button", { name: "Send question", exact: true })
         .isDisabled();
     }
+    console.log("SHARP QA: Bible installation and reader callback passed");
     const before = requests.length;
     await context.setOffline(true);
     await ask("Explain John 1:1", "John 1:1 speaks of the Word");
@@ -175,6 +187,7 @@ async function main() {
     await ask("Historical evidence Sabbath custom", "Evidence class: biblical testimony");
     await ask("Historical evidence Essenes", "No direct scripture anchors assigned");
     await ask("Compare historical dates Exodus route; Persia", "date not assigned");
+    console.log("SHARP QA: historical and manuscript question checks passed");
     await page.getByText("Knowledge Graph explorer", {exact:true}).click();
     await page.getByText("Historical and cultural evidence laboratory",{exact:true}).click();
     await page.getByRole("button",{name:"Run historical evidence audit"}).click();

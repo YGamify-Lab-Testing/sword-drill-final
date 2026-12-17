@@ -75,18 +75,18 @@ export const GEOGRAPHY = [
     ],
     "region": "Levant to Assyrian territories",
     "kind": "migration",
-    "url": "https://www.posenlibrary.com/guide/exile-and-restoration",
+    "url": "https://thetorah.com/article/assyrian-deportation-and-resettlement-the-story-of-samaria",
     "refs": [
       "2 Kings 17:5-6",
       "2 Kings 17:24"
     ],
     "observation": "The narrative names Halah, Habor near Gozan, and cities of the Medes; external records give context for Israelite exiles.",
     "limits": "No continuous route or modern ethnic identification can be reconstructed from these anchors.",
-    "source": "Posen Library",
+    "source": "Ido Koch, TheTorah.com, Assyrian Deportation and Resettlement: The Story of Samaria",
     "date": "Narrative / historical setting; no inferred absolute date",
     "stage": "12G.5",
     "review": "source-linked summary; independent review pending",
-    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
+    "linkReview": "Public archaeological overview opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "judah-deportation",
