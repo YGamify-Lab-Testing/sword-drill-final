@@ -1,0 +1,3 @@
+# Phase 12G: historical and cultural evidence
+
+Initial scope: eight source-linked editorial summaries, exact aliases, reverse Bible reference overlap, date interval comparison and local timeline. The records are paraphrases, not copied modern translations or museum images. No paid APIs. Dates are typed as event dates or broad approximate periods in each record; overlapping ranges are never ranked. Scripture links are context, not historical entailment. The 40-case structural audit is not historical peer review. Further coverage should add independently reviewed ancient law, social history, geography and Second Temple context; do not count these summaries as independently reviewed facts.

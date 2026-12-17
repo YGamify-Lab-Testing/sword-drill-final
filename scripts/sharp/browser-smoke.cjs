@@ -166,6 +166,10 @@ async function main() {
     await ask("Corpus morphology Ezekiel 1:1", "OSHB / WLC");
     await ask("Corpus morphology John 5:39", "source alternatives");
     await ask("Corpus morphology Deuteronomy 6:4", "source scribal marks");
+    await ask("Historical evidence Black Obelisk", "Jehu");
+    await ask("Historical context Numbers 6:25", "Ketef Hinnom");
+    await ask("Compare historical dates Black Obelisk; Pilate stone", "First record relative to second: earlier");
+    await ask("Historical evidence Atlantis", "coverage limitation");
     await page.getByText("Knowledge Graph explorer", {exact:true}).click();
     await page.getByRole("button",{name:"Run 80-case manuscript evidence audit"}).click();
     await page.getByText("80/80 checks passed",{exact:true}).waitFor();
