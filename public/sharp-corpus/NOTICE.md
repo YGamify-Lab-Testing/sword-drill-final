@@ -9,3 +9,5 @@ Bundled coverage: Ruth (85 rows), Jonah (48 rows), Obadiah (21 rows), Philemon (
 Historical English 1 Enoch and Jubilees (R. H. Charles), public-domain source copies from Scrollmapper revision 271173ef8be658239edcb4fc753cd39d2b2731d3. Unmodified digital copies; Enoch chapter 44 missing, duplicate labels retained, not a Ge'ez text. Consult the linked original editions.
 
 Enoch chapter 44 is available as a separate unnumbered supplement from R. H. Charles (1917), Project Gutenberg ebook 77935, https://www.gutenberg.org/cache/epub/77935/pg77935-images.html (U.S. public domain). No source verse number is assigned; original Scrollmapper copy is unchanged.
+
+Historical King James Apocrypha English texts (U.S. public domain): Tobit, Judith, Wisdom of Solomon, Sirach. Unmodified Scrollmapper copies at revision 271173ef8be658239edcb4fc753cd39d2b2731d3. These are historical English research editions, not authenticated Ethiopian Ge'ez versions. Source numbering and discrepancies are retained.
