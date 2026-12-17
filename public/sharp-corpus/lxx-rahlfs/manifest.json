@@ -1,0 +1,71 @@
+{
+  "revision": "c91f6b1e8fb3ba37df701e6ae31f675ace71a2b2",
+  "books": [
+    {
+      "id": "obadiah",
+      "sourceBlob": "ba0660d59e36beb5a93a05b29b033c0c1372eaeb",
+      "rows": 21,
+      "tokens": 472,
+      "chapters": 1,
+      "duplicateRefs": []
+    },
+    {
+      "id": "jonah",
+      "sourceBlob": "24a604ff2299aefee8f4714eebf269a7e269ed38",
+      "rows": 48,
+      "tokens": 1090,
+      "chapters": 4,
+      "duplicateRefs": []
+    },
+    {
+      "id": "haggai",
+      "sourceBlob": "7129c2a804ad302981ad13fa665090bc90668f85",
+      "rows": 38,
+      "tokens": 947,
+      "chapters": 2,
+      "duplicateRefs": []
+    },
+    {
+      "id": "habakkuk",
+      "sourceBlob": "e9c8131903cc1842b11249ec9f60e3ac78af017d",
+      "rows": 56,
+      "tokens": 1105,
+      "chapters": 3,
+      "duplicateRefs": []
+    },
+    {
+      "id": "nahum",
+      "sourceBlob": "e9274106c155d8900af336c89d29055cd2d47b7d",
+      "rows": 47,
+      "tokens": 937,
+      "chapters": 3,
+      "duplicateRefs": []
+    },
+    {
+      "id": "malachi",
+      "sourceBlob": "fec33601e6beed94ae05ae7c0152a9abc21916ec",
+      "rows": 55,
+      "tokens": 1416,
+      "chapters": 3,
+      "duplicateRefs": []
+    },
+    {
+      "id": "joel",
+      "sourceBlob": "cfa3ce34c1d7d570b91c24cae8a5e70a00078457",
+      "rows": 73,
+      "tokens": 1580,
+      "chapters": 4,
+      "duplicateRefs": []
+    },
+    {
+      "id": "zephaniah",
+      "sourceBlob": "ebc3bf19074c2c6d96f068f679bcf6dab6c2ee76",
+      "rows": 53,
+      "tokens": 1223,
+      "chapters": 3,
+      "duplicateRefs": []
+    }
+  ],
+  "license": "CC-BY-4.0",
+  "source": "OpenScriptorium/lxx-morph"
+}
