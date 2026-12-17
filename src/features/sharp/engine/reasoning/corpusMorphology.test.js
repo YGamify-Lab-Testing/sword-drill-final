@@ -20,3 +20,5 @@ test('unknown passages and malformed sources are not inferred',()=>{const q=corp
 test('Ethiopian grouped index and scope',()=>{expect(ETHIOPIAN_OT).toHaveLength(46);expect(ETHIOPIAN_NT).toHaveLength(35);const r=ethiopianCanonAnswer('Canon profile Ethiopian');expect(r.lines.join(' ')).toContain('not an installed Ge');expect(r.lines.join(' ')).toContain('Meqabyan');});
 
 test('source alternatives are not resolved by guessing',()=>{const q=corpusRequest('Corpus morphology John 5:39');const r=parseGreekVerse(read(q.source),5,39);expect(r.tokens[0].analyses.map(a=>a.morph)).toEqual(['V-PAI-2P','V-PAM-2P']);expect(r.tokens[0].morph).toBeNull();expect(formatCorpusVerse(q,read(q.source)).lines[0]).toContain('source alternatives');});
+
+test('source scribal marks remain visible without changing morphology',()=>{const q=corpusRequest('Corpus morphology Deuteronomy 6:4');const rows=parseHebrewVerse(read(q.source),q.source.id,6,4);expect(rows.filter(r=>r.segments.length)).toHaveLength(2);expect(rows[0].sourceMarkup).toContain('x-large');expect(formatCorpusVerse(q,read(q.source)).lines[0]).toContain('source scribal marks');});

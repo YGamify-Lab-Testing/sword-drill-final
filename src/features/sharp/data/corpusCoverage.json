@@ -325,8 +325,8 @@
     "book": "Proverbs",
     "code": "Prov",
     "verses": 915,
-    "words": 6977,
-    "irregular": 1
+    "words": 6984,
+    "irregular": 0
   },
   {
     "book": "Daniel",
@@ -353,22 +353,22 @@
     "book": "Leviticus",
     "code": "Lev",
     "verses": 859,
-    "words": 11933,
-    "irregular": 1
+    "words": 11955,
+    "irregular": 0
   },
   {
     "book": "Numbers",
     "code": "Num",
     "verses": 1289,
-    "words": 16416,
-    "irregular": 1
+    "words": 16422,
+    "irregular": 0
   },
   {
     "book": "Deuteronomy",
     "code": "Deut",
     "verses": 959,
-    "words": 14314,
-    "irregular": 1
+    "words": 14320,
+    "irregular": 0
   },
   {
     "book": "Joshua",
@@ -381,8 +381,8 @@
     "book": "Judges",
     "code": "Judg",
     "verses": 618,
-    "words": 9884,
-    "irregular": 1
+    "words": 9905,
+    "irregular": 0
   },
   {
     "book": "1 Samuel",
@@ -430,29 +430,29 @@
     "book": "Job",
     "code": "Job",
     "verses": 1070,
-    "words": 8387,
-    "irregular": 2
+    "words": 8399,
+    "irregular": 0
   },
   {
     "book": "Psalms",
     "code": "Ps",
     "verses": 2527,
-    "words": 19651,
-    "irregular": 1
+    "words": 19657,
+    "irregular": 0
   },
   {
     "book": "Isaiah",
     "code": "Isa",
     "verses": 1291,
-    "words": 16974,
-    "irregular": 1
+    "words": 16988,
+    "irregular": 0
   },
   {
     "book": "Jeremiah",
     "code": "Jer",
     "verses": 1364,
-    "words": 21960,
-    "irregular": 1
+    "words": 21976,
+    "irregular": 0
   },
   {
     "book": "Ezekiel",
