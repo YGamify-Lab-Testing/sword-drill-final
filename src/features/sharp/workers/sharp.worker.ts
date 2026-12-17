@@ -1,3 +1,5 @@
+import {HISTORICAL_EVIDENCE} from "../data/historicalEvidence";
+import {historicalEvidenceAnswer,runHistoricalAudit} from "../engine/reasoning/historicalEvidence";
 import { SharpEngine } from "../engine";
 import {ARCHAEOLOGY,TEXTUAL_STUDIES,MANUSCRIPTS} from "../data/historicalIntelligence";
 import {manuscriptAnswer} from "../engine/reasoning/manuscript";
@@ -83,6 +85,8 @@ globalThis.onmessage = (event: MessageEvent) => {
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
       if (action === "manuscriptCoverage") {send(requestId,true,{manuscriptCoverage:researchCoverage()});return;}
       if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runPhase12FAudit()});return;}
+      if(action==="historicalEvidenceCatalog"){send(requestId,true,{historicalEvidence:HISTORICAL_EVIDENCE});return;}
+      if(action==="historicalEvidenceAudit"){send(requestId,true,{historicalEvidenceAudit:runHistoricalAudit()});return;}
       if (action === "historicalStudyCatalog") {send(requestId,true,{historicalStudies:[...ARCHAEOLOGY,...TEXTUAL_STUDIES,...MANUSCRIPTS]});return;}
       if (action === "researchGraphStats") { send(requestId,true,researchGraph().counts); return; }
       if (!engine)
@@ -118,6 +122,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         return;
       }
       if(action==="answer"){const input=String(payload.question||"");const comparison=await cntrAnswer(input)||await lxxAnswer(input)||await extraTextAnswer(input)||await corpusAnswer(input)||sourceComparison(input)||morphologyAnswer(input)||transcriptionAnswer(input)||coverageAnswer(input)||canonNote(input);if(comparison){send(requestId,true,{id:"source-"+Date.now(),text:[comparison.title,...comparison.lines].join("\n\n"),citations:[],suggestions:["Morphology John 10:30","Manuscript coverage","Compare LXX and MT Genesis 4:8"],diagnostics:{localOnly:true}});return;}}
+      if(action==="answer"){const historical=historicalEvidenceAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(historical){send(requestId,true,{id:"historical-evidence-"+Date.now(),...historical,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const study=manuscriptAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(study){send(requestId,true,{id:"historical-"+Date.now(),...study,diagnostics:{localOnly:true}});return;}}
       if (action === "interlinearLookup" || action === "answer" && /^(?:show\s+)?interlinear\s+/i.test(String(payload.question||"").trim())) {
         const input=String(action==="answer"?String(payload.question||"").trim().replace(/^(?:show\s+)?interlinear\s+/i,""):payload.reference||"").trim();
