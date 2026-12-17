@@ -19,7 +19,8 @@ export const CUSTOMS = [
     "date": "Textual or comparative context; no absolute date assigned",
     "stage": "12G.6",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "comparative historical context"
+    "evidenceClass": "comparative historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "case-law",
@@ -42,7 +43,8 @@ export const CUSTOMS = [
     "date": "Textual or comparative context; no absolute date assigned",
     "stage": "12G.6",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "comparative historical context"
+    "evidenceClass": "comparative historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "hammurabi-laws",
@@ -63,7 +65,8 @@ export const CUSTOMS = [
     "date": "Textual or comparative context; no absolute date assigned",
     "stage": "12G.6",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "comparative historical context"
+    "evidenceClass": "comparative historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "debt-servitude",
@@ -86,7 +89,8 @@ export const CUSTOMS = [
     "date": "Textual or comparative context; no absolute date assigned",
     "stage": "12G.6",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "comparative historical context"
+    "evidenceClass": "comparative historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "covenant-treaty",
@@ -98,8 +102,8 @@ export const CUSTOMS = [
     ],
     "region": "Ancient Near East",
     "kind": "law and custom",
-    "url": "https://www.posenlibrary.com/guide/ancient-near-eastern-background-biblical-law",
-    "source": "Posen Library",
+    "url": "https://knowledge.uchicago.edu/records/n6s0b-vah18",
+    "source": "University of Chicago, Deuteronomy and Treaty Texts (public dissertation record)",
     "refs": [
       "Deuteronomy 6:4-15",
       "Deuteronomy 28:1-14"
@@ -109,7 +113,8 @@ export const CUSTOMS = [
     "date": "Textual or comparative context; no absolute date assigned",
     "stage": "12G.6",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "comparative historical context"
+    "evidenceClass": "comparative historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "levirate",
@@ -121,8 +126,8 @@ export const CUSTOMS = [
     ],
     "region": "Biblical Israel",
     "kind": "law and custom",
-    "url": "https://www.esv.org/Deuteronomy%2025%3A5-10/",
-    "source": "Biblical passage (textual context only)",
+    "url": "https://www.esv.org/Deuteronomy+25/",
+    "source": "Biblical passage (textual context only; ESV web link; local selected edition for citations)",
     "refs": [
       "Deuteronomy 25:5-10",
       "Ruth 4:1-10"
@@ -132,7 +137,8 @@ export const CUSTOMS = [
     "date": "Textual or comparative context; no absolute date assigned",
     "stage": "12G.6",
     "review": "biblical-text summary; not external historical corroboration",
-    "evidenceClass": "biblical testimony"
+    "evidenceClass": "biblical testimony",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "gleaning",
@@ -143,8 +149,8 @@ export const CUSTOMS = [
     ],
     "region": "Biblical Israel",
     "kind": "law and custom",
-    "url": "https://www.esv.org/Leviticus%2019%3A9-10/",
-    "source": "Biblical passage (textual context only)",
+    "url": "https://www.esv.org/Leviticus+19/",
+    "source": "Biblical passage (textual context only; ESV web link; local selected edition for citations)",
     "refs": [
       "Leviticus 19:9-10",
       "Deuteronomy 24:19-22",
@@ -155,7 +161,8 @@ export const CUSTOMS = [
     "date": "Textual or comparative context; no absolute date assigned",
     "stage": "12G.6",
     "review": "biblical-text summary; not external historical corroboration",
-    "evidenceClass": "biblical testimony"
+    "evidenceClass": "biblical testimony",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "sabbath-practice",
@@ -166,8 +173,8 @@ export const CUSTOMS = [
     ],
     "region": "Biblical Israel and Second Temple Judaism",
     "kind": "law and custom",
-    "url": "https://www.esv.org/Exodus%2020%3A8-11/",
-    "source": "Biblical passage (textual context only)",
+    "url": "https://www.esv.org/Exodus+20/",
+    "source": "Biblical passage (textual context only; ESV web link; local selected edition for citations)",
     "refs": [
       "Exodus 20:8-11",
       "Deuteronomy 5:12-15",
@@ -178,7 +185,8 @@ export const CUSTOMS = [
     "date": "Textual or comparative context; no absolute date assigned",
     "stage": "12G.6",
     "review": "biblical-text summary; not external historical corroboration",
-    "evidenceClass": "biblical testimony"
+    "evidenceClass": "biblical testimony",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "passover-practice",
@@ -189,8 +197,8 @@ export const CUSTOMS = [
     ],
     "region": "Biblical Israel and Second Temple Judaism",
     "kind": "law and custom",
-    "url": "https://www.esv.org/Exodus%2012%3A1-14/",
-    "source": "Biblical passage (textual context only)",
+    "url": "https://www.esv.org/Exodus+12/",
+    "source": "Biblical passage (textual context only; ESV web link; local selected edition for citations)",
     "refs": [
       "Exodus 12:1-14",
       "Deuteronomy 16:1-8",
@@ -201,7 +209,8 @@ export const CUSTOMS = [
     "date": "Textual or comparative context; no absolute date assigned",
     "stage": "12G.6",
     "review": "biblical-text summary; not external historical corroboration",
-    "evidenceClass": "biblical testimony"
+    "evidenceClass": "biblical testimony",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "purity-practice",
@@ -212,8 +221,8 @@ export const CUSTOMS = [
     ],
     "region": "Biblical Israel and Second Temple Judaism",
     "kind": "law and custom",
-    "url": "https://www.esv.org/Leviticus%2015%3A1-13/",
-    "source": "Biblical passage (textual context only)",
+    "url": "https://www.esv.org/Leviticus+15/",
+    "source": "Biblical passage (textual context only; ESV web link; local selected edition for citations)",
     "refs": [
       "Leviticus 15:1-13",
       "Mark 7:1-8"
@@ -223,6 +232,7 @@ export const CUSTOMS = [
     "date": "Textual or comparative context; no absolute date assigned",
     "stage": "12G.6",
     "review": "biblical-text summary; not external historical corroboration",
-    "evidenceClass": "biblical testimony"
+    "evidenceClass": "biblical testimony",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   }
 ];

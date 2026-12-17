@@ -20,7 +20,8 @@ export const CIVILIZATIONS = [
     "limits": "Neither this broad period nor the existence of forced labor identifies an Exodus pharaoh or establishes an Exodus date.",
     "kind": "civilization",
     "stage": "12G.4",
-    "review": "source-linked editorial summary; independent review pending"
+    "review": "source-linked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "neo-assyria",
@@ -32,7 +33,7 @@ export const CIVILIZATIONS = [
     "region": "Upper Mesopotamia",
     "start": -911,
     "end": -609,
-    "date": "Approximate imperial period",
+    "date": "Approximate imperial period; Nineveh fell in 612 BCE, with resistance continuing to 609 BCE",
     "source": "Metropolitan Museum of Art",
     "url": "https://artistproject.metmuseum.org/toah/ht/04/wam.html",
     "refs": [
@@ -43,7 +44,8 @@ export const CIVILIZATIONS = [
     "limits": "Do not equate every Assyrian ruler with a biblical figure or infer the fate of all deported Israelites.",
     "kind": "civilization",
     "stage": "12G.4",
-    "review": "source-linked editorial summary; independent review pending"
+    "review": "source-linked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review. Date conventions vary."
   },
   {
     "id": "neo-babylon",
@@ -67,7 +69,8 @@ export const CIVILIZATIONS = [
     "limits": "The 597 BCE capture and later temple destruction are distinct. This period is not the entirety of Babylonian civilization.",
     "kind": "civilization",
     "stage": "12G.4",
-    "review": "source-linked editorial summary; independent review pending"
+    "review": "source-linked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "achaemenid",
@@ -81,7 +84,7 @@ export const CIVILIZATIONS = [
     "end": -330,
     "date": "Approximate imperial period",
     "source": "Metropolitan Museum of Art",
-    "url": "https://artistproject.metmuseum.org/toah/ht/04/wam.html",
+    "url": "https://www.metmuseum.org/ko/essays/the-achaemenid-persian-empire-550-330-b-c",
     "refs": [
       "Ezra 1:1-4",
       "Nehemiah 2:1-8"
@@ -90,7 +93,8 @@ export const CIVILIZATIONS = [
     "limits": "General imperial practice does not authenticate each decree or resolve debated royal identifications.",
     "kind": "civilization",
     "stage": "12G.4",
-    "review": "source-linked editorial summary; independent review pending"
+    "review": "source-linked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "alexander",
@@ -113,7 +117,8 @@ export const CIVILIZATIONS = [
     "limits": "Historical comparison does not settle the date, authorship or theology of Daniel.",
     "kind": "civilization",
     "stage": "12G.4",
-    "review": "source-linked editorial summary; independent review pending"
+    "review": "source-linked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "ptolemaic",
@@ -127,7 +132,7 @@ export const CIVILIZATIONS = [
     "end": -30,
     "date": "Approximate dynastic period",
     "source": "Metropolitan Museum of Art",
-    "url": "https://www.metmuseum.org/fr/toah/ht/04/wae.html",
+    "url": "https://www.metmuseum.org/pt/essays/egypt-in-the-ptolemaic-period",
     "refs": [
       "Daniel 11:5-6"
     ],
@@ -135,7 +140,8 @@ export const CIVILIZATIONS = [
     "limits": "Regional control changed over time; a kingdom's lifetime does not imply continuous rule over Judaea.",
     "kind": "civilization",
     "stage": "12G.4",
-    "review": "source-linked editorial summary; independent review pending"
+    "review": "source-linked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "seleucid",
@@ -147,9 +153,9 @@ export const CIVILIZATIONS = [
     "region": "Syria and western Asia",
     "start": -312,
     "end": -63,
-    "date": "Approximate dynastic period",
+    "date": "Approximate dynastic period, conventionally 312–63 BCE; the Met uses a broader 323–64 BCE period",
     "source": "Metropolitan Museum of Art",
-    "url": "https://artistproject.metmuseum.org/toah/ht/04/waa.html",
+    "url": "https://www.metmuseum.org/essays/the-seleucid-empire-323-64-b-c",
     "refs": [
       "Daniel 11:20-31"
     ],
@@ -157,7 +163,8 @@ export const CIVILIZATIONS = [
     "limits": "The record provides a broad political setting, not a verse-by-verse identification of prophecy.",
     "kind": "civilization",
     "stage": "12G.4",
-    "review": "source-linked editorial summary; independent review pending"
+    "review": "source-linked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review. Date conventions vary."
   },
   {
     "id": "roman-judaea",
@@ -172,7 +179,7 @@ export const CIVILIZATIONS = [
     "end": 70,
     "date": "From Pompey's intervention to the temple destruction; not the entire Roman period",
     "source": "Metropolitan Museum of Art",
-    "url": "https://www.metmuseum.org/fr/toah/ht/04/wae.html",
+    "url": "https://www.metmuseum.org/exhibitions/listings/2019/world-between-empires-art-and-identity-ancient-middle-east/exhibition-galleries",
     "refs": [
       "Luke 2:1-5",
       "Luke 3:1",
@@ -182,6 +189,7 @@ export const CIVILIZATIONS = [
     "limits": "The arrangements varied by territory and date; Roman rule did not end in 70 CE.",
     "kind": "civilization",
     "stage": "12G.4",
-    "review": "source-linked editorial summary; independent review pending"
+    "review": "source-linked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   }
 ];
