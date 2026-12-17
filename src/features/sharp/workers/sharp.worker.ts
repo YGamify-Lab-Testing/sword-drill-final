@@ -1,3 +1,4 @@
+import {advancedAnswer,runPhase12HAudit} from "../engine/reasoning/advancedInvestigation";
 import {crossStudyAnswer,runCrossAudit} from "../engine/reasoning/crossStudy";
 import {CROSS_STUDIES} from "../data/crossStudies";
 import {HISTORICAL_EVIDENCE} from "../data/historicalEvidence";
@@ -87,6 +88,7 @@ globalThis.onmessage = (event: MessageEvent) => {
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
       if (action === "manuscriptCoverage") {send(requestId,true,{manuscriptCoverage:researchCoverage()});return;}
       if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runPhase12FAudit()});return;}
+      if(action==="phase12HAudit"){send(requestId,true,{phase12HAudit:runPhase12HAudit()});return;}
       if(action==="crossStudyCatalog"){send(requestId,true,{crossStudies:CROSS_STUDIES.map(s=>({id:s.id,title:s.title,focus:s.focus}))});return;}
       if(action==="crossStudyAudit"){send(requestId,true,{crossAudit:runCrossAudit()});return;}
       if(action==="historicalEvidenceCatalog"){send(requestId,true,{historicalEvidence:HISTORICAL_EVIDENCE});return;}
@@ -125,6 +127,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
+      if(action==="answer"){const advanced=advancedAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(advanced){send(requestId,true,{id:"advanced-study-"+Date.now(),...advanced,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const cross=crossStudyAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(cross){send(requestId,true,{id:"cross-study-"+Date.now(),...cross,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const input=String(payload.question||"");const comparison=await cntrAnswer(input)||await lxxAnswer(input)||await extraTextAnswer(input)||await corpusAnswer(input)||sourceComparison(input)||morphologyAnswer(input)||transcriptionAnswer(input)||coverageAnswer(input)||canonNote(input);if(comparison){send(requestId,true,{id:"source-"+Date.now(),text:[comparison.title,...comparison.lines].join("\n\n"),citations:[],suggestions:["Morphology John 10:30","Manuscript coverage","Compare LXX and MT Genesis 4:8"],diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const historical=historicalEvidenceAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(historical){send(requestId,true,{id:"historical-evidence-"+Date.now(),...historical,diagnostics:{localOnly:true}});return;}}
