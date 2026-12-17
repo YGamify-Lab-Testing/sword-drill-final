@@ -21,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
       - run: npm ci --legacy-peer-deps
-      - run: npx react-scripts test --watchAll=false --runInBand --runTestsByPath src/features/sharp/engine/reasoning/corpusMorphology.test.js src/features/sharp/engine/reasoning/phase12fAudit.test.js src/features/sharp/engine/reasoning/extraTexts.test.js src/features/sharp/engine/reasoning/lxxCorpus.test.js src/features/sharp/engine/reasoning/cntrCorpus.test.js src/features/sharp/engine/reasoning/historicalEvidence.test.js src/features/sharp/engine/reasoning/crossStudy.test.js
+      - run: npx react-scripts test --watchAll=false --runInBand --runTestsByPath src/features/sharp/engine/reasoning/corpusMorphology.test.js src/features/sharp/engine/reasoning/phase12fAudit.test.js src/features/sharp/engine/reasoning/extraTexts.test.js src/features/sharp/engine/reasoning/lxxCorpus.test.js src/features/sharp/engine/reasoning/cntrCorpus.test.js src/features/sharp/engine/reasoning/historicalEvidence.test.js src/features/sharp/engine/reasoning/crossStudy.test.js src/features/sharp/engine/reasoning/advancedInvestigation.test.js
       - run: npx --no-install tsx scripts/sharp/phase12g-verify.ts
       - run: npx --no-install tsx scripts/sharp/phase12h-verify.ts
       - run: npx playwright install --with-deps chromium
