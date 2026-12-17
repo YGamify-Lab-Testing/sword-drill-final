@@ -1,0 +1,6 @@
+import {CONCEPT_RECORDS} from "../../data/semanticConcepts";
+const norm=s=>String(s??"").trim().toLowerCase().replace(/\s+/g," ").replace(/[?.!]+$/,"");
+export function findConcepts(query){const q=norm(query);return q?CONCEPT_RECORDS.filter(r=>[r.id,r.expression,...r.aliases].some(x=>norm(x)===q)):[];}
+export function runConceptAudit(){const cases=[];const check=(name,f)=>{try{cases.push({name,pass:!!f()})}catch{cases.push({name,pass:false})}};
+for(const r of CONCEPT_RECORDS){check(r.id+" ID",()=>findConcepts(r.id)[0]===r);check(r.id+" aliases",()=>r.aliases.every(a=>findConcepts(a).includes(r)));check(r.id+" different languages",()=>new Set(r.terms.map(t=>t.language)).size===2);check(r.id+" distinct references",()=>r.reference!==r.relatedReference);check(r.id+" code format",()=>r.terms.every(t=>t.codes.every(c=>/^[HG]\d+$/.test(c))));check(r.id+" scope limits",()=>r.limit.length>50&&r.kind.length>15);}
+check("unknown",()=>!findConcepts("unindexed concept").length);check("empty",()=>!findConcepts("").length);check("no substring",()=>!findConcepts("son").length);check("Aramaic identified",()=>findConcepts("son of man")[0].terms[0].language==="Aramaic");return {total:cases.length,passed:cases.filter(c=>c.pass).length,cases};}
