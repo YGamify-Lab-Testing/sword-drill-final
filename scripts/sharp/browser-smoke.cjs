@@ -163,6 +163,8 @@ async function main() {
     await ask("Extra text Enoch 44:1", "No matching entry");
     await ask("Extra text Jubilees 24:1", "Ambiguous duplicate source labels");
     await ask("Corpus morphology Ezekiel 1:1", "OSHB / WLC");
+    await ask("Corpus morphology John 5:39", "source alternatives");
+    await ask("Corpus morphology Deuteronomy 6:4", "source scribal marks");
     await page.getByText("Knowledge Graph explorer", {exact:true}).click();
     await page.getByRole("button",{name:"Run 80-case manuscript evidence audit"}).click();
     await page.getByText("80/80 checks passed",{exact:true}).waitFor();
