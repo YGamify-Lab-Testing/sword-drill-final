@@ -37,8 +37,8 @@ export function parseGreekVerse(csv,chapter,verse){
  if(lines.length!==1)return null;
  const raw=lines[0].slice((chapter+","+verse+",").length);
  if(!raw.trim())return {raw,tokens:[],empty:true};
- const tokens=[];const re=/(\p{Script=Greek}[\p{Script=Greek}\p{M}]*)\s+(\d+(?:\s+\d+)*)\s+\{([A-Z0-9-]+)\}/gu;
- let cursor=0,match;while((match=re.exec(raw))!==null){if(raw.slice(cursor,match.index).trim())return {raw,tokens:null,empty:false};tokens.push({form:match[1],strongs:match[2].split(/\s+/).map(n=>"G"+n),morph:match[3]});cursor=re.lastIndex;}
+ const tokens=[];const re=/(\p{Script=Greek}[\p{Script=Greek}\p{M}]*)((?:\s+\d+(?:\s+\d+)*\s+\{[A-Z0-9-]+\})+)/gu;
+ let cursor=0,match;while((match=re.exec(raw))!==null){if(raw.slice(cursor,match.index).trim())return {raw,tokens:null,empty:false};const analyses=[...match[2].matchAll(/(\d+(?:\s+\d+)*)\s+\{([A-Z0-9-]+)\}/g)].map(a=>({strongs:a[1].split(/\s+/).map(n=>"G"+n),morph:a[2]}));if(!analyses.length)return {raw,tokens:null,empty:false};tokens.push({form:match[1],strongs:[...new Set(analyses.flatMap(a=>a.strongs))],morph:analyses.length===1?analyses[0].morph:null,analyses});cursor=re.lastIndex;}
  // Raw source always retained. Irregular source tags are not guessed or discarded.
  if(raw.slice(cursor).trim()||!tokens.length)return {raw,tokens:null,empty:false};
  return {raw,tokens,empty:false};
@@ -64,7 +64,7 @@ export function formatCorpusVerse(req,raw){
    if(rows){const f=req.filter.toLowerCase();const hits=rows.filter(r=>!f||r.form===req.filter||r.lemma.toLowerCase()===f||r.morph.toLowerCase()===f||(/^h\d+$/i.test(f)&&r.lemma.split("/").some(x=>x.split(" ")[0]===f.slice(1))));lines=hits.length?hits.map(r=>r.form+" — lemma "+r.lemma+" — "+r.morph+" ["+r.reading+"] (ID "+r.id+")"):["No exact matching source token."];}
   }
  }
- else{const r=parseGreekVerse(raw,req.chapter,req.verse);if(!r)lines=["Reference not uniquely present in this source."];else if(r.empty)lines=["The source edition contains an explicitly empty row at this reference. This is not a manuscript omission claim."];else if(r.tokens===null)lines=["Irregular source token structure; exact source row follows without inferred parsing.",r.raw];else{const f=req.filter.toLowerCase();const hits=r.tokens.filter(x=>!f||x.form===req.filter||x.strongs.some(n=>n.toLowerCase()===f)||x.morph.toLowerCase()===f);lines=hits.length?hits.map(x=>x.form+" — "+x.strongs.join("/")+" — "+x.morph):["No exact matching source token."];}}
+ else{const r=parseGreekVerse(raw,req.chapter,req.verse);if(!r)lines=["Reference not uniquely present in this source."];else if(r.empty)lines=["The source edition contains an explicitly empty row at this reference. This is not a manuscript omission claim."];else if(r.tokens===null)lines=["Irregular source token structure; exact source row follows without inferred parsing.",r.raw];else{const f=req.filter.toLowerCase();const hits=r.tokens.filter(x=>!f||x.form===req.filter||x.strongs.some(n=>n.toLowerCase()===f)||x.analyses.some(a=>a.morph.toLowerCase()===f));lines=hits.length?hits.map(x=>x.form+" — "+x.analyses.map(a=>a.strongs.join("/")+" — "+a.morph).join(" OR ")+(x.analyses.length>1?" [source alternatives; no selection inferred]":"")):["No exact matching source token."];}}
  return {title,lines:[...lines,...provenance,s.url,"Source annotations are reproduced as data, not independently generated grammatical analyses."]};
 }
 export async function corpusAnswer(input){

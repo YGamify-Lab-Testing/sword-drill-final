@@ -52,15 +52,15 @@
     "book": "John",
     "code": "JOH",
     "verses": 879,
-    "words": 15820,
-    "irregular": 4
+    "words": 15892,
+    "irregular": 0
   },
   {
     "book": "Galatians",
     "code": "GAL",
     "verses": 149,
-    "words": 2242,
-    "irregular": 1
+    "words": 2252,
+    "irregular": 0
   },
   {
     "book": "Ephesians",
@@ -80,8 +80,8 @@
     "book": "Colossians",
     "code": "COL",
     "verses": 95,
-    "words": 1600,
-    "irregular": 1
+    "words": 1614,
+    "irregular": 0
   },
   {
     "book": "1 Thessalonians",
@@ -108,8 +108,8 @@
     "book": "2 Timothy",
     "code": "2TI",
     "verses": 83,
-    "words": 1243,
-    "irregular": 1
+    "words": 1251,
+    "irregular": 0
   },
   {
     "book": "Titus",
@@ -122,43 +122,43 @@
     "book": "James",
     "code": "JAM",
     "verses": 108,
-    "words": 1732,
-    "irregular": 2
+    "words": 1760,
+    "irregular": 0
   },
   {
     "book": "1 Peter",
     "code": "1PE",
     "verses": 105,
-    "words": 1707,
-    "irregular": 1
+    "words": 1719,
+    "irregular": 0
   },
   {
     "book": "2 Peter",
     "code": "2PE",
     "verses": 61,
-    "words": 1088,
-    "irregular": 1
+    "words": 1103,
+    "irregular": 0
   },
   {
     "book": "1 John",
     "code": "1JO",
     "verses": 105,
-    "words": 2127,
-    "irregular": 1
+    "words": 2151,
+    "irregular": 0
   },
   {
     "book": "Matthew",
     "code": "MAT",
     "verses": 1071,
-    "words": 18679,
-    "irregular": 3
+    "words": 18742,
+    "irregular": 0
   },
   {
     "book": "Mark",
     "code": "MAR",
     "verses": 678,
-    "words": 11592,
-    "irregular": 1
+    "words": 11618,
+    "irregular": 0
   },
   {
     "book": "Luke",
@@ -178,15 +178,15 @@
     "book": "Romans",
     "code": "ROM",
     "verses": 433,
-    "words": 7194,
-    "irregular": 1
+    "words": 7210,
+    "irregular": 0
   },
   {
     "book": "1 Corinthians",
     "code": "1CO",
     "verses": 437,
-    "words": 6887,
-    "irregular": 2
+    "words": 6926,
+    "irregular": 0
   },
   {
     "book": "2 Corinthians",
@@ -199,15 +199,15 @@
     "book": "Hebrews",
     "code": "HEB",
     "verses": 303,
-    "words": 4975,
-    "irregular": 1
+    "words": 4987,
+    "irregular": 0
   },
   {
     "book": "Revelation",
     "code": "REV",
     "verses": 404,
-    "words": 9870,
-    "irregular": 1
+    "words": 9897,
+    "irregular": 0
   },
   {
     "book": "Genesis",
