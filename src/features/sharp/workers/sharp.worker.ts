@@ -1,3 +1,4 @@
+import {discourseAnswer,runPhase12JAudit} from "../engine/reasoning/discourseInvestigation";
 import {semanticAnswer,runPhase12IAudit} from "../engine/reasoning/semanticInvestigation";
 import {advancedAnswer,runPhase12HAudit} from "../engine/reasoning/advancedInvestigation";
 import {crossStudyAnswer,runCrossAudit} from "../engine/reasoning/crossStudy";
@@ -89,6 +90,7 @@ globalThis.onmessage = (event: MessageEvent) => {
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
       if (action === "manuscriptCoverage") {send(requestId,true,{manuscriptCoverage:researchCoverage()});return;}
       if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runPhase12FAudit()});return;}
+      if(action==="phase12JAudit"){send(requestId,true,{phase12JAudit:runPhase12JAudit()});return;}
       if(action==="phase12IAudit"){send(requestId,true,{phase12IAudit:runPhase12IAudit()});return;}
       if(action==="phase12HAudit"){send(requestId,true,{phase12HAudit:runPhase12HAudit()});return;}
       if(action==="crossStudyCatalog"){send(requestId,true,{crossStudies:CROSS_STUDIES.map(s=>({id:s.id,title:s.title,focus:s.focus}))});return;}
@@ -129,6 +131,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
+      if(action==="answer"){const discourse=discourseAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(discourse){send(requestId,true,{id:"discourse-study-"+Date.now(),...discourse,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const semantic=semanticAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(semantic){send(requestId,true,{id:"semantic-study-"+Date.now(),...semantic,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const advanced=advancedAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(advanced){send(requestId,true,{id:"advanced-study-"+Date.now(),...advanced,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const cross=crossStudyAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(cross){send(requestId,true,{id:"cross-study-"+Date.now(),...cross,diagnostics:{localOnly:true}});return;}}
