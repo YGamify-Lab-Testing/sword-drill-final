@@ -1,4 +1,8 @@
-export const HISTORICAL_EVIDENCE = [
+import {CIVILIZATIONS} from "./ancientWorld";
+import {GEOGRAPHY} from "./historicalGeography";
+import {CUSTOMS} from "./ancientCustoms";
+import {SECOND_TEMPLE} from "./secondTemple";
+const ARCHAEOLOGICAL_RECORDS = [
   {
     "id": "black-obelisk",
     "title": "Black Obelisk of Shalmaneser III",
@@ -183,3 +187,5 @@ export const HISTORICAL_EVIDENCE = [
     "review": "source-checked editorial summary; independent review pending"
   }
 ];
+
+export const HISTORICAL_EVIDENCE = [...ARCHAEOLOGICAL_RECORDS.map(r=>({...r,stage:"12G.1",evidenceClass:"external material evidence"})),...CIVILIZATIONS.map(r=>({...r,evidenceClass:"historical context"})),...GEOGRAPHY.map(r=>({...r,evidenceClass:r.id==="exodus-itinerary"?"biblical testimony / uncertain itinerary":"historical and biblical geographic context"})),...CUSTOMS,...SECOND_TEMPLE];

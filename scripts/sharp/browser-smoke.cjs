@@ -170,7 +170,15 @@ async function main() {
     await ask("Historical context Numbers 6:25", "Ketef Hinnom");
     await ask("Compare historical dates Black Obelisk; Pilate stone", "First record relative to second: earlier");
     await ask("Historical evidence Atlantis", "coverage limitation");
+    await ask("Historical evidence Persia", "Achaemenid Persian Empire");
+    await ask("Historical evidence Exodus route", "No coordinates or reconstructed route");
+    await ask("Historical evidence Sabbath custom", "Evidence class: biblical testimony");
+    await ask("Historical evidence Essenes", "No direct scripture anchors assigned");
+    await ask("Compare historical dates Exodus route; Persia", "date not assigned");
     await page.getByText("Knowledge Graph explorer", {exact:true}).click();
+    await page.getByText("Historical and cultural evidence laboratory",{exact:true}).click();
+    await page.getByRole("button",{name:"Run historical evidence audit"}).click();
+    await page.getByText("200/200 historical checks passed",{exact:true}).waitFor();
     await page.getByRole("button",{name:"Run 80-case manuscript evidence audit"}).click();
     await page.getByText("80/80 checks passed",{exact:true}).waitFor();
     await page.getByText("Knowledge Graph explorer", {exact:true}).click();
