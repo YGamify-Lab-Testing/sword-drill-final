@@ -1,0 +1,3 @@
+# Phase 12H — cross-disciplinary reasoning
+
+12H.1: eight bounded study plans. 12H.2: evidence assembly, unique citations, explicit source classes and limitations. 12H.3: worker routing and interactive research lab, plus executable four-edition test. Initial direct structural checks: 72/72 passed. Build and full browser verification are separate. Identity comparisons are textual, not unlocked Bloodlines dataset access. Source excerpts are not independent manuscript collations. General natural language, original-language semantic synthesis and automated claim adjudication remain out of scope in this increment.
