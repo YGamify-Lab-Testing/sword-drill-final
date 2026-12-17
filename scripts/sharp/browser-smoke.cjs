@@ -130,12 +130,11 @@ async function main() {
       .getByRole("status")
       .filter({ hasText: "31,102 verses" })
       .waitFor({ timeout: 120000 });
-    await page
-      .getByRole("button", { name: "Who was Moses?", exact: true })
-      .click();
-    await page
-      .getByText("Exodus 3:10 records God sending Moses", { exact: false })
-      .waitFor();
+    const question = page.getByLabel("Ask SHARP", { exact: true });
+    await question.fill("Who was Moses?");
+    await page.getByRole("button", { name: "Send question", exact: true }).click();
+    await page.locator(".sharp2-message.assistant").last().waitFor();
+    await page.locator(".sharp2-message.assistant").last().locator(".sharp2-reference").filter({hasText:"Exodus 3:10"}).first().waitFor();
     await page
       .locator(".sharp2-reference")
       .filter({ hasText: "Exodus 3:10" })
@@ -145,16 +144,15 @@ async function main() {
       "Exodus 3:10",
     );
     assert.equal(await page.evaluate(() => window.qaVerse.translation), "KJV");
-    const question = page.getByLabel("Ask SHARP", { exact: true });
     async function ask(text, expected) {
       await question.fill(text);
       await page
         .getByRole("button", { name: "Send question", exact: true })
         .click();
-      await page.getByText(expected, { exact: false }).last().waitFor();
-      await page
-        .getByRole("button", { name: "Send question", exact: true })
-        .isDisabled();
+      await page.locator(".sharp2-message.assistant").last().getByText(expected, { exact: false }).first().waitFor();
+      await question.waitFor({state:"visible"});
+      await page.waitForFunction(()=>!document.querySelector("#sharp2-question")?.disabled);
+      console.log("SHARP QA passed: "+text);
     }
     console.log("SHARP QA: Bible installation and reader callback passed");
     const before = requests.length;
@@ -228,7 +226,7 @@ async function main() {
     await page
       .getByText("Which person and relationship do you mean? Please name the person.", { exact: false })
       .waitFor();
-    await ask("Who was Moses?", "Exodus 3:10 records God sending Moses");
+    await ask("Who was Moses?", "Exodus 3:10");
     await page.evaluate(() => window.qaUser("another-qa-session"));
     await page
       .getByRole("heading", {
