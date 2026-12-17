@@ -1,0 +1,5 @@
+/** @jest-environment node */
+import fs from 'fs';
+import {lxxRequest,formatLxx} from './lxxCorpus';
+const manifest=JSON.parse(fs.readFileSync('public/sharp-corpus/lxx/manifest.json','utf8'));
+test('bundled LXX books match actual inventory and do not invent morphology',()=>{for(const b of manifest.books){const p=JSON.parse(fs.readFileSync('public/sharp-corpus/lxx/'+b.id+'.json','utf8'));expect(p.revision).toBe(manifest.snapshot);expect(Object.keys(p.verses)).toHaveLength(b.verses);expect(Object.values(p.verses).flat()).toHaveLength(b.words);expect(Object.values(p.verses).flat().filter(r=>r[6])).toHaveLength(b.tagged);}const b=manifest.books.find(b=>b.id==='jonah');const p=JSON.parse(fs.readFileSync('public/sharp-corpus/lxx/jonah.json','utf8'));const r=formatLxx(lxxRequest('LXX morphology Jonah 1:1'),b,p);expect(r.lines[0]).toContain('λόγος');expect(r.lines.join(' ')).toContain('[no source morphology]');expect(formatLxx(lxxRequest('LXX text Jonah 99:99'),b,p).lines[0]).toContain('No exact');});

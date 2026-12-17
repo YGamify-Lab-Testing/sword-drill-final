@@ -157,6 +157,8 @@ async function main() {
     await ask("Corpus morphology John 10:30; G1520", "εν — G1520 — A-NSN");
     await ask("Canon profile Ethiopian", "81 grouped entries");
     await ask("Extra text Jubilees 2:1", "complete history of the creation");
+    await ask("Extra text Tobit 1:1", "Tobiel");
+    await ask("LXX morphology Jonah 1:1", "λόγος");
     await ask("Extra text Enoch 44", "another phenomenon");
     await ask("Extra text Enoch 44:1", "No matching entry");
     await ask("Extra text Jubilees 24:1", "Ambiguous duplicate source labels");

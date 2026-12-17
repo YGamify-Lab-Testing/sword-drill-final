@@ -11,3 +11,5 @@ Historical English 1 Enoch and Jubilees (R. H. Charles), public-domain source co
 Enoch chapter 44 is available as a separate unnumbered supplement from R. H. Charles (1917), Project Gutenberg ebook 77935, https://www.gutenberg.org/cache/epub/77935/pg77935-images.html (U.S. public domain). No source verse number is assigned; original Scrollmapper copy is unchanged.
 
 Historical King James Apocrypha English texts (U.S. public domain): Tobit, Judith, Wisdom of Solomon, Sirach. Unmodified Scrollmapper copies at revision 271173ef8be658239edcb4fc753cd39d2b2731d3. These are historical English research editions, not authenticated Ethiopian Ge'ez versions. Source numbering and discrepancies are retained.
+
+OpenLXX / Swete Greek source packs: CC0-1.0, https://openlxx.org/data/, pinned raw source revision 67ee1281ea6e62131b43d39b0601a79e086daa9c. Four books bundled initially; original source word rows retained, including missing morphology tags. These are edition data, not complete diplomatic manuscript transcriptions.

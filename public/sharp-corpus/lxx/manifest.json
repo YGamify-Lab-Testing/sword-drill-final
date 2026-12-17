@@ -1,0 +1,39 @@
+{
+  "license": "CC0-1.0",
+  "source": "OpenLXX / Swete",
+  "snapshot": "67ee1281ea6e62131b43d39b0601a79e086daa9c",
+  "books": [
+    {
+      "id": "ruth",
+      "name": "Ruth",
+      "verses": 85,
+      "words": 2056,
+      "tagged": 0,
+      "source": "https://github.com/openlxx/openlxx.org/blob/67ee1281ea6e62131b43d39b0601a79e086daa9c/data/greek/08-ruth.tsv"
+    },
+    {
+      "id": "obad",
+      "name": "Obadiah",
+      "verses": 21,
+      "words": 456,
+      "tagged": 0,
+      "source": "https://github.com/openlxx/openlxx.org/blob/67ee1281ea6e62131b43d39b0601a79e086daa9c/data/greek/39-obad.tsv"
+    },
+    {
+      "id": "jonah",
+      "name": "Jonah",
+      "verses": 48,
+      "words": 1080,
+      "tagged": 0,
+      "source": "https://github.com/openlxx/openlxx.org/blob/67ee1281ea6e62131b43d39b0601a79e086daa9c/data/greek/40-jonah.tsv"
+    },
+    {
+      "id": "hag",
+      "name": "Haggai",
+      "verses": 38,
+      "words": 948,
+      "tagged": 0,
+      "source": "https://github.com/openlxx/openlxx.org/blob/67ee1281ea6e62131b43d39b0601a79e086daa9c/data/greek/44-hag.tsv"
+    }
+  ]
+}
