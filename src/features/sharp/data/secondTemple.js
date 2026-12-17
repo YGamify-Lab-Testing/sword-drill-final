@@ -21,7 +21,8 @@ export const SECOND_TEMPLE = [
     "limits": "The period was not religiously uniform; the date range describes the temple rather than every Jewish tradition.",
     "stage": "12G.7",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "historical context"
+    "evidenceClass": "historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "hasmonean-context",
@@ -44,7 +45,8 @@ export const SECOND_TEMPLE = [
     "limits": "John does not narrate the revolt; the historical connection is contextual.",
     "stage": "12G.7",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "historical context"
+    "evidenceClass": "historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "pharisees",
@@ -56,8 +58,8 @@ export const SECOND_TEMPLE = [
     "region": "Second Temple Judaea",
     "kind": "Second Temple and early Christianity",
     "date": "Late Second Temple period",
-    "url": "https://www.cambridge.org/highereducation/books/an-introduction-to-the-new-testament-and-the-origins-of-christianity/32A6751C4FE08D443DC4BDD934A3C343/varieties-of-second-temple-judaism/DE5ED4E2AF35FFAEAE20BDD733F8E93A",
-    "source": "Cambridge University Press (public overview)",
+    "url": "https://www.loc.gov/exhibits/scrolls/juda.html",
+    "source": "Library of Congress",
     "refs": [
       "Acts 23:6-8",
       "Philippians 3:4-6"
@@ -66,7 +68,8 @@ export const SECOND_TEMPLE = [
     "limits": "Josephus and the New Testament have different purposes; not all Pharisees held identical opinions.",
     "stage": "12G.7",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "historical context"
+    "evidenceClass": "historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "sadducees",
@@ -78,8 +81,8 @@ export const SECOND_TEMPLE = [
     "region": "Second Temple Judaea",
     "kind": "Second Temple and early Christianity",
     "date": "Late Second Temple period",
-    "url": "https://www.cambridge.org/highereducation/books/an-introduction-to-the-new-testament-and-the-origins-of-christianity/32A6751C4FE08D443DC4BDD934A3C343/varieties-of-second-temple-judaism/DE5ED4E2AF35FFAEAE20BDD733F8E93A",
-    "source": "Cambridge University Press (public overview)",
+    "url": "https://www.loc.gov/exhibits/scrolls/juda.html",
+    "source": "Library of Congress",
     "refs": [
       "Acts 23:6-8",
       "Matthew 22:23-28"
@@ -88,7 +91,8 @@ export const SECOND_TEMPLE = [
     "limits": "Surviving descriptions largely come from outsiders; avoid treating them as comprehensive self-definitions.",
     "stage": "12G.7",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "historical context"
+    "evidenceClass": "historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "essenes",
@@ -108,7 +112,8 @@ export const SECOND_TEMPLE = [
     "limits": "Do not equate every scroll author with the Essenes or infer that Jesus belonged to this group.",
     "stage": "12G.7",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "historical context"
+    "evidenceClass": "historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "scroll-library",
@@ -131,7 +136,8 @@ export const SECOND_TEMPLE = [
     "limits": "The collection is not a complete Bible or an authoritative list of one universally accepted canon.",
     "stage": "12G.7",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "historical context"
+    "evidenceClass": "historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "early-jesus-movement",
@@ -153,7 +159,8 @@ export const SECOND_TEMPLE = [
     "limits": "Historical context does not adjudicate theological claims or imply direct dependence on the Qumran community.",
     "stage": "12G.7",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "historical context"
+    "evidenceClass": "historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "temple-destruction",
@@ -177,7 +184,8 @@ export const SECOND_TEMPLE = [
     "limits": "This event date does not determine the composition date of Luke or settle prophetic interpretations.",
     "stage": "12G.7",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "historical context"
+    "evidenceClass": "historical context",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "jerusalem-council-context",
@@ -189,8 +197,8 @@ export const SECOND_TEMPLE = [
     "region": "Jerusalem",
     "kind": "Second Temple and early Christianity",
     "date": "Narrative setting in Acts",
-    "url": "https://www.esv.org/Acts%2015%3A6-21/",
-    "source": "Biblical passage (textual context only)",
+    "url": "https://www.esv.org/Acts+15/",
+    "source": "Biblical passage (textual context only; ESV web link; local selected edition for citations)",
     "refs": [
       "Acts 15:6-21",
       "Acts 15:22-29"
@@ -199,7 +207,8 @@ export const SECOND_TEMPLE = [
     "limits": "This is a textual summary, not independent evidence of the meeting or a final ruling on every modern Torah-observance question.",
     "stage": "12G.7",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "biblical testimony"
+    "evidenceClass": "biblical testimony",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "synagogue-context",
@@ -211,8 +220,8 @@ export const SECOND_TEMPLE = [
     "region": "Mediterranean diaspora",
     "kind": "Second Temple and early Christianity",
     "date": "Narrative setting in Acts",
-    "url": "https://www.esv.org/Acts%2013%3A14-16/",
-    "source": "Biblical passage (textual context only)",
+    "url": "https://www.esv.org/Acts+13/",
+    "source": "Biblical passage (textual context only; ESV web link; local selected edition for citations)",
     "refs": [
       "Acts 13:14-16",
       "Acts 17:1-4"
@@ -221,6 +230,7 @@ export const SECOND_TEMPLE = [
     "limits": "Narrative examples do not establish uniform synagogue architecture or liturgy across the diaspora.",
     "stage": "12G.7",
     "review": "source-linked editorial summary; independent review pending",
-    "evidenceClass": "biblical testimony"
+    "evidenceClass": "biblical testimony",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   }
 ];

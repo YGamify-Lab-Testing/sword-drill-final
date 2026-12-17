@@ -17,14 +17,15 @@ const ARCHAEOLOGICAL_RECORDS = [
     "end": -841,
     "date": "Tribute depicted or recorded around 841 BCE; monument produced later",
     "source": "ORACC / University of Pennsylvania",
-    "url": "https://oracc.museum.upenn.edu/nimrud/livesofobjects/blackobelisk/",
+    "url": "https://build-oracc.museum.upenn.edu/nimrud/Livesofobjects/BlackObelisk/index.html",
     "refs": [
       "2 Kings 9:1-13",
       "2 Kings 10:28-36"
     ],
     "observation": "An Assyrian monument records tribute attributed to Jehu of the northern kingdom of Israel. The Assyrian designation associates him with Omri's house.",
     "limits": "The designation need not mean biological descent from Omri. The monument does not identify whether the kneeling figure is Jehu himself or a representative, nor narrate the coup.",
-    "review": "source-checked editorial summary; independent review pending"
+    "review": "source-checked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "mesha-stele",
@@ -47,7 +48,8 @@ const ARCHAEOLOGICAL_RECORDS = [
     ],
     "observation": "The Moabite royal monument supplies an independent perspective on Mesha, Moab and conflict with Israel.",
     "limits": "The inscription is a royal account with damaged portions. Its claims and biblical narrative must be compared rather than automatically harmonized; disputed restorations are not settled here.",
-    "review": "source-checked editorial summary; independent review pending"
+    "review": "source-checked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "jerusalem-chronicle",
@@ -70,7 +72,8 @@ const ARCHAEOLOGICAL_RECORDS = [
     ],
     "observation": "The Babylonian chronicle records the seizure of the Judean capital and a royal replacement during Nebuchadnezzar II's campaign.",
     "limits": "The 597 BCE capture is distinct from the later destruction of the temple; this record does not verify every detail of the later exile.",
-    "review": "source-checked editorial summary; independent review pending"
+    "review": "source-checked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "ketef-hinnom",
@@ -85,14 +88,15 @@ const ARCHAEOLOGICAL_RECORDS = [
     "start": -650,
     "end": -550,
     "date": "Late seventh to early sixth century BCE, approximate",
-    "source": "Israel Museum",
-    "url": "https://www.imj.org.il/en/exhibitions/i-will-lift-mine-eyes",
+    "source": "University of Michigan, Land of Israel / Palestine Image Database",
+    "url": "https://image-database.nes.lsa.umich.edu/items/show/96",
     "refs": [
       "Numbers 6:24-26"
     ],
     "observation": "Two silver amulets preserve ancient Hebrew blessing language closely related to the priestly blessing.",
     "limits": "A parallel blessing is evidence of early circulation of this wording, not proof that a complete Pentateuch in its present form existed at the time.",
-    "review": "source-checked editorial summary; independent review pending"
+    "review": "source-checked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "pilate-stone",
@@ -115,7 +119,8 @@ const ARCHAEOLOGICAL_RECORDS = [
     ],
     "observation": "A Latin dedication found at Caesarea bears Pilate's name and relates to the reign of Tiberius.",
     "limits": "The inscription corroborates the historical official and his setting, not the details of Jesus' trial or the resurrection.",
-    "review": "source-checked editorial summary; independent review pending"
+    "review": "source-checked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "caiaphas-ossuary",
@@ -138,7 +143,8 @@ const ARCHAEOLOGICAL_RECORDS = [
     ],
     "observation": "A burial ossuary is associated with the family of the high priest Caiaphas and is exhibited by the Israel Museum.",
     "limits": "The identification is an archaeological attribution, not a record of the trial proceedings; a name alone is not proof of an individual's identity.",
-    "review": "source-checked editorial summary; independent review pending"
+    "review": "source-checked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "ossuary-practice",
@@ -162,7 +168,8 @@ const ARCHAEOLOGICAL_RECORDS = [
     ],
     "observation": "Inscribed limestone bone boxes illustrate a Jewish burial practice and the use of personal and patronymic names.",
     "limits": "This practice is context, not a claim that Jesus was placed in an ossuary; a shared name cannot identify the biblical Jesus.",
-    "review": "source-checked editorial summary; independent review pending"
+    "review": "source-checked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "seleucid-temple-admin",
@@ -178,13 +185,14 @@ const ARCHAEOLOGICAL_RECORDS = [
     "end": -178,
     "date": "Around 178 BCE, inscription context",
     "source": "Israel Museum",
-    "url": "https://www.imj.org.il/en/node/130",
+    "url": "https://www.imj.org.il/en/exhibitions/heliodorus-stele",
     "refs": [
       "Daniel 11:20"
     ],
     "observation": "The Heliodorus inscription documents Seleucid oversight of sanctuaries through appointed officials.",
     "limits": "This provides administrative context for the Hellenistic period. It does not settle the identification of the figure in Daniel or prove a prophetic interpretation.",
-    "review": "source-checked editorial summary; independent review pending"
+    "review": "source-checked editorial summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   }
 ];
 

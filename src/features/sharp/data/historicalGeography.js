@@ -4,11 +4,11 @@ export const GEOGRAPHY = [
     "title": "Jerusalem (Judah)",
     "aliases": [
       "jerusalem",
-      "city of david"
+      "jerusalem city"
     ],
     "region": "Southern Levant",
     "kind": "city",
-    "url": "https://www.metmuseum.org/de/perspectives/cyrus-and-the-judean-diaspora",
+    "url": "https://artistproject.metmuseum.org/toah/ht/04/wae.html",
     "refs": [
       "2 Samuel 5:6-9",
       "2 Kings 25:8-10"
@@ -18,7 +18,8 @@ export const GEOGRAPHY = [
     "source": "Metropolitan Museum of Art",
     "date": "Narrative / historical setting; no inferred absolute date",
     "stage": "12G.5",
-    "review": "source-linked summary; independent review pending"
+    "review": "source-linked summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "samaria-city",
@@ -29,7 +30,7 @@ export const GEOGRAPHY = [
     ],
     "region": "Central hill country",
     "kind": "city",
-    "url": "https://www.metmuseum.org/de/perspectives/cyrus-and-the-judean-diaspora",
+    "url": "https://artistproject.metmuseum.org/toah/ht/04/wae.html",
     "refs": [
       "1 Kings 16:23-24",
       "2 Kings 17:5-6"
@@ -39,7 +40,8 @@ export const GEOGRAPHY = [
     "source": "Metropolitan Museum of Art",
     "date": "Narrative / historical setting; no inferred absolute date",
     "stage": "12G.5",
-    "review": "source-linked summary; independent review pending"
+    "review": "source-linked summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "babylon-city",
@@ -60,7 +62,8 @@ export const GEOGRAPHY = [
     "source": "Metropolitan Museum of Art",
     "date": "Narrative / historical setting; no inferred absolute date",
     "stage": "12G.5",
-    "review": "source-linked summary; independent review pending"
+    "review": "source-linked summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "assyria-deportation",
@@ -82,7 +85,8 @@ export const GEOGRAPHY = [
     "source": "Posen Library",
     "date": "Narrative / historical setting; no inferred absolute date",
     "stage": "12G.5",
-    "review": "source-linked summary; independent review pending"
+    "review": "source-linked summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "judah-deportation",
@@ -105,7 +109,8 @@ export const GEOGRAPHY = [
     "source": "Metropolitan Museum of Art",
     "date": "Narrative / historical setting; no inferred absolute date",
     "stage": "12G.5",
-    "review": "source-linked summary; independent review pending"
+    "review": "source-linked summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "return-judah",
@@ -127,7 +132,8 @@ export const GEOGRAPHY = [
     "source": "Posen Library",
     "date": "Narrative / historical setting; no inferred absolute date",
     "stage": "12G.5",
-    "review": "source-linked summary; independent review pending"
+    "review": "source-linked summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "exodus-itinerary",
@@ -139,7 +145,7 @@ export const GEOGRAPHY = [
     ],
     "region": "Egypt to wilderness and Moab",
     "kind": "narrative itinerary",
-    "url": "https://study.bible.org/journeys/exodus_wandering",
+    "url": "https://www.esv.org/Numbers%2B33%3A1%3BNumbers%2B33%3A2%E2%80%9356/",
     "refs": [
       "Exodus 12:37",
       "Exodus 13:20",
@@ -148,10 +154,11 @@ export const GEOGRAPHY = [
     ],
     "observation": "Scripture names successive camping locations and an endpoint near the Jordan; several identifications remain disputed.",
     "limits": "No coordinates or reconstructed route are asserted for uncertain stations or the sea crossing.",
-    "source": "Bible.org itinerary",
+    "source": "Biblical itinerary, Numbers 33 (ESV web reference; selected local translation for citations)",
     "date": "Narrative / historical setting; no inferred absolute date",
     "stage": "12G.5",
-    "review": "source-linked summary; independent review pending"
+    "review": "source-linked summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "antioch-syria",
@@ -172,7 +179,8 @@ export const GEOGRAPHY = [
     "source": "ESV study itinerary",
     "date": "Narrative / historical setting; no inferred absolute date",
     "stage": "12G.5",
-    "review": "source-linked summary; independent review pending"
+    "review": "source-linked summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "corinth-city",
@@ -192,7 +200,8 @@ export const GEOGRAPHY = [
     "source": "ESV study itinerary",
     "date": "Narrative / historical setting; no inferred absolute date",
     "stage": "12G.5",
-    "review": "source-linked summary; independent review pending"
+    "review": "source-linked summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   },
   {
     "id": "ephesus-city",
@@ -213,6 +222,7 @@ export const GEOGRAPHY = [
     "source": "ESV study itinerary",
     "date": "Narrative / historical setting; no inferred absolute date",
     "stage": "12G.5",
-    "review": "source-linked summary; independent review pending"
+    "review": "source-linked summary; independent review pending",
+    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
   }
 ];
