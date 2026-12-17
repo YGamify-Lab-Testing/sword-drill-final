@@ -3,7 +3,7 @@ const CACHE = "sword-drill-sharp-shell-v2";
 const allowed = (url) =>
   url.origin === self.location.origin &&
   !url.search &&
-  (url.pathname === "/" || /\/static\/.*\.(js|css)$/.test(url.pathname) || /\/sharp-corpus\/(?:[A-Za-z0-9-]+\.(?:xml|csv|md)|lxx\/[a-z0-9-]+\.json)$/.test(url.pathname));
+  (url.pathname === "/" || /\/static\/.*\.(js|css)$/.test(url.pathname) || /\/sharp-corpus\/(?:[A-Za-z0-9-]+\.(?:xml|csv|md)|lxx\/[a-z0-9-]+\.json|cntr\/[A-Z0-9]+\.txt)$/.test(url.pathname));
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
   event.waitUntil(self.clients.claim()),

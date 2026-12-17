@@ -159,6 +159,7 @@ async function main() {
     await ask("Extra text Jubilees 2:1", "complete history of the creation");
     await ask("Extra text Tobit 1:1", "Tobiel");
     await ask("LXX morphology Jonah 1:1", "λόγος");
+    await ask("Manuscript text Sinaiticus; John 1:1", "CNTR MES");
     await ask("Extra text Enoch 44", "another phenomenon");
     await ask("Extra text Enoch 44:1", "No matching entry");
     await ask("Extra text Jubilees 24:1", "Ambiguous duplicate source labels");

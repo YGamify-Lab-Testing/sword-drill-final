@@ -15,3 +15,5 @@ Historical King James Apocrypha English texts (U.S. public domain): Tobit, Judit
 OpenLXX / Swete Greek source packs: CC0-1.0, https://openlxx.org/data/, pinned raw source revision 67ee1281ea6e62131b43d39b0601a79e086daa9c. Four books bundled initially; original source word rows retained, including missing morphology tags. These are edition data, not complete diplomatic manuscript transcriptions.
 
 Corpus parser now preserves OSHB x-small, x-large and x-suspended segments and all explicit Robinson-Pierpont alternate analyses. No alternative is chosen or generated; original files are unchanged.
+
+CNTR witness files: Copyright Alan Bunning and the Center for New Testament Restoration, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Source https://github.com/Center-for-New-Testament-Restoration/transcriptions revision 4e743a41a4b2ca010ece53229cd272aa59b1efe6. Unmodified raw MES files; original and corrected readings, damage, supplied letters and page breaks retained. This is not the official Sinaiticus Project XML. License applies to the separately distributed CNTR data and adaptations thereof.

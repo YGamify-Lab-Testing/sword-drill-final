@@ -1,0 +1,31 @@
+{
+  "revision": "4e743a41a4b2ca010ece53229cd272aa59b1efe6",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "Alan Bunning and the Center for New Testament Restoration",
+  "witnesses": [
+    {
+      "id": "01",
+      "name": "Codex Sinaiticus",
+      "rows": 7959,
+      "source": "https://github.com/Center-for-New-Testament-Restoration/transcriptions/blob/4e743a41a4b2ca010ece53229cd272aa59b1efe6/class%201/01.txt"
+    },
+    {
+      "id": "P1",
+      "name": "Papyrus 1",
+      "rows": 19,
+      "source": "https://github.com/Center-for-New-Testament-Restoration/transcriptions/blob/4e743a41a4b2ca010ece53229cd272aa59b1efe6/class%201/P1.txt"
+    },
+    {
+      "id": "P66",
+      "name": "Papyrus 66",
+      "rows": 836,
+      "source": "https://github.com/Center-for-New-Testament-Restoration/transcriptions/blob/4e743a41a4b2ca010ece53229cd272aa59b1efe6/class%201/P66.txt"
+    },
+    {
+      "id": "P75",
+      "name": "Papyrus 75",
+      "rows": 1386,
+      "source": "https://github.com/Center-for-New-Testament-Restoration/transcriptions/blob/4e743a41a4b2ca010ece53229cd272aa59b1efe6/class%201/P75.txt"
+    }
+  ]
+}
