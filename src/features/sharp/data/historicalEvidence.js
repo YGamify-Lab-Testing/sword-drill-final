@@ -16,8 +16,8 @@ const ARCHAEOLOGICAL_RECORDS = [
     "start": -841,
     "end": -841,
     "date": "Tribute depicted or recorded around 841 BCE; monument produced later",
-    "source": "ORACC / University of Pennsylvania",
-    "url": "https://build-oracc.museum.upenn.edu/nimrud/Livesofobjects/BlackObelisk/index.html",
+    "source": "British Museum, collection interpretation via Google Arts & Culture (BM 118885)",
+    "url": "https://artsandculture.google.com/asset/the-black-obelisk-of-shalmaneser-iii/KgEVw2i89-H2Aw?hl=en",
     "refs": [
       "2 Kings 9:1-13",
       "2 Kings 10:28-36"
@@ -25,7 +25,7 @@ const ARCHAEOLOGICAL_RECORDS = [
     "observation": "An Assyrian monument records tribute attributed to Jehu of the northern kingdom of Israel. The Assyrian designation associates him with Omri's house.",
     "limits": "The designation need not mean biological descent from Omri. The monument does not identify whether the kneeling figure is Jehu himself or a representative, nor narrate the coup.",
     "review": "source-checked editorial summary; independent review pending",
-    "linkReview": "Public reference located or opened 2026-12-16; not independent scholarly review."
+    "linkReview": "Public object record opened 2026-12-16; ORACC indexed entry located but direct access could not be confirmed. Not independent scholarly review."
   },
   {
     "id": "mesha-stele",
