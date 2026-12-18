@@ -40,7 +40,7 @@ def main():
         with db.open("rb") as f:
             digest = hashlib.file_digest(f, "sha256").hexdigest()
         if args.sha256 and digest.lower() != args.sha256.lower():
-            raise ValueError("Database SHA256 mismatch")
+            raise ValueError(f"Database SHA256 mismatch: expected {args.sha256.lower()}, observed {digest}")
         con = sqlite3.connect(db.as_uri()+"?mode=ro", uri=True)
         con.row_factory = sqlite3.Row
         meta = dict(con.execute("SELECT key,value FROM meta").fetchall())
