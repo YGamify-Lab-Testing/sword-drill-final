@@ -1,3 +1,4 @@
+import SharpScholarlyCorpus from "./SharpScholarlyCorpus";
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {SCHOLARLY_REGISTRY,EVIDENCE_KINDS,RIGHTS_KINDS,SCHOLARLY_SCOPE,emptyScholarlyPack,importScholarlyDrafts,dueRegistrySources,scholarlyComparison} from "../features/sharp/engine/reasoning/scholarlyLearning";
 import {REVIEW_METHODS,BIAS_SIGNALS} from "../features/sharp/engine/reasoning/theologicalSourceReview";
@@ -18,8 +19,9 @@ export default function SharpScholarlyLearning({request,edition,disabled,onRefer
  useEffect(()=>{let alive=true;if(ready){requestRef.current("scholarlyReviewAudit",{}).then(a=>{if(alive)setReviewAudit(a.reviewAudit);}).catch(()=>{if(alive)setReviewAudit(null);});}return()=>{alive=false;};},[ready,view.version,edition]);
  const scanSource=useCallback(async(id,previous)=>{setSchedule(s=>({...s,lastAttempt:{...s.lastAttempt,[id]:today()}}));const a=await run("scholarlyScan",{id,...(previous?{since:previous}:{})});if(a?.discovery){setScan(a.discovery);setSchedule(s=>({...s,lastScan:{...s.lastScan,[id]:a.discovery.retrieved}}));}},[run]);
  useEffect(()=>{if(!ready||!open||!schedule.enabled||disabled)return;const tick=()=>{if(running.current)return;const due=dueRegistrySources(schedule,today()).find(id=>schedule.lastAttempt?.[id]!==today());if(due)scanSource(due,schedule.lastScan?.[due]);};const timer=setInterval(tick,60000);return()=>clearInterval(timer);},[ready,open,schedule,disabled,scanSource]);
- const set=(k,v)=>setInput(x=>({...x,[k]:v}));
- const refresh=async(id=doi)=>{const a=await run("scholarlyRefresh",{doi:id});if(a?.candidate){setCandidate(a.candidate);setDOI(a.candidate.doi);setDetails(initialDetails);}};
+ const set=(k,v)=>{setInput(x=>({...x,[k]:v}));setDetails(d=>({...d,attested:false}));};
+ const refresh=async(id=doi)=>{setCandidate(null);setDetails(initialDetails);const a=await run("scholarlyRefresh",{doi:id});if(a?.candidate){setCandidate(a.candidate);setDOI(a.candidate.doi);setDetails(initialDetails);}};
+ const stageCorpus=async r=>{setCandidate(null);setDOI(r.doi);setInput({...blank,statement:r.statement,references:r.refs.join("; "),locator:r.locator,alternative:r.alternative,counterevidence:r.limitation});await refresh(r.doi);};
  const approve=async()=>{const a=await run("scholarlyApprove",{doi:candidate.doi,input,details});if(a?.view){setInput(blank);setDetails(initialDetails);setCandidate(null);setEvidence(null);}};
  const doImport=async file=>{if(!file)return;try{if(file.size>700000)throw Error("Import exceeds size limit.");setDrafts(importScholarlyDrafts(await file.text()));setSelectedDraft("");}catch(e){setError(e.message);}};
  const loadDraft=async()=>{const d=drafts.find(x=>x.doi===selectedDraft);if(!d)return;setInput({...blank,...d.input});setDOI(d.doi);setCandidate(null);await refresh(d.doi);};
@@ -28,6 +30,7 @@ export default function SharpScholarlyLearning({request,edition,disabled,onRefer
  const locked=disabled||busy||!ready;
  return <details className="space-y-2" onToggle={e=>setOpen(e.currentTarget.open)}><summary className="font-semibold">Controlled scholarly learning and versioned review</summary>
  <p className="text-xs">{SCHOLARLY_SCOPE} Local ledger on this browser; no server-side syncing or automatic doctrinal training.</p>
+ <SharpScholarlyCorpus key={edition} run={run} disabled={locked} onReference={onReference} stageDraft={stageCorpus}/>
  <p className="font-semibold">Registry discovery</p>
  <label className="block text-sm">Journal<select className={field} value={registry} onChange={e=>setRegistry(e.target.value)}>{SCHOLARLY_REGISTRY.map(s=><option key={s.id} value={s.id}>{s.title} · {s.group}</option>)}</select></label>
  <a className="text-cyan-300 underline text-xs" href={SCHOLARLY_REGISTRY.find(s=>s.id===registry)?.url} target="_blank" rel="noreferrer">Journal information</a>

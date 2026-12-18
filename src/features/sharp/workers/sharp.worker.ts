@@ -1,3 +1,4 @@
+import {corpusLookup,checkCorpusSource,runCorpusAudit} from "../engine/reasoning/scholarlyCorpus";
 import {emptyScholarlyPack,scholarlyPackView,discoverRegistrySource,refreshScholarlyDOI,reconcileScholarlyMetadata,approveScholarlyAnnotation,rollbackScholarlyPack,withdrawScholarlyAnnotation,holdScholarlyDOI,lookupScholarlyEvidence,auditScholarlyPack,runScholarlyAudit} from "../engine/reasoning/scholarlyLearning";
 import {conversationalAnswer,createConversationSession} from "../engine/reasoning/conversationalResearch";
 import {discoverTheologicalSources,reviewTheologicalSource} from "../engine/reasoning/theologicalSourceReview";
@@ -114,6 +115,8 @@ globalThis.onmessage = (event: MessageEvent) => {
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
       if (action === "manuscriptCoverage") {send(requestId,true,{manuscriptCoverage:researchCoverage()});return;}
       if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runPhase12FAudit()});return;}
+      if(action==="phase12WAudit"){send(requestId,true,{phase12WAudit:runCorpusAudit()});return;}
+      if(action==="scholarlyCorpusCheck"){send(requestId,true,{corpusCheck:await checkCorpusSource(payload.id)});return;}
       if(action==="phase12VAudit"){send(requestId,true,{phase12VAudit:runScholarlyAudit()});return;}
       if(action==="scholarlyRestore"){scholarlyPackView(payload.pack);scholarlyPack=payload.pack;send(requestId,true,scholarlyState());return;}
       if(action==="scholarlyState"){send(requestId,true,scholarlyState());return;}
@@ -175,6 +178,8 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
+      if(action==="scholarlyCorpusLookup"){send(requestId,true,{corpusEvidence:corpusLookup(String(payload.reference||""),engine.retrieval.bible,parseReferences)});return;}
+      if(action==="answer"&&/^scholarly corpus(?:\s|$)/i.test(String(payload.question||"").trim())){const reference=String(payload.question||"").trim().replace(/^scholarly corpus\s*/i,"");const result:any=corpusLookup(reference,engine.retrieval.bible,parseReferences);const text=[result.status,...result.notes.map((n:any)=>n.statement+" — "+n.author+" ("+n.year+"), "+n.title+", "+n.locator+". "+n.url+". "+n.rights+". Review: "+n.question+" Alternative: "+n.alternative+" Limitation: "+n.limitation),...result.withheld.map((n:any)=>"Withheld "+n.id+": "+n.reason),result.qualification].join("\n\n");send(requestId,true,{id:"corpus-"+Date.now(),text,citations:result.citations,diagnostics:{localOnly:true}});return;}
       if(action==="scholarlyApprove"){const candidate=scholarlyCandidates.get(payload.doi);scholarlyPack=approveScholarlyAnnotation(scholarlyPack,candidate,payload.input,payload.details,engine.retrieval.bible,parseReferences,scholarlyDate());send(requestId,true,scholarlyState());return;}
       if(action==="scholarlyReviewAudit"){send(requestId,true,{reviewAudit:auditScholarlyPack(scholarlyPack,engine.retrieval.bible,parseReferences,scholarlyDate())});return;}
       if(action==="scholarlyLookup"){send(requestId,true,{scholarlyEvidence:lookupScholarlyEvidence(scholarlyPack,String(payload.reference||""),engine.retrieval.bible,parseReferences,scholarlyDate())});return;}
