@@ -23,5 +23,7 @@ npx --no-install tsx scripts/sharp/phase12w-live.ts
 # OpenLXX source snapshot independently imported and checked (55 books, 29389 verses).
 python3 scripts/sharp/import_openlxx.py --download --sha256 e50d1ce040fd611d95e05295d9eeb8115ad8129cbfeee90d95c0594a47005578
 python3 -c 'import json; m=json.load(open("src/features/sharp/data/lxxCoverage.json")); assert len(m["books"])==55 and sum(b["verses"] for b in m["books"])==29389 and sum(b["tagged"] for b in m["books"])==590164'
+python3 scripts/sharp/import_geo_atlas.py
+node scripts/sharp/geo-atlas-verify.mjs
 CI=false npm run build
 

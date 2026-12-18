@@ -16,7 +16,7 @@ export const FEATURE_GROUPS=[
  ]},
  {title:"Practice and personal study",items:[
   ["Personal verse bank","Save and organize your own memory verses into named groups.","personal-verse-bank"],
-  ["Bible GeoGuessr","Explore biblical geography through location-based challenges.","bible-geoguesser"],
+  ["Bible GeoGuessr","Explore the Mediterranean and Near East with a redesigned physical atlas, more detailed coastlines and lakes, and improved map navigation.","bible-geoguesser"],
   ["Personal mastery analytics","Review your learning progress and identify areas for further practice.","analytics"],
  ]},
 ];

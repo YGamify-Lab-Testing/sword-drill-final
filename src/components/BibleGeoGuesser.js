@@ -1,4 +1,7 @@
 import React, { useState, useRef } from 'react';
+import physical from '../data/geoAtlasPhysical.json';
+import manifest from '../data/geoAtlasManifest.json';
+import {WIDTH,HEIGHT,MAX_ZOOM,xy,coordinates,viewport,mapPoint,zoomAround,moveView,clamp,intersects,terrainTiles} from './geoAtlasGeometry.mjs';
 import { ArrowLeft, MapPin, Compass, CheckCircle, XCircle, Trophy } from 'lucide-react';
 
 // Approximate city centers; geographic reference: https://www.openbible.info/geo/ (CC BY 4.0).
@@ -13,40 +16,86 @@ export const distanceKm = (a,b) => {
   return 6371*2*Math.asin(Math.sqrt(Math.min(1,h)));
 };
 export const geoPoints = (d) => d<=5?1000:d<=20?800:d<=50?600:d<=100?400:d<=250?200:0;
-const W=740,H=430,west=11,east=50,north=43,south=25;
-const xy=(lat,lon)=>[(lon-west)/(east-west)*W,(north-lat)/(north-south)*H];
-const outline=(coords)=>coords.map(([lat,lon],i)=>{const [x,y]=xy(lat,lon);return (i?'L':'M')+x+' '+y;}).join(' ');
-// Simplified geographic outlines, not historical political borders.
-const mediterranean=[[43,11],[43,13],[41.8,13],[40.8,14.3],[40,15.5],[39,16],[38,15.6],[37.9,15.2],[37.3,14],[36.6,15],[37.9,20],[39.5,20],[40.4,23],[40,24],[40.8,26],[41,29],[40.1,28],[40.4,26],[39.9,26],[38.3,26],[37.1,27],[36.6,28.3],[36.1,30],[36.8,31],[36.1,33],[36.7,34.5],[36.8,35.8],[35.7,35.8],[34.7,35.7],[33.8,35.5],[32.8,34.95],[31.4,34.2],[31.1,32.3],[31.5,31],[31.2,29.8],[31.1,27],[32,24],[32.7,22],[32,20],[31.2,18],[31.8,15],[33,12],[34,11]];
-const lakes=[[[35,32.3],[35.55,34.5],[34.9,33.8],[34.55,32.5]],[[32.98,35.51],[32.88,35.65],[32.72,35.59],[32.78,35.49]],[[31.82,35.48],[31.66,35.57],[31.13,35.47],[31.19,35.36]],[[42,28],[43,27],[43,42],[41.5,41],[41,36],[42,33]]];
-const rivers=[[[30,31.2],[29,31],[27,31],[25,32.8]],[[31.5,30.2],[30,31.2],[31.4,32]],[[38.7,39],[36.9,38],[36,38.4],[35,40.1],[34,41.9],[32.5,44.4],[31,46],[30,47.6]],[[38,40],[36.4,43.1],[34.6,43.7],[33.3,44.4],[31,46.7],[30,47.6]],[[32.8,35.55],[32.3,35.56],[31.85,35.55]]];
+const fitResult=(pin,answer)=>{
+ const a=xy(...pin),b=xy(...answer),spanX=Math.abs(a[0]-b[0]),spanY=Math.abs(a[1]-b[1]);
+ const z=clamp(Math.min(WIDTH/Math.max(spanX*1.45,WIDTH/10),HEIGHT/Math.max(spanY*1.45,HEIGHT/10)),1,10);
+ return viewport(z,(a[0]+b[0])/2,(a[1]+b[1])/2);
+};
 function Atlas({pin,setPin,answer,reveal}){
- const ref=useRef(null);
- const [zoom,setZoom]=useState(1);
- const pinch=useRef(null), suppressClick=useRef(0);
- const distance=(touches)=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
- const pinchStart=(e)=>{if(reveal||e.touches.length!==2)return;pinch.current={distance:distance(e.touches),zoom};suppressClick.current=Date.now()+500;};
- const pinchMove=(e)=>{if(reveal||e.touches.length!==2||!pinch.current)return;const initial=pinch.current;if(initial.distance>0)setZoom(Math.max(1,Math.min(16,initial.zoom*distance(e.touches)/initial.distance)));suppressClick.current=Date.now()+500;};
- const pinchEnd=(e)=>{if(pinch.current&&e.touches.length<2){pinch.current=null;suppressClick.current=Date.now()+500;}};
- const center=pin?xy(...pin):[W/2,H/2];
- const vw=W/zoom,vh=H/zoom;
- const left=Math.max(0,Math.min(W-vw,center[0]-vw/2)),top=Math.max(0,Math.min(H-vh,center[1]-vh/2));
- const place=(e)=>{if(reveal||Date.now()<suppressClick.current)return;const rect=ref.current.getBoundingClientRect();const x=left+(e.clientX-rect.left)/rect.width*vw,y=top+(e.clientY-rect.top)/rect.height*vh;setPin([north-y/H*(north-south),west+x/W*(east-west)]);};
- const mark=(p,color,label)=>{const [x,y]=xy(...p);return <g><circle cx={x} cy={y} r="8" fill={color} stroke="white" strokeWidth="2"/>{label&&<text x={Math.min(x+11,W-95)} y={Math.max(y-12,15)} fill="#17252a" stroke="#f8e6c4" strokeWidth="3" paintOrder="stroke" fontSize="14" fontWeight="bold">{label}</text>}</g>;};
- return <div><svg ref={ref} viewBox={reveal?'0 0 '+W+' '+H:[left,top,vw,vh].join(' ')} role="img" aria-label="Simplified map of the eastern Mediterranean and Near East" onClick={place} onTouchStart={pinchStart} onTouchMove={pinchMove} onTouchEnd={pinchEnd} onTouchCancel={pinchEnd} className="w-full rounded-xl cursor-crosshair border border-amber-700 bg-amber-100" style={{touchAction:'pan-y',display:'block'}}>
- <rect width={W} height={H} fill="#e6d0a5"/>
- {Array.from({length:8},(_,i)=><path key={'v'+i} d={'M'+i*100+' 0V'+H} stroke="#b7a37e" opacity=".3"/>)}
- {Array.from({length:5},(_,i)=><path key={'h'+i} d={'M0 '+i*100+'H'+W} stroke="#b7a37e" opacity=".3"/>)}
- <path d={outline(mediterranean)+'Z'} fill="#7ea8b5" stroke="#547d85"/>
- {lakes.map((l,i)=><path key={i} d={outline(l)+'Z'} fill={i===0?'#e6d0a5':'#7ea8b5'} stroke="#547d85"/>)}
- <path d={outline([[30,32.5],[28,33.5],[27.7,34.3],[25,35],[25,38],[28,35.2],[29.5,34.9]])+'Z'} fill="#7ea8b5"/>
- <path d={outline([[30,48],[29,48.2],[28,49],[27,50],[30,50]])+'Z'} fill="#7ea8b5"/>
- {rivers.map((l,i)=><path key={i} d={outline(l)} fill="none" stroke="#608eaa" strokeWidth="2"/>)}
- {[[34,21,'Mediterranean Sea'],[27,29,'Nile'],[35,43,'Tigris / Euphrates'],[42,34,'Black Sea'],[28,42,'Arabian Desert']].map(([lat,lon,label])=>{const [x,y]=xy(lat,lon);return <text key={label} x={x} y={y} fontSize="12" fill="#526f73" fontStyle="italic" textAnchor="middle">{label}</text>;})}
- <text x={W-20} y="25" textAnchor="middle" fill="#69522b" fontWeight="bold">N ↑</text>
- {reveal&&pin&&<line x1={xy(...pin)[0]} y1={xy(...pin)[1]} x2={xy(...answer)[0]} y2={xy(...answer)[1]} stroke="#543f2b" strokeWidth="2" strokeDasharray="5 4"/>}
- {pin&&mark(pin,'#b53b31','')}{reveal&&mark(answer,'#17864a','Target')}
- </svg>{!reveal&&<div className="flex items-center gap-2 mt-2"><button onClick={()=>setZoom(z=>Math.max(1,z/2))} className="bg-slate-700 rounded px-4 py-2" aria-label="Zoom out">−</button><span className="text-xs text-slate-300 flex-1 text-center">{Number(zoom.toFixed(1))}× • pinch to zoom or tap to refine</span><button onClick={()=>setZoom(z=>Math.min(16,z*2))} className="bg-slate-700 rounded px-4 py-2" aria-label="Zoom in">+</button></div>}<p className="text-xs text-slate-400 mt-1">Simplified atlas • approximate city centers • no modern borders</p></div>;
+ const ref=useRef(null),[view,setView]=useState(()=>viewport()),[style,setStyle]=useState(manifest.relief?'relief':'physical'),[imageError,setImageError]=useState(false);
+ const pointers=useRef(new Map()),gesture=useRef(null);
+ const terrain=style==='relief'&&manifest.relief&&!imageError;
+ const displayView=reveal&&pin?fitResult(pin,answer):view;
+ const center=(v)=>[v.x+v.w/2,v.y+v.h/2];
+ const fraction=(e)=>{const r=ref.current.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];};
+ const pixelDistance=(a,b)=>{const r=ref.current.getBoundingClientRect();return Math.hypot((a[0]-b[0])*r.width,(a[1]-b[1])*r.height);};
+ const midpoint=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+ const down=(e)=>{
+  if(reveal||e.pointerType==='mouse'&&e.button!==0)return;
+  const f=fraction(e);pointers.current.set(e.pointerId,f);e.currentTarget.setPointerCapture(e.pointerId);
+  const points=[...pointers.current.values()];
+  if(points.length===1)gesture.current={mode:'tap',start:f,base:view};
+  else if(points.length===2){const mid=midpoint(...points);gesture.current={mode:'pinch',base:view,mid,dist:Math.max(1,pixelDistance(...points))};}
+  else gesture.current={mode:'blocked'};
+ };
+ const move=(e)=>{
+  if(reveal||!pointers.current.has(e.pointerId)||!gesture.current)return;
+  const f=fraction(e);pointers.current.set(e.pointerId,f);const g=gesture.current,points=[...pointers.current.values()];
+  if(g.mode==='pinch'&&points.length===2){
+   const mid=midpoint(...points),z=clamp(g.base.z*pixelDistance(...points)/g.dist,1,MAX_ZOOM);
+   const zoomed=zoomAround(g.base,z,...g.mid);setView(moveView(zoomed,(g.mid[0]-mid[0])*zoomed.w,(g.mid[1]-mid[1])*zoomed.h));
+  }else if(points.length===1&&(g.mode==='tap'||g.mode==='drag')){
+   if(g.mode==='tap'&&pixelDistance(f,g.start)>7)g.mode='drag';
+   if(g.mode==='drag')setView(moveView(g.base,(g.start[0]-f[0])*g.base.w,(g.start[1]-f[1])*g.base.h));
+  }
+ };
+ const finish=(e,cancel=false)=>{
+  if(!pointers.current.has(e.pointerId))return;
+  const g=gesture.current,f=fraction(e);pointers.current.delete(e.pointerId);
+  if(!cancel&&!reveal&&g?.mode==='tap'&&pointers.current.size===0&&pixelDistance(f,g.start)<=7)setPin(coordinates(...mapPoint(g.base,...f)));
+  if(pointers.current.size===0)gesture.current=null;else gesture.current={mode:'blocked'};
+ };
+ const key=(e)=>{
+  if(reveal)return;
+  const dx=view.w*.12,dy=view.h*.12;
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' ','+','-'].includes(e.key))e.preventDefault();else return;
+  if(e.key==='Enter'||e.key===' ')setPin(coordinates(...center(view)));
+  else if(e.key==='+'||e.key==='-')setView(v=>zoomAround(v,e.key==='+'?v.z*2:v.z/2,.5,.5));
+  else setView(v=>moveView(v,e.key==='ArrowLeft'?-dx:e.key==='ArrowRight'?dx:0,e.key==='ArrowUp'?-dy:e.key==='ArrowDown'?dy:0));
+ };
+ const changeZoom=(factor)=>setView(v=>zoomAround(v,v.z*factor,.5,.5));
+ const scale=1/displayView.z;
+ const mark=(p,color,label)=>{
+  const [x,y]=xy(...p),d=scale;
+  const labelX=clamp(x+13*d,displayView.x+5*d,displayView.x+displayView.w-62*d);
+  return <g pointerEvents="none"><circle cx={x} cy={y} r={10*d} fill={color} opacity=".24"/><circle cx={x} cy={y} r={5.5*d} fill={color} stroke="white" strokeWidth={2*d}/>{label&&<text x={labelX} y={Math.max(y-11*d,displayView.y+14*d)} fill="white" stroke="#142b35" strokeWidth={3*d} paintOrder="stroke" fontSize={13*d} fontWeight="bold">{label}</text>}</g>;
+ };
+ const regions=[
+ [34.8,18.5,'Mediterranean Sea',1,'water'],[42,34.2,'Black Sea',1,'water'],[27.7,35.2,'Red Sea',1,'water'],[28.4,48.4,'Persian Gulf',1,'water'],[36.8,23.4,'Aegean Sea',2,'water'],[35.1,33.1,'Cyprus',2,'land'],[38.3,33.5,'Anatolia',1,'land'],[31,28.5,'Egypt',1,'land'],[28.1,42.2,'Arabian Desert',1,'land'],[36.5,44.4,'Mesopotamia',2,'land'],[30.2,31.2,'Nile',3,'land'],[34.6,43.8,'Tigris',3,'land'],[35.2,39.8,'Euphrates',3,'land'],[32.84,35.61,'Sea of Galilee',6,'water'],[31.5,35.52,'Dead Sea',5,'water']
+ ];
+ const labels=regions.filter(([lat,lon,,min])=>{const [x,y]=xy(lat,lon);return displayView.z>=min&&x>displayView.x+20*scale&&x<displayView.x+displayView.w-20*scale&&y>displayView.y+12*scale&&y<displayView.y+displayView.h-12*scale;});
+ const source=terrain?manifest.source:'Natural Earth physical geography';
+ return <div className="space-y-2">
+ <div className="flex flex-wrap items-center gap-2 text-xs"><div className="flex bg-slate-900 rounded-lg p-1 gap-1" role="group" aria-label="Map appearance"><button type="button" disabled={!manifest.relief||imageError} aria-pressed={terrain} onClick={()=>setStyle('relief')} className={'rounded-md px-3 py-2 min-h-[36px] '+(terrain?'bg-amber-600 text-slate-950 font-bold':'text-slate-300 disabled:opacity-40')}>Terrain</button><button type="button" aria-pressed={!terrain} onClick={()=>setStyle('physical')} className={'rounded-md px-3 py-2 min-h-[36px] '+(!terrain?'bg-slate-600 text-white font-bold':'text-slate-300')}>Physical</button></div><span className="flex-1 text-right text-slate-300">{Number(displayView.z.toFixed(1))}×</span></div>
+ <div className="relative overflow-hidden rounded-xl border border-slate-600 bg-[#16475c]" data-no-pull-refresh="true">
+ <svg ref={ref} viewBox={[displayView.x,displayView.y,displayView.w,displayView.h].join(' ')} preserveAspectRatio="none" role="img" aria-label="Interactive physical map of the Mediterranean and Near East. Tap to place a pin; drag or pinch to explore. Keyboard arrows pan, Enter drops a pin." tabIndex={reveal?-1:0} onKeyDown={key} onPointerDown={down} onPointerMove={move} onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)} className="w-full cursor-crosshair focus:outline-none focus:ring-2 focus:ring-amber-300" style={{touchAction:reveal?'pan-y':'none',display:'block',aspectRatio:WIDTH+'/'+HEIGHT}}>
+ <defs><linearGradient id="geo-water" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#2d6984"/><stop offset="1" stopColor="#123f58"/></linearGradient><linearGradient id="geo-land" x1="0" y1="0" x2=".8" y2="1"><stop stopColor="#8ca47a"/><stop offset=".35" stopColor="#b5b796"/><stop offset=".72" stopColor="#d3b483"/><stop offset="1" stopColor="#c59d6a"/></linearGradient></defs>
+ <rect width={WIDTH} height={HEIGHT} fill="url(#geo-water)"/>
+ <g fill="url(#geo-land)" stroke="#486b72" strokeWidth=".4" fillRule="evenodd">{physical.land.map((d,i)=><path key={i} d={d}/>)}</g>
+ <g fill="#326980" stroke="#376578" strokeWidth=".25" fillRule="evenodd">{physical.lakes.map((d,i)=><path key={i} d={d}/>)}</g>
+ {terrain&&<><image href={(process.env.PUBLIC_URL||'')+'/geo-atlas/overview.jpg'} x="0" y="0" width={WIDTH} height={HEIGHT} preserveAspectRatio="none" onError={()=>setImageError(true)}/>{manifest.detail&&displayView.z>=2.5&&terrainTiles.filter(t=>intersects(displayView,t)).map(t=><image key={t.id} href={(process.env.PUBLIC_URL||'')+'/geo-atlas/tile-'+t.id+'.jpg'} x={t.x} y={t.y} width={t.w} height={t.h} preserveAspectRatio="none"/>)}</>}
+ <g fill="none" stroke={terrain?'#79c4db':'#387e9c'} strokeWidth={Math.max(.14,.6*scale)} strokeLinecap="round" opacity={terrain ? .48 : .85}>{physical.rivers.map((d,i)=><path key={i} d={d}/>)}</g>
+ {labels.map(([lat,lon,label,,kind])=>{const [x,y]=xy(lat,lon);return <text key={label} x={x} y={y} fontSize={11*scale} fill={kind==='water'?'#e4f3fb':'#f6edcf'} stroke="#253c42" strokeWidth={2.1*scale} paintOrder="stroke" textAnchor="middle" fontStyle="italic" pointerEvents="none">{label}</text>;})}
+ {reveal&&pin&&<line x1={xy(...pin)[0]} y1={xy(...pin)[1]} x2={xy(...answer)[0]} y2={xy(...answer)[1]} stroke="#ffe8a6" strokeWidth={2*scale} strokeDasharray={5*scale+' '+4*scale}/>}
+ {pin&&mark(pin,'#e55048',reveal?'Your pin':'')}{reveal&&mark(answer,'#18a85e','Target')}
+ </svg>
+ <div className="absolute top-2 right-2 bg-slate-950/70 rounded p-1.5 text-white text-xs font-semibold pointer-events-none" aria-hidden="true">N ↑</div>
+ {!reveal&&<div className="absolute bottom-2 right-2 flex flex-col gap-1"><button type="button" disabled={view.z>=MAX_ZOOM} onClick={()=>changeZoom(2)} className="w-11 h-11 bg-slate-950/85 text-white rounded-lg text-xl font-bold border border-slate-500 disabled:opacity-40" aria-label="Zoom in">+</button><button type="button" disabled={view.z<=1} onClick={()=>changeZoom(.5)} className="w-11 h-11 bg-slate-950/85 text-white rounded-lg text-xl font-bold border border-slate-500 disabled:opacity-40" aria-label="Zoom out">−</button><button type="button" onClick={()=>setView(viewport())} className="w-11 h-11 bg-slate-950/85 text-white rounded-lg border border-slate-500 text-xs" aria-label="Reset map view">Reset</button></div>}
+ <div className="absolute left-2 bottom-2 bg-slate-950/75 rounded px-1.5 py-1 text-[10px] text-white pointer-events-none text-center" style={{width:"20%"}}><div className="border-b-2 border-l-2 border-r-2 border-white h-1"/>{Math.round(distanceKm(coordinates(...mapPoint(displayView,.05,.9)),coordinates(...mapPoint(displayView,.25,.9))))} km</div>
+ </div>
+ {!reveal&&<p className="text-xs text-slate-300">Tap to drop or move your pin · Drag to pan · Pinch or use +/− to zoom.</p>}
+ <p className="text-[11px] text-slate-400">{source} · Made with <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer" className="underline">Natural Earth</a>{terrain&&manifest.source.startsWith('NASA')&&<> · <a href="https://earthdata.nasa.gov/" target="_blank" rel="noreferrer" className="underline">NASA Earthdata</a></>} · Modern physical geography; approximate ancient sites. No modern borders or city answers.</p>
+ </div>;
 }
 export default function BibleGeoGuesser({onBack,onComplete,onFeedback}){
  const [mode,setMode]=useState(null),[pool,setPool]=useState([]),[index,setIndex]=useState(0),[score,setScore]=useState(0),[choice,setChoice]=useState(null),[pin,setPin]=useState(null),[result,setResult]=useState(null),[finished,setFinished]=useState(false),[saving,setSaving]=useState(false),[saved,setSaved]=useState(null),[hint,setHint]=useState(false);
@@ -67,3 +116,4 @@ export default function BibleGeoGuesser({onBack,onComplete,onFeedback}){
  <p className="text-xs text-slate-500">Geography reference: <a href="https://www.openbible.info/geo/" target="_blank" rel="noreferrer" className="underline">OpenBible.info Bible Geocoding</a>. Locations approximate.</p>
  </div>;
 }
+
