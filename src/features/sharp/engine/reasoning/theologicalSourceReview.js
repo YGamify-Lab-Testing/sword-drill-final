@@ -26,7 +26,7 @@ export function normalizeCrossref(payload,today){
 }
 // Never fetch arbitrary user-provided URLs or abstracts/full text.
 // A query goes to the official bibliographic API only, on explicit request.
-export async function discoverTheologicalSources(topic,{fetcher=globalThis.fetch,today=new Date().toISOString().slice(0,10),fromYear=""}={}){
+export async function discoverTheologicalSources(topic,{fetcher=fetch,today=new Date().toISOString().slice(0,10),fromYear=""}={}){
  const q=str(topic,180);if(!q||String(topic).trim().length>180)throw Error("Enter a research topic of 1–180 characters.");
  const u=new URL("https://api.crossref.org/works");u.searchParams.set("query.bibliographic",q);u.searchParams.set("rows","20");
  u.searchParams.set("select","DOI,title,author,container-title,publisher,published,issued,type,license,update-to");
