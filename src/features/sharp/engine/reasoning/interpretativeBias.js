@@ -17,7 +17,19 @@ function validRefs(raw,parse){
  if(typeof raw!=="string"||raw.length>350)return null;
  if(!raw.trim()||raw.trim()==="-")return [];
  const parts=raw.split(";").map(x=>x.trim());if(parts.length>8||parts.some(x=>!x))return null;
- const refs=[];for(const part of parts){const p=extractResearchRefs(part,parse);if(p.error||p.refs?.length!==1||p.remainder.trim())return null;refs.push(p.refs[0].reference);}return [...new Set(refs)];
+ const refs=[];for(const part of parts){
+  // The real BCV parser can compact complete chapter ranges into a chapter-only
+  // OSIS token (e.g. Psalms 23:1-6). Verify endpoints independently and preserve
+  // the explicitly entered verse bounds; never infer or expand a chapter.
+  const m=part.match(/^(.+?\s+)(\d+):(\d+)(?:\s*[-–—]\s*(?:(\d+):)?(\d+))?$/);
+  if(!m)return null;
+  const ch=Number(m[2]),start=Number(m[3]),end=Number(m[5]||m[3]);
+  if(ch<1||start<1||end<start||end-start>19||(m[4]&&Number(m[4])!==ch))return null;
+  const endpoint=n=>{const p=extractResearchRefs(m[1]+ch+":"+n,parse);return !p.error&&p.refs?.length===1&&!p.remainder.trim()?p.refs[0]:null;};
+  const a=endpoint(start),b=endpoint(end);
+  if(!a||!b||a.book!==b.book||a.chapter!==ch||b.chapter!==ch||a.start!==start||b.start!==end)return null;
+  refs.push(a.book+" "+ch+":"+start+(end!==start?"-"+end:""));
+ }return [...new Set(refs)];
 }
 // Exact verse membership, not citation counts. Failure in either supplied or required range blocks all conclusions.
 function coverage(groups,refs,bible,parse){
@@ -176,6 +188,7 @@ export function runBiasAudit(){
  });
  stage("12X.2 context and proof-texting",check=>{
   for(const s of EPISTEMIC_STUDIES){for(const c of s.candidates)check(s.key+" "+c.id,()=>{const a=ask("Bias review "+s.key+"; "+c.id+"; -");return a.bias.status==="indexed method review"&&has(a,"no-reference")&&has(a,"claim-scope")===(c.status!=="textually-supported");});}
+  check("complete chapter parser compaction",()=>{const compact=s=>s==="Psalms 23:1-6"?[{book:"Psalms",chapter:23}]:f.parse(s);return biasAnswer("Bias review hermeneutic:psalm-shepherd; bounded; Psalms 23:1-6",f.bible,compact).bias.coverage?.missingRanges.length===0;});
   check("partial range",()=>has(ask("Bias review hermeneutic:philippians-strength; bounded; Philippians 4:13"),"context-gap"));
   check("complete multi-range challenge",()=>!has(ask("Bias challenge 3; Deuteronomy 28:15-24; John 9:1-3; Job 1:8-12"),"counter-gap"));
   check("all five context ranges",()=>ask("Bias review theology:preexistence; bounded; John 1:1-3; John 1:14-18; John 17:1-5; Galatians 4:4-5; 1 John 4:9-10").bias.coverage.missingRanges.length===0);

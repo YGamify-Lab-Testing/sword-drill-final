@@ -5,7 +5,7 @@ import {parseReferences} from "../../src/features/sharp/engine/retrieval/referen
 import {integratedAnswer} from "../../src/features/sharp/engine/reasoning/integratedAnswer";
 import {EPISTEMIC_STUDIES,EPISTEMIC_CHALLENGES,EPISTEMIC_POSITIONS} from "../../src/features/sharp/data/epistemicCatalog";
 import {biasAnswer,biasCustom,biasTranslations,runBiasAudit} from "../../src/features/sharp/engine/reasoning/interpretativeBias";
-const audit=runBiasAudit();assert.equal(audit.total,432);assert.equal(audit.passed,audit.total,JSON.stringify(audit.reports.filter(x=>x.passed!==x.total)));
+const audit=runBiasAudit();assert.equal(audit.total,433);assert.equal(audit.passed,audit.total,JSON.stringify(audit.reports.filter(x=>x.passed!==x.total)));
 const editions=["KJV","ASV","WEB","YLT"];
 const bibles=editions.map(edition=>makeBible(JSON.parse(readFileSync("public/bibles/"+edition.toLowerCase()+".json","utf8")),edition));
 const reports=[];
@@ -16,8 +16,8 @@ for(const bible of bibles){
  const ask=(q)=>biasAnswer(q,cached,parseReferences)!;
  const checkEvidence=(a)=>{const ids=new Set(a.citations.map(v=>v.id));assert.equal(ids.size,a.citations.length);assert.ok(a.citations.every(v=>v.translation===edition&&bible.validate(v)));assert.ok(a.bias.flags.every(f=>f.sourceIds.every(id=>ids.has(id))));assert.ok(a.bias.counterarguments.every(q=>q.sourceIds.every(id=>ids.has(id))));citations+=a.citations.length;counterarguments+=a.bias.counterarguments.length;};
  for(const s of EPISTEMIC_STUDIES){
-  for(const c of s.candidates){const a=ask("Bias review "+s.key+"; "+c.id+"; "+s.contexts[0]);assert.equal(a.bias.status,"indexed method review",s.key);assert.equal(a.bias.coverage.covered>0,true);assert.equal(a.bias.flags.some(f=>f.id==="claim-scope"),c.status!=="textually-supported");checkEvidence(a);claims++;}
-  const all=ask("Bias review "+s.key+"; "+s.candidates[0].id+"; "+s.contexts.join("; "));assert.equal(all.bias.coverage.missingRanges.length,0,s.key);checkEvidence(all);contexts++;
+  for(const c of s.candidates){const a=ask("Bias review "+s.key+"; "+c.id+"; "+s.contexts[0]);assert.equal(a.bias.status,"indexed method review",s.key+" "+JSON.stringify(a.bias.missing));assert.equal(a.bias.coverage.covered>0,true);assert.equal(a.bias.flags.some(f=>f.id==="claim-scope"),c.status!=="textually-supported");checkEvidence(a);claims++;}
+  const all=ask("Bias review "+s.key+"; "+s.candidates[0].id+"; "+s.contexts.join("; "));assert.equal(all.bias.status,"indexed method review",s.key+" "+JSON.stringify(all.bias.missing));assert.equal(all.bias.coverage.missingRanges.length,0,s.key);checkEvidence(all);contexts++;
   const h=ask("Bias historical "+s.key+"; unqualified-transfer");assert.ok(h.bias.flags.some(f=>f.id==="historical-transfer"));checkEvidence(h);historical++;
  }
  for(const c of EPISTEMIC_CHALLENGES){const a=ask("Bias challenge "+c.id+"; "+c.context[0]);assert.equal(a.bias.status,"counterevidence review");assert.ok(a.bias.flags.some(f=>f.id==="counter-gap"),c.claim);checkEvidence(a);challenges++;}
