@@ -18,6 +18,7 @@ npx --no-install tsx scripts/sharp/phase12u-verify.ts
 npx --no-install tsx scripts/sharp/phase12v-verify.ts
 npx --no-install tsx scripts/sharp/phase12w-verify.ts
 npx --no-install tsx scripts/sharp/phase12x-verify.ts
+npx --no-install tsx scripts/sharp/phase12y-verify.ts
 npx --no-install tsx scripts/sharp/phase12w-live.ts
 # OpenLXX source snapshot independently imported and checked (55 books, 29389 verses).
 python3 scripts/sharp/import_openlxx.py --download --sha256 e50d1ce040fd611d95e05295d9eeb8115ad8129cbfeee90d95c0594a47005578

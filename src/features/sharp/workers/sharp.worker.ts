@@ -1,3 +1,5 @@
+import {validationBenchmark,compareResearchDrafts,reviseEvidence,validateLanguage,correctionDraft,runValidationAudit} from "../engine/reasoning/independentValidation";
+import {LANGUAGE_CASES} from "../data/validationCases";
 import {biasAnswer,biasCustom,biasTranslations,parseBiasTranslations,runBiasAudit} from "../engine/reasoning/interpretativeBias";
 import {corpusLookup,checkCorpusSource,runCorpusAudit} from "../engine/reasoning/scholarlyCorpus";
 import {emptyScholarlyPack,scholarlyPackView,discoverRegistrySource,refreshScholarlyDOI,reconcileScholarlyMetadata,approveScholarlyAnnotation,rollbackScholarlyPack,withdrawScholarlyAnnotation,holdScholarlyDOI,lookupScholarlyEvidence,auditScholarlyPack,runScholarlyAudit} from "../engine/reasoning/scholarlyLearning";
@@ -116,6 +118,7 @@ globalThis.onmessage = (event: MessageEvent) => {
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
       if (action === "manuscriptCoverage") {send(requestId,true,{manuscriptCoverage:researchCoverage()});return;}
       if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runPhase12FAudit()});return;}
+      if(action==="phase12YAudit"){send(requestId,true,{validation:runValidationAudit()});return;}
       if(action==="phase12XAudit"){send(requestId,true,{phase12XAudit:runBiasAudit()});return;}
       if(action==="phase12WAudit"){send(requestId,true,{phase12WAudit:runCorpusAudit()});return;}
       if(action==="scholarlyCorpusCheck"){send(requestId,true,{corpusCheck:await checkCorpusSource(payload.id)});return;}
@@ -179,6 +182,22 @@ globalThis.onmessage = (event: MessageEvent) => {
         });
         send(requestId,true,{translation:bible.translation,rows});
         return;
+      }
+      if(action==="validationBenchmark"||action==="validationScholarship"||action==="validationRevision"||action==="validationCorrection"||action==="validationLanguage"){
+        const bible=engine.retrieval.bible;
+        let result:any;
+        if(action==="validationBenchmark")result=validationBenchmark(bible,parseReferences);
+        else if(action==="validationScholarship")result=compareResearchDrafts(String(payload.reference||"").slice(0,100),payload.ids,bible,parseReferences);
+        else if(action==="validationRevision")result=reviseEvidence(payload,bible,parseReferences);
+        else if(action==="validationCorrection")result=correctionDraft(payload.input,payload.revision,bible,parseReferences);
+        else{
+          const c=LANGUAGE_CASES.find(x=>x.id===payload.id);
+          if(!c)throw Error("Unknown language case.");
+          const response=await fetch((process.env.PUBLIC_URL||"")+"/sharp-corpus/"+c.book,{credentials:"omit",redirect:"error"});
+          if(!response.ok)throw Error("Bundled source unavailable.");
+          result=validateLanguage(c.id,await response.text(),bible,parseReferences);
+        }
+        send(requestId,true,{validation:result});return;
       }
       if(action==="biasCustom"){const result=biasCustom(payload,engine.retrieval.bible,parseReferences);send(requestId,true,{id:"bias-"+Date.now(),...result,diagnostics:{localOnly:true}});return;}
       if(action==="answer"&&/^bias(?:\s|$)/i.test(String(payload.question||"").trim())){

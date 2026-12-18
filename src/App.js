@@ -135,6 +135,7 @@ import FreeDailyChests from './components/FreeDailyChests';
 import DailyChestsPage from './components/DailyChestsPage';
 import BiblicalCrossword from './components/BiblicalCrossword';
 import SharpAssistant from './components/SharpAssistant';
+import SwordDrillWhatsNew, { WhatsNewTeaser } from './components/SwordDrillWhatsNew';
 import MyLibrary from './components/MyLibrary';
 import FocusCovenant from './components/FocusCovenant';
 import FocusPauseOverlay from './components/FocusPauseOverlay';
@@ -5072,6 +5073,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
           Welcome, {userData.name || 'Scholar'}!
         </h1>
       </div>
+
+      <WhatsNewTeaser onOpen={() => setCurrentView('whats-new')} />
 
       {verseOfDay && (
         <div className="bg-gradient-to-br from-amber-500/10 to-amber-600/10 border-2 border-amber-500/30 rounded-2xl p-4 sm:p-6" data-tutorial="verse-of-day">
@@ -10020,6 +10023,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                 <Book size={20} /> Home
               </button>
 
+              <button type="button" onClick={()=>{setCurrentView('whats-new');setShowMenu(false);}} className="w-full text-left px-4 py-3 rounded-lg text-teal-200 font-semibold bg-teal-900/30 border border-teal-700 flex items-center gap-3">What’s New · Feature highlights</button>
+
               {/* TRAIN - Practice Review, Personal Verse Bank, and Spiritual Gifts Exam */}
               <div className="pt-2">
                 <button
@@ -10708,6 +10713,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         }}
       >
         {currentView === 'home' && HomeView()}
+        {currentView === 'whats-new' && <SwordDrillWhatsNew onBack={()=>setCurrentView('home')} onNavigate={view=>{setInitialResearchNote(null);setInitialSharpPrompt(null);setShowMenu(false);setCurrentView(view);}} />}
         {currentView === 'quiz' && quizState?.type === 'verse-scramble' && (
           <VerseScrambleQuiz
             key={`verse-scramble-${quizState.verse.reference}`}

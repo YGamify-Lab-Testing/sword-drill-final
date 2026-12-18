@@ -1,3 +1,4 @@
+import SharpValidationLab from "./SharpValidationLab";
 import SharpBiasAudit from "./SharpBiasAudit";
 import SharpScholarlyLearning from "./SharpScholarlyLearning";
 import SharpTheologicalSources from "./SharpTheologicalSources";
@@ -73,6 +74,7 @@ export default function SharpKnowledgeGraph({request,edition,disabled,onReferenc
  </details>
  <SharpTheologicalSources key={edition} request={request} edition={edition} disabled={busy||disabled} onReference={onReference}/>
  <SharpScholarlyLearning request={request} edition={edition} disabled={busy||disabled} onReference={onReference}/>
+ <SharpValidationLab key={"validation-"+edition} request={request} edition={edition} disabled={busy||disabled} onReference={onReference}/>
  <SharpBiasAudit key={edition} request={request} edition={edition} disabled={busy||disabled} onReference={onReference}/>
  <details className="space-y-2"><summary className="font-semibold">SHARP integrated answer</summary>
  <p className="text-xs">Ask an indexed biblical question. SHARP selects a local reasoning method and checks the complete citation set before returning an answer.</p>
