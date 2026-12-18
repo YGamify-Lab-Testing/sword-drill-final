@@ -1,3 +1,6 @@
+import {conversationalAnswer,createConversationSession} from "../engine/reasoning/conversationalResearch";
+import {discoverTheologicalSources,reviewTheologicalSource} from "../engine/reasoning/theologicalSourceReview";
+import {runPhase12UAudit} from "../engine/reasoning/phase12uAudit";
 import {integratedAnswer,runPhase12TAudit} from "../engine/reasoning/integratedAnswer";
 import {adaptiveAnswer,createAdaptiveSession,runPhase12SAudit} from "../engine/reasoning/adaptiveResearch";
 import {epistemicAnswer,runPhase12RAudit} from "../engine/reasoning/epistemicEvaluation";
@@ -57,6 +60,8 @@ function isInterlinearVerse(value: unknown): value is InterlinearVerse {
 let engine: SharpEngine | null = null;
 const researchSession=createResearchSession();
 const adaptiveSession=createAdaptiveSession();
+const conversationSession=createConversationSession();
+let theologicalCandidates: Awaited<ReturnType<typeof discoverTheologicalSources>>=[];
 const send = (requestId: number, ok: boolean, data?: unknown, error?: string) =>
   globalThis.postMessage({ requestId, ok, data, error });
 let chain = Promise.resolve();
@@ -78,7 +83,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         return;
       }
       if (action === "initialize") {
-        researchSession.clear();adaptiveSession.clear();
+        researchSession.clear();adaptiveSession.clear();conversationSession.clear();
         const bible = await loadBible(
           String(payload.translation),
           payload.download === true,
@@ -103,6 +108,8 @@ globalThis.onmessage = (event: MessageEvent) => {
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
       if (action === "manuscriptCoverage") {send(requestId,true,{manuscriptCoverage:researchCoverage()});return;}
       if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runPhase12FAudit()});return;}
+      if(action==="phase12UAudit"){send(requestId,true,{phase12UAudit:runPhase12UAudit()});return;}
+      if(action==="theologicalSourceSearch"){theologicalCandidates=[];theologicalCandidates=await discoverTheologicalSources(payload.topic,{fromYear:payload.fromYear||""});send(requestId,true,{candidates:theologicalCandidates});return;}
       if(action==="phase12TAudit"){send(requestId,true,{phase12TAudit:runPhase12TAudit()});return;}
       if(action==="phase12SAudit"){send(requestId,true,{phase12SAudit:runPhase12SAudit()});return;}
       if(action==="phase12RAudit"){send(requestId,true,{phase12RAudit:runPhase12RAudit()});return;}
@@ -154,6 +161,8 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
+      if(action==="theologicalSourceReview"){send(requestId,true,{sourceReview:reviewTheologicalSource(theologicalCandidates.find(c=>c.doi===payload.candidate?.doi),payload.input,engine.retrieval.bible,parseReferences)});return;}
+      if(action==="answer"){const conversation=conversationalAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences,conversationSession);if(conversation){researchSession.clear();adaptiveSession.clear();send(requestId,true,{id:"conversation-"+Date.now(),...conversation,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const integrated=integratedAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(integrated){researchSession.clear();adaptiveSession.clear();send(requestId,true,{id:"integrated-answer-"+Date.now(),...integrated,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const adaptive=adaptiveAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences,adaptiveSession);if(adaptive){researchSession.clear();send(requestId,true,{id:"adaptive-research-"+Date.now(),...adaptive,diagnostics:{localOnly:true}});return;}adaptiveSession.clear();}
       if(action==="answer"){const epistemic=epistemicAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(epistemic){researchSession.clear();send(requestId,true,{id:"epistemic-evaluation-"+Date.now(),...epistemic,diagnostics:{localOnly:true}});return;}}
