@@ -193,7 +193,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         else{
           const c=LANGUAGE_CASES.find(x=>x.id===payload.id);
           if(!c)throw Error("Unknown language case.");
-          const response=await fetch((process.env.PUBLIC_URL||"")+"/sharp-corpus/"+c.book,{credentials:"omit",redirect:"error"});
+          const response=await fetch("/sharp-corpus/"+c.book,{credentials:"omit",redirect:"error"});
           if(!response.ok)throw Error("Bundled source unavailable.");
           result=validateLanguage(c.id,await response.text(),bible,parseReferences);
         }
