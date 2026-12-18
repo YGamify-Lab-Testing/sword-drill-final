@@ -1,3 +1,4 @@
+import {adaptiveAnswer,createAdaptiveSession,runPhase12SAudit} from "../engine/reasoning/adaptiveResearch";
 import {epistemicAnswer,runPhase12RAudit} from "../engine/reasoning/epistemicEvaluation";
 import {contextInferenceAnswer,runPhase12QAudit} from "../engine/reasoning/contextInference";
 import {scripturalArgumentAnswer,runPhase12PAudit} from "../engine/reasoning/scripturalArgument";
@@ -54,6 +55,7 @@ function isInterlinearVerse(value: unknown): value is InterlinearVerse {
 }
 let engine: SharpEngine | null = null;
 const researchSession=createResearchSession();
+const adaptiveSession=createAdaptiveSession();
 const send = (requestId: number, ok: boolean, data?: unknown, error?: string) =>
   globalThis.postMessage({ requestId, ok, data, error });
 let chain = Promise.resolve();
@@ -75,7 +77,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         return;
       }
       if (action === "initialize") {
-        researchSession.clear();
+        researchSession.clear();adaptiveSession.clear();
         const bible = await loadBible(
           String(payload.translation),
           payload.download === true,
@@ -100,6 +102,7 @@ globalThis.onmessage = (event: MessageEvent) => {
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
       if (action === "manuscriptCoverage") {send(requestId,true,{manuscriptCoverage:researchCoverage()});return;}
       if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runPhase12FAudit()});return;}
+      if(action==="phase12SAudit"){send(requestId,true,{phase12SAudit:runPhase12SAudit()});return;}
       if(action==="phase12RAudit"){send(requestId,true,{phase12RAudit:runPhase12RAudit()});return;}
       if(action==="phase12QAudit"){send(requestId,true,{phase12QAudit:runPhase12QAudit()});return;}
       if(action==="phase12PAudit"){send(requestId,true,{phase12PAudit:runPhase12PAudit()});return;}
@@ -149,6 +152,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
+      if(action==="answer"){const adaptive=adaptiveAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences,adaptiveSession);if(adaptive){researchSession.clear();send(requestId,true,{id:"adaptive-research-"+Date.now(),...adaptive,diagnostics:{localOnly:true}});return;}adaptiveSession.clear();}
       if(action==="answer"){const epistemic=epistemicAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(epistemic){researchSession.clear();send(requestId,true,{id:"epistemic-evaluation-"+Date.now(),...epistemic,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const context=contextInferenceAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(context){researchSession.clear();send(requestId,true,{id:"context-inference-"+Date.now(),...context,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const argument=scripturalArgumentAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(argument){researchSession.clear();send(requestId,true,{id:"scriptural-argument-"+Date.now(),...argument,diagnostics:{localOnly:true}});return;}}
