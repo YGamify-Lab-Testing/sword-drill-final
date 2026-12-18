@@ -23,7 +23,7 @@ const modes=["plan","dossier","evidence","compare","report","summary","next","pr
 const qualification="Editorial research synthesis of exact indexed studies. Repeated citations are not independent corroboration. Selected contexts are not exhaustive and do not prove unrestricted theological entailment.";
 const find=id=>RESEARCH_DOSSIERS.find(d=>[d.id,d.title].some(s=>normalize(s)===normalize(id)));
 const key=s=>s.domain+":"+s.id;
-function resolve(section){
+export function resolve(section){
  const adapter=adapters[section.domain];const rows=adapter?.catalog.filter(r=>r.id===section.id)||[];
  if(rows.length!==1)return null;
  const row=rows[0],refs=row.contexts||[...(row.sourceContext||[]),...(row.targetContext||[])];
@@ -62,7 +62,7 @@ function expectedEvidence(contexts,bible,parse){
    if(map.has(v.id)&&map.get(v.id).reference!==v.reference)return null;map.set(v.id,v);}
  }return map;
 }
-function sectionAnswer(section,bible,parse){
+export function sectionAnswer(section,bible,parse){
  const r=resolve(section);if(!r)return null;
  const expected=expectedEvidence(r.contexts,bible,parse);if(!expected)return null;
  const a=r.adapter.answer(section.question,bible,parse),result=a?.[section.domain];
@@ -72,7 +72,7 @@ function sectionAnswer(section,bible,parse){
  const row=result.records[0];
  return {key:key(section),domain:section.domain,id:section.id,title:row.title||[row.source,row.target].filter(Boolean).join(" → ")||row.reference,question:section.question,contexts:r.contexts,observations:row.observations||[row.observation],limit:row.limit||row.rule,classification:row.evidenceLabel||row.classification||row.sense||null,assessments:(row.assessments||[]).map(c=>({text:c.text,label:c.label,status:c.status})),sourceIds:[...ids],citations:[...expected.values()]};
 }
-function ledgerFor(sections){
+export function ledgerFor(sections){
  const citations=new Map(),membership=new Map();for(const s of sections){for(const c of s.citations){
   if(citations.has(c.id)&&citations.get(c.id).reference!==c.reference)return null;
   citations.set(c.id,c);if(!membership.has(c.id))membership.set(c.id,new Set());membership.get(c.id).add(s.key);

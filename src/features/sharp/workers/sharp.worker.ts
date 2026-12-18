@@ -1,3 +1,4 @@
+import {dynamicResearchAnswer,runPhase12OAudit} from "../engine/reasoning/dynamicResearch";
 import {researchDossierAnswer,createResearchSession,runPhase12NAudit} from "../engine/reasoning/researchDossier";
 import {theologyAnswer,runPhase12MAudit} from "../engine/reasoning/theologicalInvestigation";
 import {hermeneuticAnswer,runPhase12LAudit} from "../engine/reasoning/hermeneuticInvestigation";
@@ -96,6 +97,7 @@ globalThis.onmessage = (event: MessageEvent) => {
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
       if (action === "manuscriptCoverage") {send(requestId,true,{manuscriptCoverage:researchCoverage()});return;}
       if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runPhase12FAudit()});return;}
+      if(action==="phase12OAudit"){send(requestId,true,{phase12OAudit:runPhase12OAudit()});return;}
       if(action==="phase12NAudit"){send(requestId,true,{phase12NAudit:runPhase12NAudit()});return;}
       if(action==="phase12MAudit"){send(requestId,true,{phase12MAudit:runPhase12MAudit()});return;}
       if(action==="phase12LAudit"){send(requestId,true,{phase12LAudit:runPhase12LAudit()});return;}
@@ -141,6 +143,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
+      if(action==="answer"){const dynamic=dynamicResearchAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(dynamic){researchSession.clear();send(requestId,true,{id:"dynamic-research-"+Date.now(),...dynamic,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const dossier=researchDossierAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences,researchSession);if(dossier){send(requestId,true,{id:"research-dossier-"+Date.now(),...dossier,diagnostics:{localOnly:true}});return;}researchSession.clear();}
       if(action==="answer"){const theology=theologyAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(theology){send(requestId,true,{id:"theology-study-"+Date.now(),...theology,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const hermeneutic=hermeneuticAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(hermeneutic){send(requestId,true,{id:"hermeneutic-study-"+Date.now(),...hermeneutic,diagnostics:{localOnly:true}});return;}}
