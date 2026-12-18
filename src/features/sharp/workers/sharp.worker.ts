@@ -1,3 +1,4 @@
+import {theologyAnswer,runPhase12MAudit} from "../engine/reasoning/theologicalInvestigation";
 import {hermeneuticAnswer,runPhase12LAudit} from "../engine/reasoning/hermeneuticInvestigation";
 import {intertextAnswer,runPhase12KAudit} from "../engine/reasoning/intertextInvestigation";
 import {discourseAnswer,runPhase12JAudit} from "../engine/reasoning/discourseInvestigation";
@@ -92,6 +93,7 @@ globalThis.onmessage = (event: MessageEvent) => {
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
       if (action === "manuscriptCoverage") {send(requestId,true,{manuscriptCoverage:researchCoverage()});return;}
       if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runPhase12FAudit()});return;}
+      if(action==="phase12MAudit"){send(requestId,true,{phase12MAudit:runPhase12MAudit()});return;}
       if(action==="phase12LAudit"){send(requestId,true,{phase12LAudit:runPhase12LAudit()});return;}
       if(action==="phase12KAudit"){send(requestId,true,{phase12KAudit:runPhase12KAudit()});return;}
       if(action==="phase12JAudit"){send(requestId,true,{phase12JAudit:runPhase12JAudit()});return;}
@@ -135,6 +137,7 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
+      if(action==="answer"){const theology=theologyAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(theology){send(requestId,true,{id:"theology-study-"+Date.now(),...theology,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const hermeneutic=hermeneuticAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(hermeneutic){send(requestId,true,{id:"hermeneutic-study-"+Date.now(),...hermeneutic,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const intertext=intertextAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(intertext){send(requestId,true,{id:"intertext-study-"+Date.now(),...intertext,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const discourse=discourseAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(discourse){send(requestId,true,{id:"discourse-study-"+Date.now(),...discourse,diagnostics:{localOnly:true}});return;}}
