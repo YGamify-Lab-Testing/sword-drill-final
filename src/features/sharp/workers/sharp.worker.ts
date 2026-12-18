@@ -1,3 +1,4 @@
+import {emptyScholarlyPack,scholarlyPackView,discoverRegistrySource,refreshScholarlyDOI,reconcileScholarlyMetadata,approveScholarlyAnnotation,rollbackScholarlyPack,withdrawScholarlyAnnotation,holdScholarlyDOI,lookupScholarlyEvidence,auditScholarlyPack,runScholarlyAudit} from "../engine/reasoning/scholarlyLearning";
 import {conversationalAnswer,createConversationSession} from "../engine/reasoning/conversationalResearch";
 import {discoverTheologicalSources,reviewTheologicalSource} from "../engine/reasoning/theologicalSourceReview";
 import {runPhase12UAudit} from "../engine/reasoning/phase12uAudit";
@@ -61,6 +62,11 @@ let engine: SharpEngine | null = null;
 const researchSession=createResearchSession();
 const adaptiveSession=createAdaptiveSession();
 const conversationSession=createConversationSession();
+let scholarlyPack=emptyScholarlyPack();
+const scholarlyCandidates=new Map();
+const scholarlyDate=()=>new Date().toISOString().slice(0,10);
+const rememberScholarly=(c:any)=>{scholarlyCandidates.delete(c.doi);scholarlyCandidates.set(c.doi,c);if(scholarlyCandidates.size>100)scholarlyCandidates.delete(scholarlyCandidates.keys().next().value);};
+const scholarlyState=()=>({pack:scholarlyPack,view:scholarlyPackView(scholarlyPack)});
 let theologicalCandidates: Awaited<ReturnType<typeof discoverTheologicalSources>>=[];
 const send = (requestId: number, ok: boolean, data?: unknown, error?: string) =>
   globalThis.postMessage({ requestId, ok, data, error });
@@ -108,6 +114,14 @@ globalThis.onmessage = (event: MessageEvent) => {
       if (action === "genealogyCatalogSearch") {if(payload.unlocked!==true)throw Error("Open the unlocked Bloodlines resource first.");const catalog=await loadGenealogyCatalog();send(requestId,true,{genealogy:{rows:lookupGenealogy(catalog.rows,String(payload.query||"").slice(0,120)),total:catalog.rows.length,failed:catalog.failed}});return;}
       if (action === "manuscriptCoverage") {send(requestId,true,{manuscriptCoverage:researchCoverage()});return;}
       if (action === "manuscriptAudit") {send(requestId,true,{manuscriptAudit:runPhase12FAudit()});return;}
+      if(action==="phase12VAudit"){send(requestId,true,{phase12VAudit:runScholarlyAudit()});return;}
+      if(action==="scholarlyRestore"){scholarlyPackView(payload.pack);scholarlyPack=payload.pack;send(requestId,true,scholarlyState());return;}
+      if(action==="scholarlyState"){send(requestId,true,scholarlyState());return;}
+      if(action==="scholarlyScan"){const d=await discoverRegistrySource(payload.id,{today:scholarlyDate(),...(payload.since?{since:payload.since}:{})});for(const c of d.candidates){rememberScholarly(c);scholarlyPack=reconcileScholarlyMetadata(scholarlyPack,c,scholarlyDate());}send(requestId,true,{...scholarlyState(),discovery:d});return;}
+      if(action==="scholarlyRefresh"){const c=await refreshScholarlyDOI(payload.doi,{today:scholarlyDate()});rememberScholarly(c);scholarlyPack=reconcileScholarlyMetadata(scholarlyPack,c,scholarlyDate());send(requestId,true,{...scholarlyState(),candidate:c});return;}
+      if(action==="scholarlyRollback"){scholarlyPack=rollbackScholarlyPack(scholarlyPack,Number(payload.target),scholarlyDate());send(requestId,true,scholarlyState());return;}
+      if(action==="scholarlyWithdraw"){scholarlyPack=withdrawScholarlyAnnotation(scholarlyPack,payload.key,scholarlyDate());send(requestId,true,scholarlyState());return;}
+      if(action==="scholarlyHold"){scholarlyPack=holdScholarlyDOI(scholarlyPack,payload.doi,payload.reason,scholarlyDate());send(requestId,true,scholarlyState());return;}
       if(action==="phase12UAudit"){send(requestId,true,{phase12UAudit:runPhase12UAudit()});return;}
       if(action==="theologicalSourceSearch"){theologicalCandidates=[];theologicalCandidates=await discoverTheologicalSources(payload.topic,{fromYear:payload.fromYear||""});send(requestId,true,{candidates:theologicalCandidates});return;}
       if(action==="phase12TAudit"){send(requestId,true,{phase12TAudit:runPhase12TAudit()});return;}
@@ -161,6 +175,10 @@ globalThis.onmessage = (event: MessageEvent) => {
         send(requestId,true,{translation:bible.translation,rows});
         return;
       }
+      if(action==="scholarlyApprove"){const candidate=scholarlyCandidates.get(payload.doi);scholarlyPack=approveScholarlyAnnotation(scholarlyPack,candidate,payload.input,payload.details,engine.retrieval.bible,parseReferences,scholarlyDate());send(requestId,true,scholarlyState());return;}
+      if(action==="scholarlyReviewAudit"){send(requestId,true,{reviewAudit:auditScholarlyPack(scholarlyPack,engine.retrieval.bible,parseReferences,scholarlyDate())});return;}
+      if(action==="scholarlyLookup"){send(requestId,true,{scholarlyEvidence:lookupScholarlyEvidence(scholarlyPack,String(payload.reference||""),engine.retrieval.bible,parseReferences,scholarlyDate())});return;}
+      if(action==="answer"&&/^scholarly evidence(?:\s|$)/i.test(String(payload.question||"").trim())){const reference=String(payload.question||"").trim().replace(/^scholarly evidence\s*/i,"");const evidence=lookupScholarlyEvidence(scholarlyPack,reference,engine.retrieval.bible,parseReferences,scholarlyDate());const text=[evidence.status,...evidence.notes.map(n=>n.statement+" — "+n.source.title+" ("+n.source.url+"), "+n.locator+". Method: "+n.method+". Alternative: "+n.alternative+". Counterevidence: "+n.counterevidence+". "+n.flags.map(f=>f.message).join(" ")),...evidence.withheld.map(n=>"Withheld "+n.doi+": "+n.reason),evidence.qualification].join("\n\n");send(requestId,true,{id:"scholarly-"+Date.now(),text,citations:evidence.citations,scholarlyEvidence:evidence,diagnostics:{localOnly:true}});return;}
       if(action==="theologicalSourceReview"){send(requestId,true,{sourceReview:reviewTheologicalSource(theologicalCandidates.find(c=>c.doi===payload.candidate?.doi),payload.input,engine.retrieval.bible,parseReferences)});return;}
       if(action==="answer"){const conversation=conversationalAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences,conversationSession);if(conversation){researchSession.clear();adaptiveSession.clear();send(requestId,true,{id:"conversation-"+Date.now(),...conversation,diagnostics:{localOnly:true}});return;}}
       if(action==="answer"){const integrated=integratedAnswer(String(payload.question||""),engine.retrieval.bible,parseReferences);if(integrated){researchSession.clear();adaptiveSession.clear();send(requestId,true,{id:"integrated-answer-"+Date.now(),...integrated,diagnostics:{localOnly:true}});return;}}
