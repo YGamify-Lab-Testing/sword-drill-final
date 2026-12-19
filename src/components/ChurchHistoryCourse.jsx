@@ -1,3 +1,4 @@
+import AcademyExamGuard from './AcademyExamGuard';
 import {getAcademyCourse} from '../services/academyCourseInfo';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -50,6 +51,7 @@ const getInitialChurchHistoryProgress = (userData) => {
 const ChurchHistoryCourse = ({ onComplete, onCancel, userId, userData, setUserData }) => {
   const [selectedLevel, setSelectedLevel] = useState(null);
   const [selectedLesson, setSelectedLesson] = useState(null);
+  const [examFinished, setExamFinished] = useState(false);
   const [showQuiz, setShowQuiz] = useState(false);
   const initialProgress = getInitialChurchHistoryProgress(userData);
   const [completedLessons, setCompletedLessons] = useState(initialProgress.completedLessons);
@@ -134,6 +136,7 @@ const ChurchHistoryCourse = ({ onComplete, onCancel, userId, userData, setUserDa
   };
 
   const handleStartQuiz = () => {
+    setExamFinished(false);
     setShowQuiz(true);
   };
 
@@ -176,16 +179,22 @@ const ChurchHistoryCourse = ({ onComplete, onCancel, userId, userData, setUserDa
     const lessonData = courseData.levels[selectedLevel].lessons.find(l => l.id === selectedLesson);
     const questions = quizData[selectedLevel]?.[selectedLesson]?.questions || [];
 
-    return (
+    const quiz = (
       <ChurchHistoryQuiz
         questions={questions}
         lessonTitle={lessonData.title}
         isExam={lessonData.isExam}
         onComplete={handleQuizComplete}
+        onExamFinished={() => setExamFinished(true)}
         onRetry={handleQuizRetry}
         onOpenBibleReader={onCancel}
       />
     );
+    return lessonData.isExam ? (
+      <AcademyExamGuard completed={examFinished} onAbort={handleQuizRetry}>
+        {quiz}
+      </AcademyExamGuard>
+    ) : quiz;
   }
 
   // Lesson content viewer

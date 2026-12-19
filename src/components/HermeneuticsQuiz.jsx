@@ -3,7 +3,7 @@ import { Check, X, ChevronRight, Award, TrendingUp, Target, RotateCcw, BookOpen 
 import { openReferenceInBibleReader } from '../services/referenceNavigation';
 import { buildStudyLens } from '../services/quizEvidence';
 
-const HermeneuticsQuiz = ({ questions, lessonTitle, isExam = false, onComplete, onRetry, onOpenBibleReader }) => {
+const HermeneuticsQuiz = ({ questions, lessonTitle, isExam = false, onComplete, onRetry, onOpenBibleReader, onExamFinished }) => {
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [showExplanation, setShowExplanation] = useState(false);
@@ -16,7 +16,7 @@ const HermeneuticsQuiz = ({ questions, lessonTitle, isExam = false, onComplete, 
   };
 
   const handleSubmitAnswer = () => {
-    if (selectedAnswer === null) return;
+    if (selectedAnswer === null || showExplanation) return;
 
     const isCorrect = selectedAnswer === questions[currentQuestion].correct;
     const newAnswers = [...answers, {
@@ -35,6 +35,7 @@ const HermeneuticsQuiz = ({ questions, lessonTitle, isExam = false, onComplete, 
       setShowExplanation(false);
     } else {
       setQuizComplete(true);
+      if (isExam) onExamFinished?.();
     }
   };
 
@@ -173,12 +174,12 @@ const HermeneuticsQuiz = ({ questions, lessonTitle, isExam = false, onComplete, 
                     <RotateCcw size={20} />
                     Review & Retry
                   </button>
-                  <button
+                  {!isExam && <button
                     onClick={onComplete}
                     className="flex-1 bg-slate-700 hover:bg-slate-600 text-white font-bold py-4 px-6 rounded-xl transition-all"
                   >
                     Continue Anyway
-                  </button>
+                  </button>}
                 </>
               )}
             </div>
@@ -230,7 +231,7 @@ const HermeneuticsQuiz = ({ questions, lessonTitle, isExam = false, onComplete, 
               {question.options.map((option, index) => {
                 const isSelected = selectedAnswer === index;
                 const isCorrectAnswer = index === question.correct;
-                const showResult = showExplanation;
+                const showResult = showExplanation && !isExam;
 
                 let buttonStyle = 'bg-slate-800 border-2 border-slate-700 hover:border-teal-500 text-white';
 
@@ -267,7 +268,8 @@ const HermeneuticsQuiz = ({ questions, lessonTitle, isExam = false, onComplete, 
           </div>
 
           {/* Explanation */}
-          {showExplanation && (
+          {showExplanation && isExam && <p role="status" className="text-slate-300 mb-4">Answer recorded. Your score will appear after the exam.</p>}
+          {showExplanation && !isExam && (
             <div className={`rounded-xl p-6 mb-6 ${
               isCorrect
                 ? 'bg-green-900/30 border-2 border-green-500'

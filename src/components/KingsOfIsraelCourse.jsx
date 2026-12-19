@@ -1,3 +1,4 @@
+import AcademyExamGuard from './AcademyExamGuard';
 import {getAcademyCourse} from '../services/academyCourseInfo';
 import React, { useState, useEffect, useRef } from 'react';
 import { BookOpen, ChevronRight, Lock, CheckCircle, Star, Trophy, Crown, ArrowLeft, Scroll, Shield } from 'lucide-react';
@@ -18,6 +19,7 @@ const KingsOfIsraelCourse = ({ onComplete, onCancel, userId, userData, setUserDa
   const [kingsData, setKingsData] = useState({ beginner: [], intermediate: [], advanced: [] });
   const [completedKings, setCompletedKings] = useState({ beginner: [], intermediate: [], advanced: [] });
   const [finalExamQuestions, setFinalExamQuestions] = useState([]);
+  const [examAttempt, setExamAttempt] = useState(0);
   const [showFinalExam, setShowFinalExam] = useState(false);
   const [finalExamAnswers, setFinalExamAnswers] = useState({});
   const [finalExamSubmitted, setFinalExamSubmitted] = useState(false);
@@ -435,6 +437,7 @@ const KingsOfIsraelCourse = ({ onComplete, onCancel, userId, userData, setUserDa
   };
 
   const handleStartFinalExam = () => {
+    setExamAttempt(attempt => attempt + 1);
     setFinalExamQuestions(buildFinalExamQuestions([kingsData.beginner, kingsData.intermediate, kingsData.advanced]));
     setShowFinalExam(true);
     setFinalExamAnswers({});
@@ -466,6 +469,7 @@ const KingsOfIsraelCourse = ({ onComplete, onCancel, userId, userData, setUserDa
       const answeredCount = Object.keys(finalExamAnswers).length;
 
       return (
+        <AcademyExamGuard key={examAttempt} completed={finalExamSubmitted} onAbort={handleBackToLevels}>
         <div className="min-h-screen bg-gradient-to-br from-amber-900 via-yellow-900 to-orange-900 p-1 sm:p-2">
           <div className="max-w-4xl mx-auto">
             <div className="p-2 sm:p-3 md:p-4">
@@ -578,12 +582,7 @@ const KingsOfIsraelCourse = ({ onComplete, onCancel, userId, userData, setUserDa
                         </p>
                         {!finalExamPassed && (
                           <button
-                            onClick={() => {
-                              setFinalExamAnswers({});
-                              setFinalExamSubmitted(false);
-                              setFinalExamScore(0);
-                              setFinalExamPassed(false);
-                            }}
+                            onClick={handleStartFinalExam}
                             className="bg-slate-600 hover:bg-slate-500 text-white font-semibold py-2 px-4 rounded-lg transition-all"
                           >
                             Retake Exam
@@ -597,6 +596,7 @@ const KingsOfIsraelCourse = ({ onComplete, onCancel, userId, userData, setUserDa
             </div>
           </div>
         </div>
+        </AcademyExamGuard>
       );
     }
 

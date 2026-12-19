@@ -1,3 +1,4 @@
+import AcademyExamGuard from './AcademyExamGuard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
@@ -521,6 +522,7 @@ const ComprehensiveCourse = ({
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
   const [examAnswers, setExamAnswers] = useState({});
+  const [examAttempt, setExamAttempt] = useState(0);
   const [examSubmitted, setExamSubmitted] = useState(false);
   const [examScore, setExamScore] = useState(0);
   const [examPassed, setExamPassed] = useState(false);
@@ -1072,6 +1074,7 @@ const ComprehensiveCourse = ({
     setCurrentView('quiz');
   };
   const startExam = () => {
+    setExamAttempt(attempt => attempt + 1);
     setExamQuestions(buildFinalExamFromCourse(courseData));
     setExamAnswers({});
     setExamSubmitted(false);
@@ -1267,6 +1270,7 @@ const ComprehensiveCourse = ({
 
   if (currentView === 'exam') {
     return (
+      <AcademyExamGuard key={examAttempt} completed={examSubmitted} onAbort={() => setCurrentView('list')}>
       <div className="min-h-screen bg-gradient-to-br from-slate-800 to-slate-900 p-4">
         <div className="max-w-3xl mx-auto">
           <div className="flex items-center justify-between mb-6">
@@ -1306,13 +1310,14 @@ const ComprehensiveCourse = ({
               <h3 className="text-2xl font-bold text-white mb-2">{examScore}/{examQuestions.length} Correct ({Math.round((examScore / examQuestions.length) * 100)}%)</h3>
               <p className="text-slate-300 mb-4">{examPassed ? `Congratulations! You have completed ${displayTitle}!` : `You need ${examPassScore}/${examQuestions.length} to pass. Review the units and try again.`}</p>
               <div className="flex gap-3 justify-center">
-                {!examPassed && <button onClick={() => { setExamAnswers({}); setExamSubmitted(false); }} className="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-4 rounded-lg"><RotateCcw size={18} /> Retry</button>}
+                {!examPassed && <button onClick={startExam} className="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-4 rounded-lg"><RotateCcw size={18} /> Retry</button>}
                 <button onClick={() => setCurrentView('list')} className="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-4 rounded-lg">Back to Course</button>
               </div>
             </div>
           )}
         </div>
       </div>
+      </AcademyExamGuard>
     );
   }
 

@@ -1,3 +1,4 @@
+import AcademyExamGuard from './AcademyExamGuard';
 import {getAcademyCourse} from '../services/academyCourseInfo';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -45,6 +46,7 @@ const HermeneuticsCourse = ({ onComplete, onCancel, userId, userData, setUserDat
     }
     return normalizeHermeneuticsProgress({});
   });
+  const [examFinished, setExamFinished] = useState(false);
   const [showQuiz, setShowQuiz] = useState(false);
   const isInitialMount = useRef(true);
 
@@ -194,6 +196,7 @@ const HermeneuticsCourse = ({ onComplete, onCancel, userId, userData, setUserDat
   };
 
   const handleStartQuiz = () => {
+    setExamFinished(false);
     setShowQuiz(true);
   };
 
@@ -246,16 +249,22 @@ const HermeneuticsCourse = ({ onComplete, onCancel, userId, userData, setUserDat
     const lesson = getLessonsForLevel(selectedLevel).find(l => l.id === selectedLesson);
     const questions = quizData[selectedLevel]?.[selectedLesson]?.questions || [];
 
-    return (
+    const quiz = (
       <HermeneuticsQuiz
         questions={questions}
         lessonTitle={lesson.title}
         isExam={lesson.isExam}
         onComplete={handleQuizComplete}
+        onExamFinished={() => setExamFinished(true)}
         onRetry={handleQuizRetry}
         onOpenBibleReader={onCancel}
       />
     );
+    return lesson.isExam ? (
+      <AcademyExamGuard completed={examFinished} onAbort={handleQuizRetry}>
+        {quiz}
+      </AcademyExamGuard>
+    ) : quiz;
   }
 
   // Lesson content viewer
@@ -307,7 +316,7 @@ const HermeneuticsCourse = ({ onComplete, onCancel, userId, userData, setUserDat
                     Pass to earn your certification and unlock the next level!
                   </p>
                   <p className="text-yellow-300 text-sm">
-                    <strong>Passing Score:</strong> {lesson.id === 'advanced-exam' ? '80%' : '70%'}
+                    <strong>Passing Score:</strong> 80%
                   </p>
                 </div>
 

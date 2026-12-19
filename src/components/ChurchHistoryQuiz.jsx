@@ -9,7 +9,8 @@ const ChurchHistoryQuiz = ({
   isExam = false,
   onComplete,
   onRetry,
-  onOpenBibleReader
+  onOpenBibleReader,
+  onExamFinished
 }) => {
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
@@ -26,7 +27,7 @@ const ChurchHistoryQuiz = ({
   };
 
   const handleSubmitAnswer = () => {
-    if (selectedAnswer === null) return;
+    if (selectedAnswer === null || showExplanation) return;
 
     const isCorrect = selectedAnswer === questions[currentQuestion].correct;
     const newAnswers = [...answers, isCorrect];
@@ -41,6 +42,7 @@ const ChurchHistoryQuiz = ({
       setShowExplanation(false);
     } else {
       setQuizComplete(true);
+      if (isExam) onExamFinished?.();
     }
   };
 
@@ -154,14 +156,14 @@ const ChurchHistoryQuiz = ({
                   className="flex-1 bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700 text-white font-bold py-4 px-6 rounded-xl transition-all flex items-center justify-center gap-2"
                 >
                   <RotateCcw size={20} />
-                  Retry Quiz
+                  {isExam ? 'Review & Retry Exam' : 'Retry Quiz'}
                 </button>
-                <button
+                {!isExam && <button
                   onClick={onComplete}
                   className="flex-1 bg-slate-700 hover:bg-slate-600 text-white font-bold py-4 px-6 rounded-xl transition-all"
                 >
                   Review Material
-                </button>
+                </button>}
               </>
             )}
           </div>
@@ -220,7 +222,7 @@ const ChurchHistoryQuiz = ({
 
               let buttonClass = 'w-full text-left p-4 rounded-xl border-2 transition-all ';
 
-              if (!showExplanation) {
+              if (!showExplanation || isExam) {
                 buttonClass += isSelected
                   ? 'bg-purple-600 border-purple-400 text-white'
                   : 'bg-slate-700 border-slate-600 text-white hover:border-purple-400 hover:bg-slate-600';
@@ -243,10 +245,10 @@ const ChurchHistoryQuiz = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="flex-1">{option}</span>
-                    {showExplanation && isCorrectAnswer && (
+                    {showExplanation && !isExam && isCorrectAnswer && (
                       <CheckCircle className="text-green-400 flex-shrink-0 ml-2" size={24} />
                     )}
-                    {showExplanation && isSelected && !isCorrect && (
+                    {showExplanation && !isExam && isSelected && !isCorrect && (
                       <XCircle className="text-red-400 flex-shrink-0 ml-2" size={24} />
                     )}
                   </div>
@@ -256,7 +258,8 @@ const ChurchHistoryQuiz = ({
           </div>
 
           {/* Explanation */}
-          {showExplanation && (
+          {showExplanation && isExam && <p role="status" className="text-slate-300 mb-4">Answer recorded. Your score will appear after the exam.</p>}
+          {showExplanation && !isExam && (
             <div
               className={`p-6 rounded-xl border-2 mb-6 ${
                 isCorrect
