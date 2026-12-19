@@ -1915,6 +1915,7 @@ const SwordDrillApp = () => {
   const [showCorrectToast, setShowCorrectToast] = useState(false);
   const [showIncorrectToast, setShowIncorrectToast] = useState(false);
   const [toastPoints, setToastPoints] = useState(0);
+  const [toastVerseReference, setToastVerseReference] = useState('');
   const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
   const [showGenericToast, setShowGenericToast] = useState(false);
   const [genericToastMessage, setGenericToastMessage] = useState('');
@@ -4929,7 +4930,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       message += `\n\n Mastered this verse! You won't see it again for a while.`;
     }
 
-    // Show toast notification instead of alert
+    // Show the reference only after the answer has been graded.
+    setToastVerseReference(quizVerse.reference);
     setToastPoints(points);
     setShowCorrectToast(true);
     setTimeout(() => {
@@ -4950,6 +4952,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
     setMemoryTip(tip);
 
     // Store penalty for toast (to be shown after modal) — use full deduction (points), not just base penalty
+    setToastVerseReference(quizVerse.reference);
     setToastPoints(points);
 
     // Store correct answer data for modal
@@ -9845,8 +9848,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
           <span>{pullRefreshing ? 'Refreshing…' : pullDistance >= 65 ? 'Release to refresh' : 'Pull down to refresh'}</span>
         </div>
       )}
-      <CorrectToast points={toastPoints} show={showCorrectToast} />
-      <IncorrectToast show={showIncorrectToast} points={toastPoints} />
+      <CorrectToast points={toastPoints} show={showCorrectToast} verseReference={toastVerseReference} />
+      <IncorrectToast show={showIncorrectToast} points={toastPoints} verseReference={toastVerseReference} />
       <GenericToast show={showGenericToast} message={genericToastMessage} type={genericToastType} onClose={() => setShowGenericToast(false)} />
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap');
