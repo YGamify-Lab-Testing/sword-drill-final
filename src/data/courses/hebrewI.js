@@ -1,7 +1,7 @@
 const hebrewICourse = {
   id: 'hebrewI',
   title: 'Biblical Hebrew I',
-  subtitle: 'Language Course | 6 Units + Final Exam',
+  subtitle: 'Language Course | Foundations of Biblical Hebrew | 6 Units + Final Exam',
   quizPassScore: 4,
   examPassPercentage: 70,
   units: [
