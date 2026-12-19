@@ -1,9 +1,10 @@
 import { startLanguageProfileSync } from './services/languageProfile';
 import { signUp, signIn, signInWithGoogle, signOut, onAuthChange, resetPassword } from './services/authService';
-import { getUserData, addQuizResult, updateUserProgress, purchaseUnlockable, recordVerseOfDayRead, saveGeoExpedition } from './services/dbService';
+import { getUserData, addQuizResult, updateUserProgress, purchaseUnlockable, recordVerseOfDayRead, saveGeoExpedition, recordAppActivity } from './services/dbService';
 import { simplifyText, TRANSLATION_STYLES, getComparisonLabel, isSimplificationRecommended } from './services/simplifiedMode';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import confetti from 'canvas-confetti';
+import { latestActivityAt } from './services/activityClock';
 import { normalizeStreakData, mergeStreakData, streakFromHistory, countStreak } from './services/streakDays';
 import {
   Trophy,
@@ -737,23 +738,6 @@ const getStreakRedemptionInfo = (userData) => {
   return { allowed: true, cost, isQuickRepeat, recentCount, lastRedemption };
 };
 
-// Helper function to check and apply inactivity penalties
-const calculateInactivityPenalty = () => {
-  const lastActivityDate = localStorage.getItem('lastActivityDate');
-  if (!lastActivityDate) return 0;
-
-  const today = new Date();
-  const lastActivity = new Date(lastActivityDate);
-  const daysSinceActivity = Math.floor((today - lastActivity) / (1000 * 60 * 60 * 24));
-
-  if (daysSinceActivity > 1 && daysSinceActivity <= 7) {
-    return POINT_SYSTEM.PENALTIES.inactiveDay * (daysSinceActivity - 1);
-  } else if (daysSinceActivity > 7) {
-    return POINT_SYSTEM.PENALTIES.inactiveDay * 7; // Max 7 days penalty
-  }
-
-  return 0;
-};
 
 // Helper function to award bonus points
 const awardBonusPoints = (bonusType, multiplier = 1) => {
@@ -1075,7 +1059,7 @@ const mergeProgressRecords = (localProgress = {}, remoteProgress = {}, localStre
   const lastVerseOfDayRead = Math.max(remoteLastVerse || 0, localLastVerse || 0) || null;
   const normalizedMannaLastUpdated = normalizeTimestampValue(remoteProgress.mannaLastUpdated) || normalizeTimestampValue(localProgress.mannaLastUpdated) || null;
   const normalizedKeysLastReset = normalizeTimestampValue(remoteProgress.keysLastReset) || normalizeTimestampValue(localProgress.keysLastReset) || null;
-  const lastActivityDate = normalizeTimestampValue(remoteProgress.lastActivityDate) || normalizeTimestampValue(localProgress.lastActivityDate) || Date.now();
+  const lastActivityDate = Math.max(latestActivityAt(remoteProgress), latestActivityAt(localProgress)) || Date.now();
 
   const manna = remoteProgress.manna ?? localProgress.manna ?? 0;
   const mannaEarningActive = remoteProgress.mannaEarningActive ?? localProgress.mannaEarningActive ?? false;
@@ -2401,7 +2385,7 @@ useEffect(() => {
           keysLastReset: normalizeTimestampValue(result.progress.keysLastReset) || Date.now(),
           currentIncorrectStreak: result.progress.currentIncorrectStreak || 0,
           usernameChangeCount: result.progress.usernameChangeCount || 0,
-          lastActivityDate: normalizeTimestampValue(result.progress.lastActivityDate) || Date.now()
+          lastActivityDate: latestActivityAt(result.progress) || Date.now()
         };
         const localSavedProgress = loadProgressFromLocalStorage() || {};
         const mergedProgress = mergeProgressRecords(localSavedProgress, loadedUserData, localStreak);
@@ -2535,45 +2519,54 @@ useEffect(() => {
   };
 }, [currentView]);
 
-// Check for time decay and missed day tax on app load
+// Settle inactivity against the current account, then record foreground visits.
+useEffect(() => {
+  const uid = currentUser?.uid;
+  if (!hasHydratedProgress || !isLoggedIn || !uid) return;
+  const key = 'sd:lastActivity:' + uid;
+  let disposed = false, pending = false, lastAttempt = 0;
+  const visit = async () => {
+    if (disposed || document.visibilityState !== 'visible' || pending) return;
+    const now = Date.now();
+    if (now - lastAttempt < 60000) return;
+    lastAttempt = now;
+    let previous = 0;
+    try {
+      previous = Number(localStorage.getItem(key)) || 0;
+      localStorage.setItem(key, String(now));
+    } catch (_) { /* cloud activity still works without localStorage */ }
+    pending = true;
+    setUserData(prev => ({ ...prev, lastActivityDate: now }));
+    try {
+      const result = await recordAppActivity(uid, previous, ECONOMY.TIME_DECAY_DAYS, ECONOMY.TIME_DECAY_AMOUNT);
+      if (!disposed && result.success && result.deducted > 0) {
+        setUserData(prev => ({ ...prev, totalPoints: Math.max(0, (prev.totalPoints || 0) - result.deducted) }));
+        showToast(`⏰ ${result.deducted} points deducted due to ${result.decayDays} day(s) of inactivity`, 'error');
+      }
+    } finally { pending = false; }
+  };
+  visit();
+  window.addEventListener('focus', visit);
+  window.addEventListener('online', visit);
+  document.addEventListener('visibilitychange', visit);
+  const timer = setInterval(visit, 5 * 60 * 1000);
+  return () => {
+    disposed = true;
+    clearInterval(timer);
+    window.removeEventListener('focus', visit);
+    window.removeEventListener('online', visit);
+    document.removeEventListener('visibilitychange', visit);
+  };
+}, [hasHydratedProgress, isLoggedIn, currentUser?.uid]);
+
+// Keep expired boosts out of the active list.
 useEffect(() => {
   if (!hasHydratedProgress || !isLoggedIn) return;
-
   const now = Date.now();
-  const lastActivity = userData.lastActivityDate || now;
-  const daysSinceActivity = Math.floor((now - lastActivity) / 86400000); // days
-
-  if (daysSinceActivity >= ECONOMY.TIME_DECAY_DAYS) {
-    const decayDays = daysSinceActivity - ECONOMY.TIME_DECAY_DAYS + 1;
-    const decayPenalty = decayDays * ECONOMY.TIME_DECAY_AMOUNT;
-
-    if (decayPenalty > 0 && userData.totalPoints > 0) {
-      const newPoints = Math.max(0, userData.totalPoints - decayPenalty);
-
-      setUserData(prev => ({
-        ...prev,
-        totalPoints: newPoints,
-        lastActivityDate: now
-      }));
-
-      if (currentUser?.uid) {
-        updateUserProgress(currentUser.uid, {
-          totalPoints: newPoints,
-          lastActivityDate: now
-        });
-      }
-
-      showToast(`⏰ ${decayPenalty} points deducted due to ${decayDays} day(s) of inactivity`, 'error');
-    }
-  }
-
-  // Clean up expired boosts
-  if (userData.activeBoosts && userData.activeBoosts.length > 0) {
-    const activeBoosts = userData.activeBoosts.filter(boost => boost.expiresAt > now);
-    if (activeBoosts.length !== userData.activeBoosts.length) {
-      setUserData(prev => ({ ...prev, activeBoosts }));
-    }
-  }
+  setUserData(prev => {
+    const active = (prev.activeBoosts || []).filter(boost => boost.expiresAt > now);
+    return active.length === (prev.activeBoosts || []).length ? prev : { ...prev, activeBoosts: active };
+  });
 }, [hasHydratedProgress, isLoggedIn]);
 
 // Timer effect for quizzes (except verse-scramble which manages its own timer)
@@ -2803,11 +2796,13 @@ const handleVerseOfDayRead = async () => {
     ...prev,
     totalPoints: newTotalPoints,
     lastVerseOfDayRead: now,
+    lastActivityDate: now,
     currentStreak
   }));
 
   if (currentUser?.uid) {
     try {
+      try { localStorage.setItem('sd:lastActivity:' + currentUser.uid, String(now)); } catch (_) {}
       await recordVerseOfDayRead(currentUser.uid);
       await updateUserProgress(currentUser.uid, { totalPoints: newTotalPoints });
     } catch (err) {
@@ -2858,7 +2853,8 @@ const completeLogin = async (user) => {
         newlyUnlockedAchievements: data.progress.newlyUnlockedAchievements || [],
         achievementClickHistory: data.progress.achievementClickHistory || {},
         quizHistory: data.progress.quizHistory || [],
-        lastVerseOfDayRead: normalizeTimestampValue(data.progress.lastVerseOfDayRead)
+        lastVerseOfDayRead: normalizeTimestampValue(data.progress.lastVerseOfDayRead),
+        lastActivityDate: latestActivityAt(data.progress) || Date.now()
       },
       Math.max(recalculatedStreak, firebaseStreak)
     );
@@ -4605,13 +4601,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
     points += awardBonusPoints('dailyStreakMaintained', Math.min(currentStreakValue, 10)); // Cap at 10x
   }
 
-  // Apply inactivity penalty (only on first quiz after inactivity, and only on incorrect answers)
-  // Correct answers should never result in negative points - that's too punishing for returning users
-  const inactivityPenalty = calculateInactivityPenalty();
-  if (inactivityPenalty < 0 && isFirstQuizToday && !isCorrect) {
-    points += inactivityPenalty; // Penalty is negative, only on wrong answers
-  }
-
+  // Inactivity is settled once when the account returns; quizzes retain their answer penalties.
   // Apply Scrolls multiplier (max 100 scrolls for 100% boost, but only if earning points)
   if (points > 0 && userData.scrolls > 0) {
     const scrollsMultiplier = Math.min(userData.scrolls || 0, 100) / 100; // 1% per scroll, max 100%
@@ -4620,7 +4610,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
   }
 
   // Update last activity date and reset retry count
-  localStorage.setItem('lastActivityDate', new Date().toISOString());
+  if (currentUser?.uid) {
+    try { localStorage.setItem('sd:lastActivity:' + currentUser.uid, String(Date.now())); } catch (_) {}
+  }
 
   let newQuizzesCompleted = userData.quizzesCompleted + 1;
   let newTotalPoints = Math.max(0, userData.totalPoints + points); // Can't go below 0
@@ -4917,10 +4909,6 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
     if (currentStreakValue > 0) {
       const streakBonus = POINT_SYSTEM.BONUSES.dailyStreakMaintained * Math.min(currentStreakValue, 10);
       message += `   Streak Bonus (${currentStreakValue} days): +${streakBonus} pts\n`;
-    }
-
-    if (inactivityPenalty < 0) {
-      message += `  Welcome back! Inactivity penalty waived for correct answer\n`;
     }
 
     message += `\n Total: ${points > 0 ? '+' : ''}${points} points`;

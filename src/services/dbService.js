@@ -1,5 +1,6 @@
 import { doc, getDoc, updateDoc, arrayUnion, serverTimestamp, runTransaction } from 'firebase/firestore';
 import { db } from './firebase';
+import { inactivityAssessment } from './activityClock';
 import { dayKey, mergeStreakData, streakFromHistory, countStreak, longestStreak } from './streakDays';
 import {
   validateQuizSubmission,
@@ -36,6 +37,28 @@ export const updateUserProgress = async (userId, data) => {
     await updateDoc(doc(db, 'userProgress', userId), data);
     return { success: true };
   } catch (error) {
+    return { success: false, error: error.message };
+  }
+};
+
+// Atomically settle a genuine absence using the latest cloud activity and account-scoped local evidence.
+export const recordAppActivity = async (userId, previousLocalActivity, graceDays, dailyPoints) => {
+  try {
+    const ref = doc(db, 'userProgress', userId);
+    return await runTransaction(db, async tx => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists()) return { success: false, error: 'Progress account not found.' };
+      const result = inactivityAssessment(snapshot.data(), Date.now(), previousLocalActivity, graceDays, dailyPoints);
+      const updates = { lastActivityDate: serverTimestamp(), lastActiveDate: serverTimestamp() };
+      if (result.deducted > 0) {
+        updates.totalPoints = result.totalPoints;
+        updates.lastInactivityPenalty = { points: result.deducted, days: result.decayDays, previousActivityAt: result.last, appliedAt: serverTimestamp() };
+      }
+      tx.update(ref, updates);
+      return { success: true, ...result };
+    });
+  } catch (error) {
+    console.warn('[Activity] Unable to sync foreground visit:', error);
     return { success: false, error: error.message };
   }
 };
@@ -129,7 +152,7 @@ export const addQuizResult = async (userId, quizData) => {
         existingData.longestStreak || 0
       ),
       streakData: recomputedStreak.streakData, // Use recomputed streak data
-      lastActiveDate: serverTimestamp(),
+      lastActiveDate: serverTimestamp(), lastActivityDate: serverTimestamp(),
       lastValidatedAt: serverTimestamp() // Track when last validated
     };
 
@@ -285,7 +308,7 @@ export const recordVerseOfDayRead = async (userId) => {
       const currentStreak = countStreak(days);
       tx.update(ref, { streakData: days, currentStreak,
         longestStreak: Math.max(data.longestStreak || 0, longestStreak(days)),
-        lastActiveDate: serverTimestamp(),
+        lastActiveDate: serverTimestamp(), lastActivityDate: serverTimestamp(),
         ...(priorDay === today ? {} : { lastVerseOfDayRead: serverTimestamp() }) });
       return { success: true, currentStreak, streakData: days };
     });
@@ -319,7 +342,7 @@ export const saveGeoExpedition = async (userId, result, localDays) => {
       const totalPoints = (Number(data.totalPoints)||0) + validation.points;
       const quizzesCompleted = (Number(data.quizzesCompleted)||0) + 1;
       const longest = Math.max(data.longestStreak || 0, longestStreak(days));
-      tx.update(ref,{quizHistory:arrayUnion(event),totalPoints,quizzesCompleted,streakData:days,currentStreak:countStreak(days),longestStreak:longest,lastActiveDate:serverTimestamp(),lastValidatedAt:serverTimestamp()});
+      tx.update(ref,{quizHistory:arrayUnion(event),totalPoints,quizzesCompleted,streakData:days,currentStreak:countStreak(days),longestStreak:longest,lastActiveDate:serverTimestamp(), lastActivityDate: serverTimestamp(),lastValidatedAt:serverTimestamp()});
       return {success:true,points:validation.points,event,totalPoints,quizzesCompleted,streakData:days,longestStreak:longest};
     });
   } catch (err) {
