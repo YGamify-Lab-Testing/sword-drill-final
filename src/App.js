@@ -110,6 +110,7 @@ import HebrewICourse from './components/HebrewICourse';
 import GreekIICourse from './components/GreekIICourse';
 import HebrewIICourse from './components/HebrewIICourse';
 import DiplomaCapstoneCourse from './components/DiplomaCapstoneCourse';
+import WhyChristCourse from './components/WhyChristCourse';
 import UnlockableLXX from './components/UnlockableLXX';
 import UnlockableSinaiticus from './components/UnlockableSinaiticus';
 import UnlockableMasoretic from './components/UnlockableMasoretic';
@@ -1195,6 +1196,7 @@ const SwordDrillApp = () => {
     'greek-ii-course': { talents: 2, points: 0, courseNumber: 'GREK 102', name: 'Biblical Greek II', icon: BookOpen, color: 'indigo', description: 'Aorist, participles, and NT readings', credits: 3 },
     'hebrew-i-course': { talents: 2, points: 0, courseNumber: 'HEBR 101', name: 'Biblical Hebrew I', icon: BookOpen, color: 'amber', description: 'Introduction to Ancient Hebrew - REQUIRED', credits: 3 },
     'hebrew-ii-course': { talents: 2, points: 0, courseNumber: 'HEBR 102', name: 'Biblical Hebrew II', icon: BookOpen, color: 'amber', description: 'Weak verbs, stems, and readings', credits: 3 },
+    'why-christ-course': { talents: 0, points: 0, name: 'Why Christ?', icon: BookOpen, color: 'amber', description: 'Diploma elective · Mercy, Torah, diaspora, and Messiah', isElective: true },
     'diploma-capstone-course': { talents: 4, points: 0, name: 'Diploma Capstone', icon: GraduationCap, color: 'amber', description: 'Advanced Research Paper & Thesis' }
   };
 
@@ -3031,6 +3033,7 @@ const getQuizCooldownMs = (quizType) => {
 
   // Handle course access with admission payment
   const handleCourseAccess = (courseId) => {
+    if(courseId==='why-christ-course'){setCurrentView(courseId);setShowMenu(false);return;}
     const prerequisite=admissionBlock(courseId,userData);
     if(prerequisite){showToast(prerequisite,'error');return;}
     const course = COURSE_ADMISSION[courseId];
@@ -10418,9 +10421,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                                   Advanced Biblical Studies
                                 </div>
                                 <div className="space-y-1">
-                                  {['hermeneutics-course', 'textual-criticism-course', 'biblical-canon-course', 'apologetics-course', 'biblical-archaeology-course', 'world-religions-course','diploma-capstone-course'].map(courseId => {
+                                  {['hermeneutics-course', 'textual-criticism-course', 'biblical-canon-course', 'apologetics-course', 'biblical-archaeology-course', 'world-religions-course','why-christ-course','diploma-capstone-course'].map(courseId => {
                                     const course = COURSE_ADMISSION[courseId];
-                                    const isUnlocked = userData.unlockables?.[`course_${courseId}`];
+                                    const isUnlocked = courseId === 'why-christ-course' || userData.unlockables?.[`course_${courseId}`];
                                     return (
                                       <button
                                         key={courseId}
@@ -12279,6 +12282,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             isExam={false}
             onExit={() => setCurrentView('home')}
           />
+        )}
+        {currentView === 'why-christ-course' && (
+          <CourseWithFocus CourseComponent={WhyChristCourse} courseProps={{onComplete: (results) => { showToast(results?.type === 'course' ? 'Why Christ? final exam passed!' : 'Why Christ? unit quiz passed!', 'success'); }, onCancel: () => setCurrentView('home'), userId: currentUser?.uid, userData, setUserData}} courseName="why-christ" isExam={false} onExit={() => setCurrentView('home')} />
         )}
         {currentView === 'diploma-capstone-course' && (
           <CourseWithFocus

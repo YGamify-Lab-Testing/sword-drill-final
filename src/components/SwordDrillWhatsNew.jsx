@@ -1,5 +1,5 @@
 import React,{useState} from "react";
-export const RELEASE_ID="2026-12-18-sharp-12y";
+export const RELEASE_ID="2026-12-18-why-christ";
 export const FEATURE_GROUPS=[
  {title:"SHARP research intelligence",items:[
   ["Self-correction and validation lab","Run a paired benchmark, examine false positives, compare scholarly proposals, revise evidence coverage and export correction drafts.","sharp-assistant"],
@@ -9,6 +9,7 @@ export const FEATURE_GROUPS=[
   ["Evidence-first conversations","Follow up on indexed research, compare competing readings, investigate claims and contextual evidence, and open cited Scripture in the reader.","sharp-assistant"],
  ]},
  {title:"Learning and mastery",items:[
+  ["Why Christ?","Free diploma elective: 20 units covering biblical mercy, Torah and diaspora, Christ’s mediation, Hebrew and Greek, resurrection, and historical evidence. Open any unit without prerequisites.","why-christ-course"],
   ["Christological Prophecy Mastery","Practice connections between Old Testament passages and New Testament fulfillment, with challenges and exams.","prophecy-mastery"],
   ["Academy learning workspace","Organize research, learning transcripts and study groups in one workspace.","academy-workspace"],
   ["Biblical encyclopedia and mastery","Explore biblical topics and integrate knowledge with structured assessment and mastery activities.","biblical-encyclopedia"],

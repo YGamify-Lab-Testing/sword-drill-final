@@ -15,16 +15,17 @@ export const ASSOCIATE_CORE=[
  entry('philosophy-associate','philosophyAssociate','Biblical Philosophy',3),entry('argumentation','argumentation','Christian Argumentation',3),entry('eschatology','eschatology','Eschatology',3)];
 export const ASSOCIATE_CAPSTONE=entry('capstone','capstone','Associate Capstone',3);
 export const DIPLOMA_CORE=[entry('hermeneutics','hermeneutics','Advanced Hermeneutics'),entry('textual-criticism','textualCriticism','Textual Criticism'),entry('biblical-canon','biblicalCanon','Biblical Canon'),entry('apologetics','apologetics','Apologetics'),entry('biblical-archaeology','archaeology','Biblical Archaeology (shared course)'),entry('world-religions','worldReligions','World Religions'),entry('church-history','churchHistory','Church History'),entry('kings-of-israel','kingsOfIsrael','Kings of Israel')];
+export const DIPLOMA_ELECTIVES=[entry('why-christ','whyChrist','Why Christ? (free diploma elective)')];
 export const DIPLOMA_CAPSTONE=entry('diploma-capstone','diplomaCapstone','Diploma Capstone');
 export const ELECTIVES=[entry('greek-ii','greekII','Biblical Greek II',3),entry('hebrew-ii','hebrewII','Biblical Hebrew II',3)];
-export const ACADEMY_CATALOG=[...LANGUAGE_CORE,...ASSOCIATE_CORE,ASSOCIATE_CAPSTONE,...DIPLOMA_CORE,DIPLOMA_CAPSTONE,...ELECTIVES];
+export const ACADEMY_CATALOG=[...LANGUAGE_CORE,...ASSOCIATE_CORE,ASSOCIATE_CAPSTONE,...DIPLOMA_CORE,...DIPLOMA_ELECTIVES,DIPLOMA_CAPSTONE,...ELECTIVES];
 export function courseRecord(course,userData={}){
  const p=userData[course.key]||{};
  const scores=Array.isArray(p.examResults)?p.examResults:[];
  const score=Number.isFinite(p.bestExamPercent)?p.bestExamPercent:scores.length?Math.max(...scores.filter(Number.isFinite)):null;
  const levels=p.completedLessons||p;
  const legacyPass=['hermeneuticsProgress','churchHistoryProgress'].includes(course.key)&&['beginner','intermediate','advanced'].every(level=>Array.isArray(levels[level])&&levels[level].includes(level+'-exam'));
- return {...course,passed:p.examCompleted===true||legacyPass,score:Number.isFinite(score)?score:null,started:Boolean(p.examCompleted||p.completedLessons?.length||p.completedQuizzes?.length||p.completedModules?.length||Object.values(levels).some(v=>Array.isArray(v)&&v.length)),unlocked:Boolean(userData.unlockables?.['course_'+course.route])};
+ return {...course,passed:p.examCompleted===true||legacyPass,score:Number.isFinite(score)?score:null,started:Boolean(p.examCompleted||p.completedLessons?.length||p.completedQuizzes?.length||p.completedModules?.length||Object.values(levels).some(v=>Array.isArray(v)&&v.length)),unlocked:course.route==='why-christ-course'||Boolean(userData.unlockables?.['course_'+course.route])};
 }
 export function academyStatus(data={}){
  const language=LANGUAGE_CORE.map(c=>courseRecord(c,data));

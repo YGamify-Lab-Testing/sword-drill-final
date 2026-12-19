@@ -214,6 +214,11 @@ const AcademyAbout = ({ onBack }) => {
           summary: 'Advanced study of the archaeology of Israel and the ancient Near East at the diploma level, with focus on major excavations, the relationship between archaeology and biblical history, methodological debates, and the use of inscriptional evidence (Mesha Stele, Tel Dan, Lachish Letters, Siloam Inscription) for Old Testament historical reconstruction.'
         },
         {
+          name: 'Why Christ?', level: 'Advanced · Free elective',
+          description: 'Why Christ if God forgave before the cross?',
+          summary: 'Twenty units examine repentance without animal sacrifice, Mosaic covenant obligations and diaspora, what Torah cannot accomplish according to the NT, the temple, Jewish interpretations, Hebrew and Greek terms, Messiah, resurrection and the historical credibility of the NT. Open to all learners; does not change existing graduation requirements.'
+        },
+        {
           name: 'World Religions', level: 'Upper-Level',
           description: 'Origins, claims, and biblical evaluation of major religions',
           summary: 'An upper-level comparative study of the world\'s major religions (Judaism, Islam, Hinduism, Buddhism, and new religious movements) examining their origins, sacred texts, core doctrines, and truth claims. Students develop a biblically grounded, respectful, and intellectually rigorous approach to interfaith dialogue and evangelism.'

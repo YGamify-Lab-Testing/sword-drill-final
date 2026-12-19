@@ -214,6 +214,10 @@ export const buildFinalExamFromCourse = (courseData) => {
     if (normalized) fallbackPool.push(normalized);
   });
 
+  if (courseData?.curatedFinal === true) {
+    const authored = uniqueByQuestion([...quizPool, ...fallbackPool]);
+    return shuffleArray(authored).map(reshuffleQuestionOptions);
+  }
   const quizPrompts = new Set(quizPool.map((q) => q.question));
   const novelPool = buildNovelQuestionsFromUnits(units).filter((q) => !quizPrompts.has(q.question));
 

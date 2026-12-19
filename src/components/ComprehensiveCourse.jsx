@@ -1272,7 +1272,7 @@ const ComprehensiveCourse = ({
           </div>
           {!examSubmitted && (
             <div className={`bg-amber-900/30 border border-amber-500/40 rounded-xl p-4 mb-6 text-amber-300 text-sm`}>
-              {examQuestions.length} questions ({Math.round((1 - FINAL_EXAM_NOVEL_RATIO) * 100)}% quiz review, {Math.round(FINAL_EXAM_NOVEL_RATIO * 100)}% new lesson-based). You need {examPassScore}/{examQuestions.length} ({examPassPercentage}%).
+              {examQuestions.length} questions ({courseData.curatedFinal ? '100 unit review + 25 authored application cases' : `${Math.round((1 - FINAL_EXAM_NOVEL_RATIO) * 100)}% quiz review, ${Math.round(FINAL_EXAM_NOVEL_RATIO * 100)}% new lesson-based`}). You need {examPassScore}/{examQuestions.length} ({examPassPercentage}%).
             </div>
           )}
           <div className="space-y-6">

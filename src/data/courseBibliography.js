@@ -14,6 +14,26 @@ const DEFAULT_BIBLIOGRAPHY = {
 };
 
 const BIBLIOGRAPHY_BY_KEY = {
+  whyChrist: {
+    primary: [
+      'Tanakh: Exodus 32–34; Leviticus 4–7, 16–17, 26; Numbers 15; Deuteronomy 12, 24, 27–30; 1 Kings 8; Psalm 32, 49, 51, 110; Isaiah 52–53; Jeremiah 31; Ezekiel 18, 33, 36; Daniel 9, 12.',
+      'New Testament: Romans 3–8; Galatians 3–4; Hebrews 7–10; 1 Corinthians 15; Acts 8, 15.',
+      'Mishnah Yoma 8:8–9; Maimonides, Mishneh Torah, Repentance 1:3–4, 2:1–2; Rashi and Ibn Ezra on Isaiah 53 (Sefaria).',
+      'Tacitus, Annals 15.44; Josephus, Antiquities 18.63–64 (disputed wording), 20.200; Irenaeus, Against Heresies 3.11.8; Athanasius, Festal Letter 39.'
+    ],
+    secondary: [
+      'Jacob Milgrom, Leviticus 1–16 (Anchor Bible, 1991); Leviticus 17–22 (2000).',
+      'Adele Berlin and Marc Zvi Brettler (eds.), The Jewish Study Bible, 2nd ed. (Oxford University Press, 2014).',
+      'Amy-Jill Levine and Marc Zvi Brettler (eds.), The Jewish Annotated New Testament, 2nd ed. (Oxford University Press, 2017).',
+      'Yale ISM Review, Jewish Liturgical Responses to the Roman Destruction of the Temple.',
+      'St Andrews Encyclopaedia of Theology, The Trial and Death of Jesus.'
+    ],
+    furtherReading: [
+      'Sefaria primary sources: https://www.sefaria.org/Mishnah_Yoma.8.9 ; https://www.sefaria.org/Mishneh_Torah%2C_Repentance.1.3',
+      'CSNTM digital manuscript catalogue P46: https://manuscripts.csntm.org/Manuscript/Group/GA_P46_Mich',
+      'Compare MT, Septuagint and Greek NT critical editions; consult HALOT or BDB for Hebrew and BDAG for Koine Greek. Lexical glosses do not settle doctrine.'
+    ]
+  },
   biblicalHermeneutics: {
     primary: [
       '2 Timothy 3:16-17; 2 Peter 1:20-21; Luke 24:27.',
