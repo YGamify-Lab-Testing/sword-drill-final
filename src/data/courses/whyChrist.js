@@ -325,10 +325,10 @@ const finalCases = [
 ['Which final thesis avoids circular reasoning with a Tanakh-only reader?','Begin with shared mercy, covenant and renewal texts; then argue explicitly for Jesus’ historical and theological identification','Assume the NT is authoritative and call the debate finished','Claim Hebrew grammar alone proves the resurrection','Argue that absence of the temple forces all people to accept Jesus','A cumulative case identifies where agreement ends.']
 ];
 const course = {
- id:'whyChrist', title:'Why Christ?', subtitle:'Diploma-Level Course • 20 Units + Final Exam',
+ id:'whyChrist', title:'Why Christ?', subtitle:'Advanced Biblical Studies Diploma elective • Free • 20 Units + Final Exam',
  quizPassPercentage:80, examPassPercentage:80,
  units:units.map(unit=>({...unit,content:[...unit.content,{heading:'Research and dialogue exercise',text:unit.caseStudy}]})),
  finalExam:finalCases.map((x,i)=>q(x[0],x[1],x.slice(2,5),x[5],i+2)), curatedFinal:true,
- about:{level:'Diploma-Level Course',description:'An advanced Christian apologetics and comparative biblical theology course on divine mercy, Torah, diaspora, covenant, mediation and resurrection. Distinguishes biblical text, historical evidence, Jewish interpretation and Christian theological claims.',credits:'Advanced independent study (elective)',prerequisites:'None; recommended familiarity with Torah and the Prophets.'}
+ about:{level:'Advanced Biblical Studies Diploma elective',description:'An advanced Christian apologetics and comparative biblical theology course on divine mercy, Torah, diaspora, covenant, mediation and resurrection. Distinguishes biblical text, historical evidence, Jewish interpretation and Christian theological claims.',credits:'Advanced independent study (elective)',prerequisites:'None. Open to all learners; familiarity with Torah and the Prophets is recommended.'}
 };
 export default course;

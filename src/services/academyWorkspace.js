@@ -34,7 +34,7 @@ export function academyStatus(data={}){
  const diploma=DIPLOMA_CORE.map(c=>courseRecord(c,data));
  const dipCap=courseRecord(DIPLOMA_CAPSTONE,data);
  const associateCoursework=language.some(c=>c.passed)&&associate.every(c=>c.passed)&&cap.passed;
- const diplomaCoursework=associateCoursework&&diploma.every(c=>c.passed)&&dipCap.passed;
+ const diplomaCoursework=diploma.every(c=>c.passed)&&dipCap.passed;
  const coreCredits=associate.filter(c=>c.passed).reduce((n,c)=>n+c.credits,0)+(language.some(c=>c.passed)?3:0)+(cap.passed?3:0);
  const scored=[...language,...associate,cap,...diploma.filter(c=>c.key!=='archaeologyProgress'),dipCap,...ELECTIVES.map(c=>courseRecord(c,data))].filter(c=>c.score!==null);
  return {language,associate,cap,diploma,dipCap,associateCoursework,diplomaCoursework,coreCredits,requiredCredits:ASSOCIATE_CORE.length*3+6,average:scored.length?Math.round(scored.reduce((n,c)=>n+c.score,0)/scored.length):null,scoredCount:scored.length};
@@ -45,8 +45,8 @@ export function admissionBlock(route,data={}){
  if(route==='hebrew-ii-course'&&!courseRecord(LANGUAGE_CORE[1],data).passed)return 'Pass Biblical Hebrew I first.';
  const s=academyStatus(data);
  if(route==='capstone-course'&&(!s.language.some(c=>c.passed)||!s.associate.every(c=>c.passed)))return 'Complete the required Associate courses and one language before the capstone.';
- if(route==='diploma-capstone-course'&&(!s.associateCoursework||!s.diploma.every(c=>c.passed)))return 'Complete Associate and Diploma coursework first.';
- if(DIPLOMA_CORE.some(c=>c.route===route)&&!s.associateCoursework)return 'Complete the Associate coursework before entering Diploma-level study.';
+ if(route==='diploma-capstone-course'&&!s.diploma.every(c=>c.passed))return 'Pass the eight required Advanced Biblical Studies Diploma courses before the capstone.';
+ // Diploma enrollment is independent of the Associate track.
  return null;
 }
 export const KNOWLEDGE_LINKS=[

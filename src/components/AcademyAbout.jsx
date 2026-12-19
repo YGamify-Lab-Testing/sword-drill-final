@@ -198,7 +198,7 @@ const AcademyAbout = ({ onBack }) => {
 
   const diplomaCourseCategories = [
     {
-      title: 'Biblical Studies - Diploma Level',
+      title: 'Advanced Biblical Studies — Required Courses',
       icon: Scroll,
       color: 'from-amber-600 to-orange-600',
       courses: [
@@ -228,11 +228,6 @@ const AcademyAbout = ({ onBack }) => {
           summary: 'Advanced study of the archaeology of Israel and the ancient Near East at the diploma level, with focus on major excavations, the relationship between archaeology and biblical history, methodological debates, and the use of inscriptional evidence (Mesha Stele, Tel Dan, Lachish Letters, Siloam Inscription) for Old Testament historical reconstruction.'
         },
         {
-          name: 'Why Christ?', level: 'Advanced · Free elective',
-          description: 'Why Christ if God forgave before the cross?',
-          summary: 'Twenty units examine repentance without animal sacrifice, Mosaic covenant obligations and diaspora, what Torah cannot accomplish according to the NT, the temple, Jewish interpretations, Hebrew and Greek terms, Messiah, resurrection and the historical credibility of the NT. Open to all learners; does not change existing graduation requirements.'
-        },
-        {
           name: 'World Religions', level: 'Upper-Level',
           description: 'Origins, claims, and biblical evaluation of major religions',
           summary: 'An upper-level comparative study of the world\'s major religions (Judaism, Islam, Hinduism, Buddhism, and new religious movements) examining their origins, sacred texts, core doctrines, and truth claims. Students develop a biblically grounded, respectful, and intellectually rigorous approach to interfaith dialogue and evangelism.'
@@ -240,7 +235,7 @@ const AcademyAbout = ({ onBack }) => {
       ]
     },
     {
-      title: 'Historical Studies',
+      title: 'Historical Studies (Required)',
       icon: Trophy,
       color: 'from-emerald-600 to-teal-600',
       courses: [
@@ -253,6 +248,30 @@ const AcademyAbout = ({ onBack }) => {
           name: 'Kings of Israel', level: 'Beginner to Intermediate',
           description: 'Study the monarchs of ancient Israel and Judah',
           summary: 'An exegetical and historical study of the monarchy period in Israel and Judah from Saul through the Exile. Students study key reigns (David, Solomon, Hezekiah, Josiah), the Deuteronomistic evaluation of kings, the role of prophets in confronting royal power, and the theological lessons of Israel\'s rise and fall.'
+        }
+      ]
+    },
+    {
+      title: 'Diploma Capstone (Required)',
+      icon: GraduationCap,
+      color: 'from-amber-600 to-orange-600',
+      courses: [
+        {
+          name: 'Diploma Capstone', level: 'Advanced',
+          description: 'Research design, evidence evaluation and argumentation',
+          summary: 'Complete the eight required Diploma courses before starting the capstone. The in-app final exam requires 70%; instructor approval of research work is separate.'
+        }
+      ]
+    },
+    {
+      title: 'Open Electives — No Prerequisites',
+      icon: BookOpen,
+      color: 'from-amber-600 to-orange-600',
+      courses: [
+        {
+          name: 'Why Christ?', level: 'Advanced · Free elective',
+          description: 'Why Christ if God forgave before the cross?',
+          summary: 'Twenty units examine repentance without animal sacrifice, Mosaic covenant obligations and diaspora, what Torah cannot accomplish according to the NT, the temple, Jewish interpretations, Hebrew and Greek terms, Messiah, resurrection and the historical credibility of the NT. Open to all learners; not required for completion of either track.'
         }
       ]
     }
@@ -272,7 +291,7 @@ const AcademyAbout = ({ onBack }) => {
     {
       icon: Star,
       title: 'Academic Excellence',
-      description: 'Achieve seminary-level knowledge through structured, progressive learning'
+      description: 'Develop biblical interpretation and research skills through structured, progressively challenging coursework'
     },
     {
       icon: Award,
@@ -284,18 +303,17 @@ const AcademyAbout = ({ onBack }) => {
   const associateRequirements = [
     'Complete Greek I OR Hebrew I (choose one - required)',
     'Complete all 15 listed Associate-level biblical studies core courses',
-    'Complete the Associate Capstone research paper with passing grade (70%+)',
+    'Complete the Associate Capstone and pass its final exam (70%); research paper approval is separate',
     'Maintain focus integrity throughout your studies',
     'Pass all course assessments'
   ];
 
   const diplomaRequirements = [
-    'Must have completed Associate Level program first',
-    'Complete all 6 listed Diploma-level biblical studies courses',
-    'Complete both historical studies courses',
-    'Complete the Diploma Capstone research paper with passing grade (75%+)',
-    'Maintain focus integrity throughout your studies',
-    'Pass all advanced course assessments and exams'
+    'Open to all learners; no Associate prerequisite',
+    'Complete six required biblical studies courses and two required historical studies courses',
+    'Complete the Diploma Capstone after those eight courses and pass its final exam (70%)',
+    'Instructor approval of research work is separate from in-app exam completion',
+    'Why Christ? is a free elective; it is not required for Diploma completion'
   ];
 
   const crestLogo = `${process.env.PUBLIC_URL || ''}/imageedit_1_3946066529.png`;
@@ -364,7 +382,7 @@ const AcademyAbout = ({ onBack }) => {
                 <GraduationCap size={32} className="text-white" />
               </div>
             </div>
-            <h1 className="text-4xl font-bold text-white text-center mb-2">Associate Level Courses</h1>
+            <h1 className="text-4xl font-bold text-white text-center mb-2">Associate Track Courses</h1>
             <p className="text-center text-indigo-100 text-lg">
               Foundational Biblical Studies • Original Languages • Core Theology
             </p>
@@ -397,7 +415,7 @@ const AcademyAbout = ({ onBack }) => {
           <div className="bg-gradient-to-br from-indigo-900/50 to-purple-900/50 rounded-xl p-6 md:p-8 border-2 border-indigo-500/50 mb-8">
             <h2 className="text-3xl font-bold text-indigo-300 mb-6 flex items-center gap-3">
               <Award size={32} />
-              Graduation Requirements
+              Track Completion Requirements
             </h2>
             <div className="space-y-3">
               {associateRequirements.map((requirement, index) => (
@@ -432,13 +450,13 @@ const AcademyAbout = ({ onBack }) => {
                 <Award size={32} className="text-white" />
               </div>
             </div>
-            <h1 className="text-4xl font-bold text-white text-center mb-2">Diploma Level Courses</h1>
+            <h1 className="text-4xl font-bold text-white text-center mb-2">Advanced Biblical Studies Diploma</h1>
             <p className="text-center text-amber-100 text-lg">
-              Advanced Theological Studies • Historical Analysis • Research Excellence
+              Focused advanced theological and historical study with a smaller curriculum than the Associate Track
             </p>
             <div className="mt-4 text-center">
               <span className="inline-block px-4 py-2 bg-amber-600/30 border border-amber-400/50 rounded-lg text-amber-300 font-semibold">
-                Prerequisite: Complete Associate Level First
+                Standalone program · No Associate prerequisite
               </span>
             </div>
             <p className="text-center text-amber-200 text-sm mt-3">Tap any course to read its full description</p>
@@ -470,7 +488,7 @@ const AcademyAbout = ({ onBack }) => {
           <div className="bg-gradient-to-br from-amber-900/50 to-orange-900/50 rounded-xl p-6 md:p-8 border-2 border-amber-500/50 mb-8">
             <h2 className="text-3xl font-bold text-amber-300 mb-6 flex items-center gap-3">
               <Award size={32} />
-              Graduation Requirements
+              Track Completion Requirements
             </h2>
             <div className="space-y-3">
               {diplomaRequirements.map((requirement, index) => (
@@ -501,7 +519,10 @@ const AcademyAbout = ({ onBack }) => {
           </div>
           <p className="text-center text-amber-100 text-lg max-w-3xl mx-auto">
             A comprehensive Biblical studies program designed to equip you with deep knowledge of Scripture,
-            original languages, theology, and church history
+            original languages, theology, and church history.
+          </p>
+          <p className="text-center text-amber-100 text-sm mt-3 max-w-3xl mx-auto">
+            Two independent, non-accredited learning programs: the broader Associate Track and the more focused Advanced Biblical Studies Diploma. Internal credits and certificates are not accredited qualifications or transferable academic credits.
           </p>
         </div>
 
@@ -545,9 +566,9 @@ const AcademyAbout = ({ onBack }) => {
                   <GraduationCap size={48} className="text-white" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-bold text-indigo-300 mb-2">Associate Level</h3>
+                  <h3 className="text-2xl font-bold text-indigo-300 mb-2">Associate Track</h3>
                   <p className="text-slate-400 text-sm mb-4">
-                    Foundational biblical studies, original languages, and theology
+                    Comprehensive program: 17 required courses, including one biblical language, theology and research
                   </p>
                   <div className="inline-flex items-center gap-2 text-indigo-400 group-hover:text-indigo-300 transition-colors">
                     <span className="font-semibold">View Courses</span>
@@ -567,9 +588,9 @@ const AcademyAbout = ({ onBack }) => {
                   <Award size={48} className="text-white" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-bold text-amber-300 mb-2">Diploma Level</h3>
+                  <h3 className="text-2xl font-bold text-amber-300 mb-2">Advanced Biblical Studies Diploma</h3>
                   <p className="text-slate-400 text-sm mb-4">
-                    Advanced theological studies and historical analysis
+                    Standalone, specialized program: 9 required courses, including a capstone. Less extensive than the Associate Track; no prerequisite.
                   </p>
                   <div className="inline-flex items-center gap-2 text-amber-400 group-hover:text-amber-300 transition-colors">
                     <span className="font-semibold">View Courses</span>
@@ -581,13 +602,13 @@ const AcademyAbout = ({ onBack }) => {
           </div>
         </div>
 
-        {/* Graduation Requirements */}
+        {/* Track Completion Requirements */}
         <div className="space-y-6 mb-8">
           {/* Associate Level Requirements */}
           <div className="bg-gradient-to-br from-indigo-900/50 to-purple-900/50 rounded-xl p-6 md:p-8 border-2 border-indigo-500/50">
             <h2 className="text-3xl font-bold text-indigo-300 mb-6 flex items-center gap-3">
               <Award size={32} />
-              Associate Level Graduation Requirements
+              Associate Track Completion Requirements
             </h2>
             <div className="space-y-3">
               {associateRequirements.map((requirement, index) => (
@@ -603,7 +624,7 @@ const AcademyAbout = ({ onBack }) => {
           <div className="bg-gradient-to-br from-amber-900/50 to-orange-900/50 rounded-xl p-6 md:p-8 border-2 border-amber-500/50">
             <h2 className="text-3xl font-bold text-amber-300 mb-6 flex items-center gap-3">
               <Award size={32} />
-              Diploma Level Graduation Requirements
+              Diploma Completion Requirements
             </h2>
             <div className="space-y-3">
               {diplomaRequirements.map((requirement, index) => (

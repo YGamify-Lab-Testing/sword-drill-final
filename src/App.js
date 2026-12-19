@@ -1196,7 +1196,7 @@ const SwordDrillApp = () => {
     'greek-ii-course': { talents: 2, points: 0, courseNumber: 'GREK 102', name: 'Biblical Greek II', icon: BookOpen, color: 'indigo', description: 'Intermediate grammar & New Testament reading · requires Greek I', credits: 3 },
     'hebrew-i-course': { talents: 2, points: 0, courseNumber: 'HEBR 101', name: 'Biblical Hebrew I', icon: BookOpen, color: 'amber', description: 'Foundations of Biblical Hebrew · choose Hebrew I or Greek I for the Associate requirement', credits: 3 },
     'hebrew-ii-course': { talents: 2, points: 0, courseNumber: 'HEBR 102', name: 'Biblical Hebrew II', icon: BookOpen, color: 'amber', description: 'Intermediate grammar & Hebrew Bible reading · requires Hebrew I', credits: 3 },
-    'why-christ-course': { talents: 0, points: 0, name: 'Why Christ?', icon: BookOpen, color: 'amber', description: 'Diploma elective · Mercy, Torah, diaspora, and Messiah', isElective: true },
+    'why-christ-course': { talents: 0, points: 0, name: 'Why Christ?', icon: BookOpen, color: 'amber', description: 'Free elective · Mercy, Torah, diaspora, and Messiah', isElective: true },
     'diploma-capstone-course': { talents: 4, points: 0, name: 'Diploma Capstone', icon: GraduationCap, color: 'amber', description: 'Advanced Research Paper & Thesis' }
   };
 
@@ -1661,7 +1661,7 @@ const SwordDrillApp = () => {
     },
     'capstone-course': {
       id: 'capstone-course',
-      name: 'Associate Graduate',
+      name: 'Associate Capstone Scholar',
       symbol: '🎓',
       emoji: '🏆',
       color: 'indigo',
@@ -1674,7 +1674,7 @@ const SwordDrillApp = () => {
     },
     'diploma-capstone-course': {
       id: 'diploma-capstone-course',
-      name: 'Diploma Graduate',
+      name: 'Diploma Capstone Scholar',
       symbol: '🏅',
       emoji: '🎖️',
       color: 'amber',
@@ -10298,7 +10298,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                           >
                             <GraduationCap size={16} className="text-blue-400" />
                             <div className="flex-1">
-                              <div className="text-sm font-semibold text-blue-300">Associate Level</div>
+                              <div className="text-sm font-semibold text-blue-300">Associate Track</div>
                               <div className="text-xs text-slate-400">Languages & Biblical Studies</div>
                             </div>
                             <span className="text-slate-400 text-xs">{showAssociateCourses ? '▼' : '▶'}</span>
@@ -10374,35 +10374,6 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                                 </div>
                               </div>
 
-                              {/* Historical Studies */}
-                              <div className="mt-2">
-                                <div className="px-3 py-1 text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                                  Historical Studies
-                                </div>
-                                <div className="space-y-1">
-                                  {['church-history-course', 'kings-of-israel-course'].map(courseId => {
-                                    const course = COURSE_ADMISSION[courseId];
-                                    const isUnlocked = userData.unlockables?.[`course_${courseId}`];
-                                    return (
-                                      <button
-                                        key={courseId}
-                                        onClick={() => handleCourseAccess(courseId)}
-                                        className={`w-full text-left px-3 py-2 rounded-lg text-slate-200 hover:bg-slate-700/50 transition-all ${!isUnlocked ? 'locked-pulse' : ''}`}
-                                      >
-                                        <div className="flex-1">
-                                          <div className="text-xs flex items-center gap-2">
-                                            {course.name}
-                                            {!isUnlocked && <Lock size={9} className="text-amber-400" />}
-                                          </div>
-                                          <div className="text-[10px] text-slate-400">
-                                            {isUnlocked ? course.description : (course.points > 0 ? `${course.talents}T + ${course.points}pts` : `${course.talents} Talent${course.talents !== 1 ? 's' : ''}`)}
-                                          </div>
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
                             </div>
                           )}
                         </div>
@@ -10415,43 +10386,42 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                           >
                             <Award size={16} className="text-amber-400" />
                             <div className="flex-1">
-                              <div className="text-sm font-semibold text-amber-300">Diploma Level</div>
-                              <div className="text-xs text-slate-400">Advanced Biblical Studies</div>
+                              <div className="text-sm font-semibold text-amber-300">Advanced Biblical Studies Diploma</div>
+                              <div className="text-xs text-slate-400">Standalone, focused study · No prerequisite</div>
                             </div>
                             <span className="text-slate-400 text-xs">{showDiplomaCourses ? '▼' : '▶'}</span>
                           </button>
 
                           {showDiplomaCourses && (
                             <div className="ml-3 mt-1 space-y-2 border-l-2 border-amber-500/30 pl-2">
-                              {/* Biblical Studies - Diploma */}
-                              <div className="mt-2">
-                                <div className="px-3 py-1 text-xs font-bold text-amber-400 uppercase tracking-wider">
-                                  Advanced Biblical Studies
-                                </div>
-                                <div className="space-y-1">
-                                  {['hermeneutics-course', 'textual-criticism-course', 'biblical-canon-course', 'apologetics-course', 'biblical-archaeology-course', 'world-religions-course','why-christ-course','diploma-capstone-course'].map(courseId => {
+                              <p className="px-3 py-1 text-xs text-slate-300">A smaller, specialized curriculum than the Associate Track. No Associate prerequisite.</p>
+                              {[
+                                { title: 'Required biblical studies', ids: ['hermeneutics-course', 'textual-criticism-course', 'biblical-canon-course', 'apologetics-course', 'biblical-archaeology-course', 'world-religions-course'] },
+                                { title: 'Required historical studies', ids: ['church-history-course', 'kings-of-israel-course'] },
+                                { title: 'Capstone', ids: ['diploma-capstone-course'] },
+                                { title: 'Open electives', ids: ['why-christ-course'] }
+                              ].map(group => (
+                                <div className="mt-2 space-y-1" key={group.title}>
+                                  <div className="px-3 py-1 text-xs font-bold text-amber-400 uppercase tracking-wider">{group.title}</div>
+                                  {group.ids.map(courseId => {
                                     const course = COURSE_ADMISSION[courseId];
                                     const isUnlocked = courseId === 'why-christ-course' || userData.unlockables?.[`course_${courseId}`];
+                                    const prerequisite = admissionBlock(courseId, userData);
                                     return (
-                                      <button
-                                        key={courseId}
-                                        onClick={() => handleCourseAccess(courseId)}
-                                        className={`w-full text-left px-3 py-2 rounded-lg text-slate-200 hover:bg-slate-700/50 transition-all ${!isUnlocked ? 'locked-pulse' : ''}`}
-                                      >
-                                        <div className="flex-1">
-                                          <div className="text-xs flex items-center gap-2">
-                                            {course.name}
-                                            {!isUnlocked && <Lock size={9} className="text-amber-400" />}
-                                          </div>
-                                          <div className="text-[10px] text-slate-400">
-                                            {isUnlocked ? course.description : (course.points > 0 ? `${course.talents}T + ${course.points}pts` : `${course.talents} Talent${course.talents !== 1 ? 's' : ''}`)}
-                                          </div>
+                                      <button key={courseId} onClick={() => handleCourseAccess(courseId)}
+                                        className={`w-full text-left px-3 py-2 rounded-lg text-slate-200 hover:bg-slate-700/50 transition-all ${!isUnlocked ? 'locked-pulse' : ''}`}>
+                                        <div className="text-xs flex items-center gap-2">
+                                          {course.name}
+                                          {!isUnlocked && <Lock size={9} className="text-amber-400" />}
                                         </div>
+                                        <div className="text-[10px] text-slate-400">{course.description}</div>
+                                        {prerequisite && <div className="text-[10px] text-amber-300">{prerequisite}</div>}
+                                        {!isUnlocked && <div className="text-[10px] text-slate-400">{course.points > 0 ? `${course.talents}T + ${course.points}pts` : `${course.talents} Talent${course.talents !== 1 ? 's' : ''}`}</div>}
                                       </button>
                                     );
                                   })}
                                 </div>
-                              </div>
+                              ))}
                             </div>
                           )}
                         </div>
