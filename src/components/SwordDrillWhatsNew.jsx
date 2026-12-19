@@ -23,7 +23,8 @@ export const FEATURE_GROUPS=[
 ];
 export function WhatsNewTeaser({onOpen}){
  const [seen,setSeen]=useState(()=>{try{return localStorage.getItem("sd-whats-new")===RELEASE_ID;}catch{return false;}});
- return <section className="rounded-xl border border-teal-700 bg-slate-800/70 p-4 text-white flex gap-3 items-center justify-between"><div className="min-w-0"><h2 className="font-bold text-teal-200">What’s New {seen?"":<span className="ml-1 text-xs text-amber-300">New</span>}</h2><p className="text-sm text-slate-300">Explore SHARP research upgrades and more learning tools.</p></div><button type="button" className="shrink-0 rounded-lg bg-teal-700 px-3 py-2 min-h-[44px] font-semibold text-sm" onClick={()=>{try{localStorage.setItem("sd-whats-new",RELEASE_ID);}catch{}setSeen(true);onOpen();}}>View updates</button></section>;
+ if(seen)return null;
+ return <section className="rounded-xl border border-teal-700 bg-slate-800/70 p-4 text-white flex gap-3 items-center justify-between"><div className="min-w-0"><h2 className="font-bold text-teal-200">What’s New <span className="ml-1 text-xs text-amber-300">New</span></h2><p className="text-sm text-slate-300">Explore SHARP research upgrades and more learning tools.</p></div><button type="button" className="shrink-0 rounded-lg bg-teal-700 px-3 py-2 min-h-[44px] font-semibold text-sm" onClick={()=>{try{localStorage.setItem("sd-whats-new",RELEASE_ID);}catch{}setSeen(true);onOpen();}}>View updates</button></section>;
 }
 export default function SwordDrillWhatsNew({onBack,onNavigate}){
  React.useEffect(()=>{try{localStorage.setItem("sd-whats-new",RELEASE_ID);}catch{}},[]);
