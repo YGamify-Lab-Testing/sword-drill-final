@@ -1,3 +1,4 @@
+import {getAcademyCourse} from '../services/academyCourseInfo';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen, ChevronRight, CheckCircle, ArrowLeft, Book, Scroll, Trophy, Award, RotateCcw, X
@@ -9,6 +10,8 @@ import {
   FINAL_EXAM_TOTAL_QUESTIONS,
   buildFinalExamFromUnitsAndFinal
 } from '../services/finalExamBuilder';
+
+const academyInfo = getAcademyCourse('second-temple-judaism-course');
 
 const UNITS = [
   {
@@ -588,8 +591,8 @@ const SecondTempleJudaismCourse = ({ onComplete, onCancel, userId, userData, set
           <div className="flex items-center gap-3">
             <BookOpen size={32} className="text-blue-400" />
             <div>
-              <h1 className="text-2xl font-bold text-white">Second Temple Judaism</h1>
-              <p className="text-slate-400">Associate-Level Course | 11 Units + Final Exam</p>
+              <h1 className="text-2xl font-bold text-white">{academyInfo.title}</h1>
+              <p className="text-slate-400">{academyInfo.scope} · {UNITS.length} Units + Final Exam</p>
             </div>
           </div>
           <button onClick={onCancel} className="text-slate-400 hover:text-white"><X size={24} /></button>
@@ -642,8 +645,8 @@ const SecondTempleJudaismCourse = ({ onComplete, onCancel, userId, userData, set
         </div>
         <div className="mt-6 bg-gradient-to-br from-blue-900/30 to-indigo-900/30 rounded-xl p-6 border border-blue-500/30">
           <h2 className="text-xl font-bold text-blue-300 mb-3 flex items-center gap-2"><Scroll size={24} /> About This Course</h2>
-          <p className="text-slate-300 mb-3"><strong className="text-blue-300">Associate-Level Course</strong> - A rigorous, text-driven study of Judaism from the return from Babylonian exile to the destruction of the Second Temple (AD 70). Covers Persian, Hellenistic, Hasmonean, and Roman periods, including temple worship, Torah interpretation, Jewish sects, messianic expectations, apocalyptic worldview, and the historical context of Jesus and early Christianity.</p>
-          <p className="text-slate-300"><strong className="text-blue-300">Credit Equivalent:</strong> 6 credits | <strong className="text-blue-300">Prerequisites:</strong> Basic biblical and historical knowledge recommended</p>
+          <p className="text-slate-300 mb-3"><strong className="text-blue-300">{academyInfo.scope}</strong> — {academyInfo.description}</p>
+          <p className="text-slate-300"><strong className="text-blue-300">Credit:</strong> {academyInfo.creditLabel} | <strong className="text-blue-300">Prerequisites:</strong> {academyInfo.prerequisites}</p>
         </div>
       </div>
     </div>

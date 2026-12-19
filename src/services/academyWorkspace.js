@@ -1,10 +1,11 @@
 import {labReadiness} from './researchLab';
+import {academyCatalogEntry, ASSOCIATE_GROUPS, DIPLOMA_GROUPS} from './academyCourseInfo';
 import {advancedProfile} from './advancedAssessment';
 import {assessmentProfile} from './biblicalAssessment';
 import {knowledgeStats} from './biblicalKnowledgeMastery';
 import {masteryStats as prophecyStats} from './prophecyMastery';
 // Academy catalog derived from the existing course routes and published curriculum.
-const entry=(route,key,name,credits=0)=>({route:route+'-course',key:key+'Progress',name,credits});
+const entry=(route,key,name,credits=0)=>academyCatalogEntry(route+'-course') || {route:route+'-course',key:key+'Progress',name,credits};
 export const LANGUAGE_CORE=[entry('greek-i','greekI','Biblical Greek I',3),entry('hebrew-i','hebrewI','Biblical Hebrew I',3)];
 export const ASSOCIATE_CORE=[
  entry('biblical-hermeneutics','biblicalHermeneutics','Biblical Hermeneutics',3),entry('biblical-exegetical-methods','biblicalExegeticalMethods','Exegetical Methods',3),
@@ -18,7 +19,7 @@ export const DIPLOMA_CORE=[entry('hermeneutics','hermeneutics','Advanced Hermene
 export const DIPLOMA_ELECTIVES=[entry('why-christ','whyChrist','Why Christ? (free diploma elective)')];
 export const DIPLOMA_CAPSTONE=entry('diploma-capstone','diplomaCapstone','Diploma Capstone');
 export const ELECTIVES=[entry('greek-ii','greekII','Biblical Greek II',3),entry('hebrew-ii','hebrewII','Biblical Hebrew II',3)];
-export const ACADEMY_CATALOG=[...LANGUAGE_CORE,...ASSOCIATE_CORE,ASSOCIATE_CAPSTONE,...DIPLOMA_CORE,...DIPLOMA_ELECTIVES,DIPLOMA_CAPSTONE,...ELECTIVES];
+export const ACADEMY_CATALOG=[...ASSOCIATE_GROUPS,...DIPLOMA_GROUPS].flatMap(group=>group.ids.map(academyCatalogEntry));
 export function courseRecord(course,userData={}){
  const p=userData[course.key]||{};
  const scores=Array.isArray(p.examResults)?p.examResults:[];

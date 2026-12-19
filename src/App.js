@@ -149,6 +149,7 @@ import { FocusProvider } from './contexts/FocusContext';
 import AcademyAbout from './components/AcademyAbout';
 import AcademyWorkspace from './components/AcademyWorkspace';
 import {admissionBlock} from './services/academyWorkspace';
+import {getAcademyCourse, ASSOCIATE_GROUPS, DIPLOMA_GROUPS} from './services/academyCourseInfo';
 import CORE from "./core/core/index.js";
 
 const {
@@ -1159,7 +1160,7 @@ const mergeProgressRecords = (localProgress = {}, remoteProgress = {}, localStre
 
 const SwordDrillApp = () => {
   // Course admission costs (1 Talent = 500 Points)
-  const COURSE_ADMISSION = {
+  const COURSE_ADMISSION = Object.fromEntries(Object.entries({
     'greek-course': { talents: 1, points: 300, name: 'Biblical Greek Survey (Koine)', icon: GraduationCap, color: 'indigo', description: 'Optional review of Greek I–II topics; not a prerequisite or degree credit' },
     'hebrew-course': { talents: 1, points: 300, name: 'Biblical Hebrew Survey', icon: GraduationCap, color: 'amber', description: 'Optional review of Hebrew I–II topics; not a prerequisite or degree credit' },
     'paleo-hebrew-course': { talents: 1, points: 300, name: 'Paleo-Hebrew', icon: Scroll, color: 'orange', description: 'Ancient Script & Symbols' },
@@ -1198,7 +1199,10 @@ const SwordDrillApp = () => {
     'hebrew-ii-course': { talents: 2, points: 0, courseNumber: 'HEBR 102', name: 'Biblical Hebrew II', icon: BookOpen, color: 'amber', description: 'Intermediate grammar & Hebrew Bible reading · requires Hebrew I', credits: 3 },
     'why-christ-course': { talents: 0, points: 0, name: 'Why Christ?', icon: BookOpen, color: 'amber', description: 'Free elective · Mercy, Torah, diaspora, and Messiah', isElective: true },
     'diploma-capstone-course': { talents: 4, points: 0, name: 'Diploma Capstone', icon: GraduationCap, color: 'amber', description: 'Advanced Research Paper & Thesis' }
-  };
+  }).map(([route, admission]) => {
+    const info = getAcademyCourse(route);
+    return [route, {...admission, name: info.title, description: info.description, scope: info.scope, format: info.format}];
+  }));
 
   // Ancient Manuscripts Pricing (flexible payment options)
   const MANUSCRIPT_PRICING = {
@@ -10306,34 +10310,22 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
                           {showAssociateCourses && (
                             <div className="ml-3 mt-1 space-y-2 border-l-2 border-blue-500/30 pl-2">
-                              {/* Biblical Languages */}
-                              <div className="mt-2">
-                                <div className="px-3 py-1 text-xs font-bold text-indigo-400 uppercase tracking-wider">
-                                  Biblical Languages
-                                </div>
-                                <p className="px-3 py-1 text-xs text-slate-300">Choose Greek I or Hebrew I for the Associate requirement. Continue to II after passing I.</p>
-                                {[
-                                  { title: 'Biblical Greek (Koine)', ids: ['greek-i-course', 'greek-ii-course'] },
-                                  { title: 'Biblical Hebrew', ids: ['hebrew-i-course', 'hebrew-ii-course'] },
-                                  { title: 'Optional surveys & review', ids: ['greek-course', 'hebrew-course'] },
-                                  { title: 'Specialized language electives', ids: ['paleo-hebrew-course', 'aramaic-course', 'amharic-course'] }
-                                ].map(group => (
-                                  <div key={group.title} className="space-y-1 mb-3">
-                                    <div className="px-3 pt-2 text-xs font-semibold text-slate-300">{group.title}</div>
+                              <p className="px-3 py-1 text-xs text-slate-300">Choose Greek I or Hebrew I for the Associate requirement. Continue to II after passing I.</p>
+                              {ASSOCIATE_GROUPS.map(group => (
+                                  <div key={group.title} className="mt-2 space-y-1">
+                                    <div className="px-3 py-1 text-xs font-bold text-indigo-400 uppercase tracking-wider">{group.title}</div>
                                     {group.ids.map(courseId => {
                                       const course = COURSE_ADMISSION[courseId];
-                                      const isUnlocked = userData.unlockables?.[`course_${courseId}`];
+                                      const isUnlocked = courseId === 'why-christ-course' || userData.unlockables?.[`course_${courseId}`];
                                       const prerequisite = admissionBlock(courseId, userData);
                                       return (
-                                        <button
-                                          key={courseId}
-                                          onClick={() => handleCourseAccess(courseId)}
-                                          className={`w-full text-left px-3 py-2 rounded-lg text-slate-200 hover:bg-slate-700/50 transition-all ${!isUnlocked ? 'locked-pulse' : ''}`}
-                                        >
+                                        <button key={courseId} onClick={() => handleCourseAccess(courseId)}
+                                          className={`w-full text-left px-3 py-2 rounded-lg text-slate-200 hover:bg-slate-700/50 transition-all ${!isUnlocked ? 'locked-pulse' : ''}`}>
                                           <div className="text-xs flex items-center gap-2">
                                             {course.name}
                                             {!isUnlocked && <Lock size={9} className="text-amber-400" />}
                                           </div>
+                                          <div className="text-[10px] text-slate-300">{course.scope} · {course.format}</div>
                                           <div className="text-[10px] text-slate-400">{course.description}</div>
                                           {prerequisite && <div className="text-[10px] text-amber-300">{prerequisite}</div>}
                                           {!isUnlocked && <div className="text-[10px] text-slate-400">{course.points > 0 ? `${course.talents}T + ${course.points}pts` : `${course.talents} Talent${course.talents !== 1 ? 's' : ''}`}</div>}
@@ -10342,38 +10334,6 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                                     })}
                                   </div>
                                 ))}
-                              </div>
-
-                              {/* Biblical Studies - Associate */}
-                              <div className="mt-2">
-                                <div className="px-3 py-1 text-xs font-bold text-blue-400 uppercase tracking-wider">
-                                  Biblical Studies
-                                </div>
-                                <div className="space-y-1">
-                                  {['biblical-hermeneutics-course','biblical-exegetical-methods-course','old-testament-survey-course','new-testament-survey-course','second-temple-judaism-course','biblical-archaeology-associate-course','textual-transmission-course','mosaic-law-course','christology-course','pneumatology-course','demonology-course','biblical-ethics-course','philosophy-associate-course','argumentation-course','eschatology-course','feast-days-course','capstone-course'].map(courseId => {
-                                    const course = COURSE_ADMISSION[courseId];
-                                    const isUnlocked = userData.unlockables?.[`course_${courseId}`];
-                                    return (
-                                      <button
-                                        key={courseId}
-                                        onClick={() => handleCourseAccess(courseId)}
-                                        className={`w-full text-left px-3 py-2 rounded-lg text-slate-200 hover:bg-slate-700/50 transition-all ${!isUnlocked ? 'locked-pulse' : ''}`}
-                                      >
-                                        <div className="flex-1">
-                                          <div className="text-xs flex items-center gap-2">
-                                            {course.name}
-                                            {!isUnlocked && <Lock size={9} className="text-amber-400" />}
-                                          </div>
-                                          <div className="text-[10px] text-slate-400">
-                                            {isUnlocked ? course.description : (course.points > 0 ? `${course.talents}T + ${course.points}pts` : `${course.talents} Talent${course.talents !== 1 ? 's' : ''}`)}
-                                          </div>
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-
                             </div>
                           )}
                         </div>
@@ -10395,33 +10355,29 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                           {showDiplomaCourses && (
                             <div className="ml-3 mt-1 space-y-2 border-l-2 border-amber-500/30 pl-2">
                               <p className="px-3 py-1 text-xs text-slate-300">A smaller, specialized curriculum than the Associate Track. No Associate prerequisite.</p>
-                              {[
-                                { title: 'Required biblical studies', ids: ['hermeneutics-course', 'textual-criticism-course', 'biblical-canon-course', 'apologetics-course', 'biblical-archaeology-course', 'world-religions-course'] },
-                                { title: 'Required historical studies', ids: ['church-history-course', 'kings-of-israel-course'] },
-                                { title: 'Capstone', ids: ['diploma-capstone-course'] },
-                                { title: 'Open electives', ids: ['why-christ-course'] }
-                              ].map(group => (
-                                <div className="mt-2 space-y-1" key={group.title}>
-                                  <div className="px-3 py-1 text-xs font-bold text-amber-400 uppercase tracking-wider">{group.title}</div>
-                                  {group.ids.map(courseId => {
-                                    const course = COURSE_ADMISSION[courseId];
-                                    const isUnlocked = courseId === 'why-christ-course' || userData.unlockables?.[`course_${courseId}`];
-                                    const prerequisite = admissionBlock(courseId, userData);
-                                    return (
-                                      <button key={courseId} onClick={() => handleCourseAccess(courseId)}
-                                        className={`w-full text-left px-3 py-2 rounded-lg text-slate-200 hover:bg-slate-700/50 transition-all ${!isUnlocked ? 'locked-pulse' : ''}`}>
-                                        <div className="text-xs flex items-center gap-2">
-                                          {course.name}
-                                          {!isUnlocked && <Lock size={9} className="text-amber-400" />}
-                                        </div>
-                                        <div className="text-[10px] text-slate-400">{course.description}</div>
-                                        {prerequisite && <div className="text-[10px] text-amber-300">{prerequisite}</div>}
-                                        {!isUnlocked && <div className="text-[10px] text-slate-400">{course.points > 0 ? `${course.talents}T + ${course.points}pts` : `${course.talents} Talent${course.talents !== 1 ? 's' : ''}`}</div>}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              ))}
+                              {DIPLOMA_GROUPS.map(group => (
+                                  <div key={group.title} className="mt-2 space-y-1">
+                                    <div className="px-3 py-1 text-xs font-bold text-amber-400 uppercase tracking-wider">{group.title}</div>
+                                    {group.ids.map(courseId => {
+                                      const course = COURSE_ADMISSION[courseId];
+                                      const isUnlocked = courseId === 'why-christ-course' || userData.unlockables?.[`course_${courseId}`];
+                                      const prerequisite = admissionBlock(courseId, userData);
+                                      return (
+                                        <button key={courseId} onClick={() => handleCourseAccess(courseId)}
+                                          className={`w-full text-left px-3 py-2 rounded-lg text-slate-200 hover:bg-slate-700/50 transition-all ${!isUnlocked ? 'locked-pulse' : ''}`}>
+                                          <div className="text-xs flex items-center gap-2">
+                                            {course.name}
+                                            {!isUnlocked && <Lock size={9} className="text-amber-400" />}
+                                          </div>
+                                          <div className="text-[10px] text-slate-300">{course.scope} · {course.format}</div>
+                                          <div className="text-[10px] text-slate-400">{course.description}</div>
+                                          {prerequisite && <div className="text-[10px] text-amber-300">{prerequisite}</div>}
+                                          {!isUnlocked && <div className="text-[10px] text-slate-400">{course.points > 0 ? `${course.talents}T + ${course.points}pts` : `${course.talents} Talent${course.talents !== 1 ? 's' : ''}`}</div>}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                ))}
                             </div>
                           )}
                         </div>
