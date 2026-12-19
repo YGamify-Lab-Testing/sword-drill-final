@@ -45,6 +45,7 @@ check(app.includes("if(courseId==='why-christ-course'){setCurrentView(courseId)"
 check(workspace.includes("DIPLOMA_ELECTIVES=[entry('why-christ','whyChrist'")&&workspace.includes('diploma.every(c=>c.passed)')&&!workspace.match(/DIPLOMA_CORE=\[[^\]]*why-christ/),'elective not mandatory');
 const openElectives=DIPLOMA_GROUPS.find(group=>group.title==='Open electives');
 check(openElectives?.ids.includes('why-christ-course'),'Why Christ appears in diploma open electives');
+check(DIPLOMA_GROUPS[0]===openElectives,'free elective appears at the top of the diploma menu');
 check(DIPLOMA_GROUPS.filter(group=>group!==openElectives).every(group=>!group.ids.includes('why-christ-course')),'Why Christ not in required diploma groups');
 check(ASSOCIATE_GROUPS.every(group=>!group.ids.includes('why-christ-course')),'Why Christ not in Associate groups');
 const entry=academyCatalogEntry('why-christ-course');

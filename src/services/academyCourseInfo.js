@@ -141,6 +141,12 @@ export const ASSOCIATE_GROUPS = [
 ];
 export const DIPLOMA_GROUPS = [
   {
+    "title": "Open electives",
+    "ids": [
+      "why-christ-course"
+    ]
+  },
+  {
     "title": "Required biblical studies",
     "ids": [
       "hermeneutics-course",
@@ -162,12 +168,6 @@ export const DIPLOMA_GROUPS = [
     "title": "Capstone",
     "ids": [
       "diploma-capstone-course"
-    ]
-  },
-  {
-    "title": "Open electives",
-    "ids": [
-      "why-christ-course"
     ]
   }
 ];
