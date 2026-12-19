@@ -1160,8 +1160,8 @@ const mergeProgressRecords = (localProgress = {}, remoteProgress = {}, localStre
 const SwordDrillApp = () => {
   // Course admission costs (1 Talent = 500 Points)
   const COURSE_ADMISSION = {
-    'greek-course': { talents: 1, points: 300, name: 'Κοινή Greek', icon: GraduationCap, color: 'indigo', description: 'Biblical Greek Course' },
-    'hebrew-course': { talents: 1, points: 300, name: 'עברית עתיק', icon: GraduationCap, color: 'amber', description: 'Ancient Hebrew Course' },
+    'greek-course': { talents: 1, points: 300, name: 'Biblical Greek Survey (Koine)', icon: GraduationCap, color: 'indigo', description: 'Optional review of Greek I–II topics; not a prerequisite or degree credit' },
+    'hebrew-course': { talents: 1, points: 300, name: 'Biblical Hebrew Survey', icon: GraduationCap, color: 'amber', description: 'Optional review of Hebrew I–II topics; not a prerequisite or degree credit' },
     'paleo-hebrew-course': { talents: 1, points: 300, name: 'Paleo-Hebrew', icon: Scroll, color: 'orange', description: 'Ancient Script & Symbols' },
     'amharic-course': { talents: 1, points: 300, name: 'አማርኛ Amharic', icon: BookOpen, color: 'emerald', description: 'Ethiopian Language & Dictionary' },
     'aramaic-course': { talents: 1, points: 300, name: 'ܐܪܡܝܐ Aramaic', icon: Book, color: 'cyan', description: 'Language of Jesus' },
@@ -1192,10 +1192,10 @@ const SwordDrillApp = () => {
     'eschatology-course': { talents: 2, points: 0, courseNumber: 'THEO 290', name: 'Biblical Eschatology', icon: Sparkles, color: 'amber', description: 'Last Things: Kingdom, Resurrection & New Creation', credits: 3 },
     'capstone-course': { talents: 3, points: 0, courseNumber: 'BIB 299', name: 'Capstone Seminar', icon: GraduationCap, color: 'indigo', description: 'Integrative Research Paper & Final Project', credits: 3 },
     // Biblical Languages (Associate-Appropriate)
-    'greek-i-course': { talents: 2, points: 0, courseNumber: 'GREK 101', name: 'Biblical Greek I', icon: BookOpen, color: 'indigo', description: 'Introduction to Biblical Greek - REQUIRED', credits: 3 },
-    'greek-ii-course': { talents: 2, points: 0, courseNumber: 'GREK 102', name: 'Biblical Greek II', icon: BookOpen, color: 'indigo', description: 'Aorist, participles, and NT readings', credits: 3 },
-    'hebrew-i-course': { talents: 2, points: 0, courseNumber: 'HEBR 101', name: 'Biblical Hebrew I', icon: BookOpen, color: 'amber', description: 'Introduction to Ancient Hebrew - REQUIRED', credits: 3 },
-    'hebrew-ii-course': { talents: 2, points: 0, courseNumber: 'HEBR 102', name: 'Biblical Hebrew II', icon: BookOpen, color: 'amber', description: 'Weak verbs, stems, and readings', credits: 3 },
+    'greek-i-course': { talents: 2, points: 0, courseNumber: 'GREK 101', name: 'Biblical Greek I', icon: BookOpen, color: 'indigo', description: 'Foundations of New Testament Koine Greek · choose Greek I or Hebrew I for the Associate requirement', credits: 3 },
+    'greek-ii-course': { talents: 2, points: 0, courseNumber: 'GREK 102', name: 'Biblical Greek II', icon: BookOpen, color: 'indigo', description: 'Intermediate grammar & New Testament reading · requires Greek I', credits: 3 },
+    'hebrew-i-course': { talents: 2, points: 0, courseNumber: 'HEBR 101', name: 'Biblical Hebrew I', icon: BookOpen, color: 'amber', description: 'Foundations of Biblical Hebrew · choose Hebrew I or Greek I for the Associate requirement', credits: 3 },
+    'hebrew-ii-course': { talents: 2, points: 0, courseNumber: 'HEBR 102', name: 'Biblical Hebrew II', icon: BookOpen, color: 'amber', description: 'Intermediate grammar & Hebrew Bible reading · requires Hebrew I', credits: 3 },
     'why-christ-course': { talents: 0, points: 0, name: 'Why Christ?', icon: BookOpen, color: 'amber', description: 'Diploma elective · Mercy, Torah, diaspora, and Messiah', isElective: true },
     'diploma-capstone-course': { talents: 4, points: 0, name: 'Diploma Capstone', icon: GraduationCap, color: 'amber', description: 'Advanced Research Paper & Thesis' }
   };
@@ -1238,7 +1238,7 @@ const SwordDrillApp = () => {
   const COURSE_BADGES = {
     'greek-course': {
       id: 'greek-course',
-      name: 'Κοινή Greek Master',
+      name: 'Greek Survey Scholar',
       symbol: 'Ω',
       emoji: '🏛️',
       color: 'indigo',
@@ -1246,12 +1246,12 @@ const SwordDrillApp = () => {
       borderColor: 'border-indigo-500',
       textColor: 'text-indigo-400',
       glowColor: 'shadow-indigo-500/50',
-      description: 'Mastered Biblical Greek',
-      achievement: 'Completed all lessons in Koiné Greek'
+      description: 'Completed the Biblical Greek survey',
+      achievement: 'Passed the optional Greek survey'
     },
     'hebrew-course': {
       id: 'hebrew-course',
-      name: 'Hebrew Scholar',
+      name: 'Hebrew Survey Scholar',
       symbol: 'א',
       emoji: '📜',
       color: 'amber',
@@ -1259,8 +1259,8 @@ const SwordDrillApp = () => {
       borderColor: 'border-amber-500',
       textColor: 'text-amber-400',
       glowColor: 'shadow-amber-500/50',
-      description: 'Mastered Ancient Hebrew',
-      achievement: 'Completed all lessons in Ancient Hebrew'
+      description: 'Completed the Biblical Hebrew survey',
+      achievement: 'Passed the optional Hebrew survey'
     },
     'paleo-hebrew-course': {
       id: 'paleo-hebrew-course',
@@ -10311,29 +10311,37 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                                 <div className="px-3 py-1 text-xs font-bold text-indigo-400 uppercase tracking-wider">
                                   Biblical Languages
                                 </div>
-                                <div className="space-y-1">
-                                  {['greek-i-course','hebrew-i-course','greek-ii-course','hebrew-ii-course','greek-course', 'hebrew-course', 'paleo-hebrew-course', 'aramaic-course', 'amharic-course'].map(courseId => {
-                                    const course = COURSE_ADMISSION[courseId];
-                                    const isUnlocked = userData.unlockables?.[`course_${courseId}`];
-                                    return (
-                                      <button
-                                        key={courseId}
-                                        onClick={() => handleCourseAccess(courseId)}
-                                        className={`w-full text-left px-3 py-2 rounded-lg text-slate-200 hover:bg-slate-700/50 transition-all ${!isUnlocked ? 'locked-pulse' : ''}`}
-                                      >
-                                        <div className="flex-1">
+                                <p className="px-3 py-1 text-xs text-slate-300">Choose Greek I or Hebrew I for the Associate requirement. Continue to II after passing I.</p>
+                                {[
+                                  { title: 'Biblical Greek (Koine)', ids: ['greek-i-course', 'greek-ii-course'] },
+                                  { title: 'Biblical Hebrew', ids: ['hebrew-i-course', 'hebrew-ii-course'] },
+                                  { title: 'Optional surveys & review', ids: ['greek-course', 'hebrew-course'] },
+                                  { title: 'Specialized language electives', ids: ['paleo-hebrew-course', 'aramaic-course', 'amharic-course'] }
+                                ].map(group => (
+                                  <div key={group.title} className="space-y-1 mb-3">
+                                    <div className="px-3 pt-2 text-xs font-semibold text-slate-300">{group.title}</div>
+                                    {group.ids.map(courseId => {
+                                      const course = COURSE_ADMISSION[courseId];
+                                      const isUnlocked = userData.unlockables?.[`course_${courseId}`];
+                                      const prerequisite = admissionBlock(courseId, userData);
+                                      return (
+                                        <button
+                                          key={courseId}
+                                          onClick={() => handleCourseAccess(courseId)}
+                                          className={`w-full text-left px-3 py-2 rounded-lg text-slate-200 hover:bg-slate-700/50 transition-all ${!isUnlocked ? 'locked-pulse' : ''}`}
+                                        >
                                           <div className="text-xs flex items-center gap-2">
                                             {course.name}
                                             {!isUnlocked && <Lock size={9} className="text-amber-400" />}
                                           </div>
-                                          <div className="text-[10px] text-slate-400">
-                                            {isUnlocked ? course.description : (course.points > 0 ? `${course.talents}T + ${course.points}pts` : `${course.talents} Talent${course.talents !== 1 ? 's' : ''}`)}
-                                          </div>
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
+                                          <div className="text-[10px] text-slate-400">{course.description}</div>
+                                          {prerequisite && <div className="text-[10px] text-amber-300">{prerequisite}</div>}
+                                          {!isUnlocked && <div className="text-[10px] text-slate-400">{course.points > 0 ? `${course.talents}T + ${course.points}pts` : `${course.talents} Talent${course.talents !== 1 ? 's' : ''}`}</div>}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                ))}
                               </div>
 
                               {/* Biblical Studies - Associate */}

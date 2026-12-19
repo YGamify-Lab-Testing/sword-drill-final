@@ -1,7 +1,7 @@
 ﻿const koineGreekCourse = {
   id: 'koineGreek',
-  title: 'Koine Greek',
-  subtitle: 'Language Course | 8 Units + Final Exam',
+  title: 'Biblical Greek Survey (Koine)',
+  subtitle: 'Language Course | Optional review of Greek I–II | 8 Units + Final Exam',
   quizPassScore: 4,
   examPassPercentage: 70,
   units: [

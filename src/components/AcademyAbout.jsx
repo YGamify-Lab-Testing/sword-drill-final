@@ -15,43 +15,57 @@ const AcademyAbout = ({ onBack }) => {
       courses: [
         {
           courseNumber: 'GREK 101', name: 'Biblical Greek I', credits: '3',
-          description: 'Introduction to Biblical Greek (Choose Greek I OR Hebrew I)',
+          description: 'Foundations of New Testament Koine Greek (choose Greek I OR Hebrew I)',
           summary: 'A foundational course in Koine Greek covering the alphabet, pronunciation, basic vocabulary, and essential grammar. Students will read and parse New Testament passages, developing the tools needed to engage the original Greek text in exegesis and personal study.'
         },
         {
           courseNumber: 'HEBR 101', name: 'Biblical Hebrew I', credits: '3',
-          description: 'Introduction to Ancient Hebrew (Choose Greek I OR Hebrew I)',
+          description: 'Foundations of Biblical Hebrew (choose Hebrew I OR Greek I)',
           summary: 'An introduction to Biblical Hebrew covering the aleph-bet, vowel pointing, basic morphology, and foundational vocabulary. Students will practice reading from the Hebrew Bible (Torah and Psalms) and gain the ability to trace word meanings to their roots.'
         }
       ]
     },
     {
-      title: 'Biblical Languages - Electives',
+      title: 'Biblical Languages - Level II (Optional Continuation)',
       icon: BookOpen,
       color: 'from-violet-600 to-fuchsia-600',
       courses: [
         {
           courseNumber: 'GREK 102', name: 'Biblical Greek II', level: 'Elective',
-          description: 'Advanced Greek studies (optional continuation)',
+          description: 'Intermediate Greek grammar and reading; requires Greek I',
           summary: 'Builds on Greek I with advanced grammar: aorist systems, participles, infinitives, and subjunctive mood. Students will work through extended NT passages and develop the ability to produce basic grammatical analysis for sermon and teaching preparation.'
         },
         {
-          courseNumber: 'GREK 201', name: 'Biblical Greek III', level: 'Elective',
-          description: 'Guided Reading & Exegesis',
-          summary: 'Advanced guided reading in the Greek New Testament with focus on exegetical method. Students read selected epistles and Gospel texts, apply syntactical analysis, and produce a short exegetical paper integrating Greek grammar with theological interpretation.'
-        },
-        {
           courseNumber: 'HEBR 102', name: 'Biblical Hebrew II', level: 'Elective',
-          description: 'Advanced Hebrew studies (optional continuation)',
+          description: 'Intermediate Hebrew grammar and reading; requires Hebrew I',
           summary: 'Advances into weak verbs, derived stems (niphal, piel, hiphil), and poetic texts. Students will work through Psalms and prophetic passages, learning to identify verb stems and trace their theological significance for interpretation.'
         },
+      ]
+    },
+    {
+      title: 'Optional Language Surveys & Review',
+      icon: BookOpen,
+      color: 'from-indigo-600 to-slate-600',
+      courses: [
         {
-          courseNumber: 'HEBR 201', name: 'Biblical Hebrew III', level: 'Elective',
-          description: 'Guided Reading & Syntax',
-          summary: 'Advanced Hebrew reading in prose and poetry with attention to Hebrew syntax, discourse analysis, and comparative Semitic linguistics. Students produce guided translation notes for an OT passage of their choosing with syntactical commentary.'
+          name: 'Biblical Greek Survey (Koine)', level: 'Non-credit review',
+          description: 'Optional overview of Greek I–II topics',
+          summary: 'Formerly Koine Greek. Review the alphabet, grammar, vocabulary, syntax and translation in eight units. This survey is separate from the numbered sequence and does not substitute for Greek I or II.'
         },
         {
-          name: 'Paleo Hebrew', level: 'Elective',
+          name: 'Biblical Hebrew Survey', level: 'Non-credit review',
+          description: 'Optional overview of Hebrew I–II topics',
+          summary: 'Formerly Ancient Hebrew. Review the alphabet, vowel pointing, grammar, stems, poetry and translation in eight units. This survey is separate from the numbered sequence and does not substitute for Hebrew I or II.'
+        }
+      ]
+    },
+    {
+      title: 'Specialized Language Electives',
+      icon: BookOpen,
+      color: 'from-violet-600 to-fuchsia-600',
+      courses: [
+        {
+          name: 'Paleo-Hebrew', level: 'Elective',
           description: 'Study the ancient script form of Hebrew',
           summary: 'Explores the ancient Phoenician-derived script used in early Israelite inscriptions and found in some Dead Sea Scrolls. Students will read the Siloam Inscription, Gezer Calendar, and other ancient texts, placing them in their historical and archaeological context.'
         },
