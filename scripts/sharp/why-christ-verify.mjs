@@ -1,6 +1,12 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const importSource=async path=>import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync(path)).toString('base64'));
+const sourceUrl=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+const importSource=async path=>import(sourceUrl(fs.readFileSync(path)));
+const registrySource=fs.readFileSync('src/services/academyCourseInfo.js','utf8').replace(
+ /^import (\w+) from '\.\.\/data\/courses\/([^']+)';/gm,
+ (_,name,file)=>"import "+name+" from '"+sourceUrl(fs.readFileSync('src/data/courses/'+file+'.js'))+"';"
+);
+const {ACADEMY_COURSE_INFO,ASSOCIATE_GROUPS,DIPLOMA_GROUPS,academyCatalogEntry}=await import(sourceUrl(registrySource));
 const {default:course}=await importSource('src/data/courses/whyChrist.js');
 const {buildFinalExamFromCourse}=await importSource('src/services/finalExamBuilder.js');
 const {getCourseBibliography}=await importSource('src/data/courseBibliography.js');
@@ -37,6 +43,20 @@ const workspace=fs.readFileSync('src/services/academyWorkspace.js','utf8');
 const view=fs.readFileSync('src/components/AcademyWorkspace.jsx','utf8');
 check(app.includes("if(courseId==='why-christ-course'){setCurrentView(courseId)")&&app.includes("currentView === 'why-christ-course'")&&app.includes('CourseComponent={WhyChristCourse}'),'free route and render');
 check(workspace.includes("DIPLOMA_ELECTIVES=[entry('why-christ','whyChrist'")&&workspace.includes('diploma.every(c=>c.passed)')&&!workspace.match(/DIPLOMA_CORE=\[[^\]]*why-christ/),'elective not mandatory');
-check(view.includes('DIPLOMA_ELECTIVES.map(c=>row(courseRecord(c,userData)))'),'workspace entry');
+const openElectives=DIPLOMA_GROUPS.find(group=>group.title==='Open electives');
+check(openElectives?.ids.includes('why-christ-course'),'Why Christ appears in diploma open electives');
+check(DIPLOMA_GROUPS.filter(group=>group!==openElectives).every(group=>!group.ids.includes('why-christ-course')),'Why Christ not in required diploma groups');
+check(ASSOCIATE_GROUPS.every(group=>!group.ids.includes('why-christ-course')),'Why Christ not in Associate groups');
+const entry=academyCatalogEntry('why-christ-course');
+check(entry?.name===course.title&&entry.key==='whyChristProgress'&&entry.credits===0,'workspace entry matches course and progress');
+check(ACADEMY_COURSE_INFO[entry.route].format===course.units.length+' Units + Final Exam','catalog format matches course');
+check(view.includes('courseGroups(DIPLOMA_GROUPS)')&&view.includes('group.ids.map(route=>row(courseRecord(academyCatalogEntry(route),userData)))'),'workspace renders shared diploma groups');
+check(app.includes('DIPLOMA_GROUPS.map(group => (')&&app.includes("courseId === 'why-christ-course'"),'menu uses shared groups and free access');
+const allRoutes=[...ASSOCIATE_GROUPS,...DIPLOMA_GROUPS].flatMap(group=>group.ids);
+check(new Set(allRoutes).size===allRoutes.length&&allRoutes.length===Object.keys(ACADEMY_COURSE_INFO).length,'all Academy routes appear once in shared groups');
+for(const route of allRoutes){
+ const item=academyCatalogEntry(route);
+ check(item?.name&&item.key&&ACADEMY_COURSE_INFO[route].format,'valid Academy route '+route);
+}
 check(fs.readFileSync('src/components/WhyChristCourse.jsx','utf8').includes('progressKey="whyChristProgress"'),'independent progress');
 console.log('WHY_CHRIST_VERIFICATION '+JSON.stringify({checks,units:course.units.length,contentSections:course.units.reduce((n,u)=>n+u.content.length,0),keyTerms:course.units.reduce((n,u)=>n+u.keyTerms.length,0),unitQuizQuestions:questions.length,finalExam:125,authoredApplications:25,pass:80}));
