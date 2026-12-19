@@ -27,6 +27,6 @@ python3 scripts/sharp/import_geo_atlas.py
 node scripts/sharp/geo-atlas-verify.mjs
 node scripts/sharp/why-christ-verify.mjs
 node scripts/sharp/academy-exam-integrity-verify.mjs
-CI=true npm test -- --watchAll=false --runInBand --runTestsByPath src/components/AcademyExamGuard.test.jsx
+CI=true npm test -- --watchAll=false --runInBand --runTestsByPath src/components/AcademyExamGuard.test.jsx src/components/CoreQuizView.test.jsx src/components/QuizFeedbackToast.test.jsx src/components/SwordDrillWhatsNew.test.jsx
 CI=false npm run build
 

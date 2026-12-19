@@ -1,3 +1,4 @@
+import './CoreQuizView.css';
 import React, { useState, useCallback, useEffect } from 'react';
 import { X, Sparkles, BookOpen, CheckCircle, Lightbulb, AlertTriangle, Coins, Clock, Target, TrendingUp, Award, Zap, Eye, Brain } from 'lucide-react';
 
@@ -627,21 +628,23 @@ const EnhancedReviewMultipleChoice = ({
             <h3 className="text-lg font-bold text-amber-400 mb-4">Select Your Answer</h3>
 
             <div className="grid grid-cols-2 gap-3">
-              {allOptions.map((option, idx) => {
+              {allOptions.map((option) => {
                 const isEliminated = eliminatedOptions.has(option);
                 const isSelected = selectedAnswer === option;
 
                 return (
                   <button
-                    key={idx}
+                    key={option}
+                    type="button"
+                    aria-pressed={isSelected}
                     onClick={() => !isEliminated && setSelectedAnswer(option)}
                     disabled={isEliminated}
-                    className={`p-4 rounded-xl font-semibold transition-all ${
+                    className={`sd-quiz-choice p-4 rounded-xl font-semibold ${
                       isEliminated
                         ? 'bg-slate-900/50 text-slate-600 line-through cursor-not-allowed'
                         : isSelected
-                          ? 'bg-gradient-to-r from-amber-600 to-amber-700 text-white transform scale-105'
-                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                          ? 'bg-gradient-to-r from-amber-600 to-amber-700 text-white'
+                          : 'bg-slate-800 text-slate-200'
                     }`}
                   >
                     {option}

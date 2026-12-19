@@ -1,3 +1,4 @@
+import './CoreQuizView.css';
 import React, { useState, useEffect } from 'react';
 import { Trophy, Award, ChevronRight, Star, Zap, Target, BookOpen } from 'lucide-react';
 import beginnerQuestions from '../data/Bible_Trivia_3_Levels_750plus_Questions/beginner_trivia.json';
@@ -269,7 +270,7 @@ const BibleTrivia = ({ onComplete, onOpenBibleReader, userLevel = 'Beginner' }) 
                 const isSelected = selectedAnswer === choice;
                 const isCorrect = choice === currentQuestion.answer;
 
-                let buttonClass = "w-full text-left p-4 rounded-lg border-2 transition-all duration-200 ";
+                let buttonClass = "sd-quiz-choice w-full text-left p-4 rounded-lg border-2 ";
 
                 if (showResult) {
                   if (isCorrect) {
@@ -280,12 +281,14 @@ const BibleTrivia = ({ onComplete, onOpenBibleReader, userLevel = 'Beginner' }) 
                     buttonClass += "bg-blue-800/30 border-blue-700/50 text-gray-300";
                   }
                 } else {
-                  buttonClass += "bg-blue-800/30 border-blue-700 hover:bg-blue-700/50 hover:border-blue-500";
+                  buttonClass += "bg-blue-800/30 border-blue-700";
                 }
 
                 return (
                   <button
-                    key={index}
+                    key={`${currentQuestionIndex}-${index}-${choice}`}
+                    type="button"
+                    aria-pressed={isSelected}
                     onClick={() => handleAnswer(choice)}
                     disabled={showResult}
                     className={buttonClass}
@@ -305,7 +308,7 @@ const BibleTrivia = ({ onComplete, onOpenBibleReader, userLevel = 'Beginner' }) 
                   const isSelected = selectedAnswer === choice;
                   const isCorrect = choice === currentQuestion.answer;
 
-                  let buttonClass = "p-6 rounded-lg border-2 transition-all duration-200 text-xl font-bold ";
+                  let buttonClass = "sd-quiz-choice p-6 rounded-lg border-2 text-xl font-bold ";
 
                   if (showResult) {
                     if (isCorrect) {
@@ -316,12 +319,14 @@ const BibleTrivia = ({ onComplete, onOpenBibleReader, userLevel = 'Beginner' }) 
                       buttonClass += "bg-blue-800/30 border-blue-700/50 text-gray-300";
                     }
                   } else {
-                    buttonClass += "bg-blue-800/30 border-blue-700 hover:bg-blue-700/50 hover:border-blue-500";
+                    buttonClass += "bg-blue-800/30 border-blue-700";
                   }
 
                   return (
                     <button
-                      key={choice}
+                      key={`${currentQuestionIndex}-${choice}`}
+                      type="button"
+                      aria-pressed={isSelected}
                       onClick={() => handleAnswer(choice)}
                       disabled={showResult}
                       className={buttonClass}

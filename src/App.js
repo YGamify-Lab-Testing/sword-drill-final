@@ -53,6 +53,7 @@ import {
 } from 'lucide-react';
 import BibleGeoGuesser from './components/BibleGeoGuesser';
 import VerseScrambleQuiz from './components/VerseScrambleQuiz';
+import CoreQuizView from './components/CoreQuizView';
 import BookOrderQuiz from './components/BookOrderQuiz';
 import SwordDrillUltimate from './components/SwordDrillUltimate';
 import BiblicalSpellingBee from './components/BiblicalSpellingBee';
@@ -5488,400 +5489,76 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
     );
   };
 
-  // Blank slot component for click-to-choose
-  const DropZone = React.memo(({ index, value, onSelect, onRemove, isSelected }) => {
-    const handleClick = (e) => {
-      e.stopPropagation();
-      if (value) {
-        // If there's a value, remove it
-        onRemove(index);
-      } else {
-        // If empty, select this blank to fill
-        onSelect(index);
-      }
+  // Keep the quiz hint purchase in the app, separate from the stable view.
+  const handleQuizHint = () => {
+    if (!quizState || quizState.hintUsed || isSubmittingQuiz || showCorrectToast || showCorrectAnswerModal) return;
+    const hintCost = ECONOMY.HINT_COST;
+    if (userData.totalPoints < hintCost) {
+      showToast(`Not enough points for a hint! (Cost: ${hintCost} points)`, 'error');
+      return;
+    }
+
+    // Play cha-ching sound
+    playChaChing();
+
+    // Deduct points
+    const newTotalPoints = userData.totalPoints - hintCost;
+
+    // Track hint purchase
+    const hintPurchase = {
+      timestamp: Date.now(),
+      cost: hintCost,
+      quizType: quizState.type
     };
 
-    return (
-      <span className="inline-block relative mx-1">
-        <sup className={`text-xs absolute -top-3 left-1 font-bold ${isSelected ? 'text-green-400' : 'text-amber-400'}`}>
-          {index + 1}
-        </sup>
-        <button
-          type="button"
-          onClick={handleClick}
-          className={`w-32 px-2 py-1 rounded border-2 text-center min-h-[2rem] flex items-center justify-center transition-all ${
-            value
-              ? 'bg-amber-500 border-amber-400 text-slate-900 font-semibold cursor-pointer hover:bg-amber-600'
-              : isSelected
-              ? 'bg-green-600/30 border-green-400 border-dashed text-green-300 cursor-pointer animate-pulse'
-              : 'bg-slate-700/50 border-slate-500 border-dashed text-slate-400 cursor-pointer hover:border-amber-400'
-          }`}
-        >
-          {value ? value.word : '___'}
-        </button>
-      </span>
-    );
-  });
+    const updatedHintPurchases = [...(userData.hintPurchases || []), hintPurchase];
 
-  // Memoized WordBank component to prevent re-renders from timer
-  const WordBank = React.memo(({ wordBank, onWordClick, selectedBlankIndex }) => {
-    return (
-      <div className="mt-6 p-4 bg-slate-800/50 rounded-lg border border-slate-600">
-        <div className="text-amber-400 text-sm font-semibold mb-3">
-          {selectedBlankIndex !== null ?
-            `Word Bank - Click a word to fill blank #${selectedBlankIndex + 1}` :
-            'Word Bank - Click a blank number above, then choose a word'}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {wordBank.map((wordItem) => (
-            <button
-              key={wordItem.id}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onWordClick(wordItem);
-              }}
-              disabled={selectedBlankIndex === null}
-              className={`px-4 py-2 rounded-lg font-semibold select-none transition-all shadow-md border ${
-                selectedBlankIndex === null
-                  ? 'bg-slate-600 border-slate-500 text-slate-400 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-blue-600 to-blue-700 text-white border-blue-500 cursor-pointer hover:from-blue-500 hover:to-blue-600 hover:scale-105'
-              }`}
-            >
-              {wordItem.word}
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }, (prevProps, nextProps) => {
-    // Only re-render if wordBank array or selectedBlankIndex changes
-    return JSON.stringify(prevProps.wordBank) === JSON.stringify(nextProps.wordBank) &&
-           prevProps.selectedBlankIndex === nextProps.selectedBlankIndex;
-  });
+    setUserData(prev => ({
+      ...prev,
+      totalPoints: newTotalPoints,
+      hintPurchases: updatedHintPurchases
+    }));
 
-  const QuizView = () => {
-    // Click-to-choose handlers
-    const handleSelectBlank = useCallback((index) => {
-      console.log('[DEBUG] Blank selected:', index);
-      setQuizState(prev => ({
-        ...prev,
-        selectedBlankIndex: index
-      }));
-    }, []);
+    // Update Firebase
+    if (currentUser?.uid) {
+      updateUserProgress(currentUser.uid, {
+        totalPoints: newTotalPoints,
+        hintPurchases: updatedHintPurchases
+      }).catch(err => console.error('Error updating points:', err));
+    }
 
-    const handleWordClick = useCallback((wordItem) => {
-      console.log('[DEBUG] Word clicked:', wordItem);
-      setQuizState(prev => {
-        console.log('[DEBUG] Current selectedBlankIndex:', prev.selectedBlankIndex);
-        if (prev.selectedBlankIndex === null) {
-          console.log('[DEBUG] No blank selected, ignoring word click');
-          return prev;
-        }
-
-        const newAnswers = [...prev.userAnswers];
-        newAnswers[prev.selectedBlankIndex] = wordItem;
-        console.log('[DEBUG] Updated userAnswers:', newAnswers);
-
-        // Remove this specific item from word bank by ID
-        const newWordBank = prev.wordBank.filter(w => w.id !== wordItem.id);
-
-        const newState = {
-          ...prev,
-          userAnswers: newAnswers,
-          wordBank: newWordBank,
-          selectedBlankIndex: null // Clear selection after placing word
-        };
-        console.log('[DEBUG] New quiz state:', newState);
-        return newState;
-      });
-    }, []);
-
-    const handleRemoveWord = useCallback((index) => {
-      setQuizState(prev => {
-        const removedWordItem = prev.userAnswers[index];
-        if (!removedWordItem) return prev;
-
-        const newAnswers = [...prev.userAnswers];
-        newAnswers[index] = null;
-
-        const newWordBank = [...prev.wordBank, removedWordItem].sort(() => Math.random() - 0.5);
-
-        return {
-          ...prev,
-          userAnswers: newAnswers,
-          wordBank: newWordBank,
-          selectedBlankIndex: null // Clear selection when removing a word
-        };
-      });
-    }, []);
-
-    const handleMultipleChoiceSelect = (option) => {
-      if (isSubmittingQuiz) return;
-      setQuizState(prev => {
-        if (!prev || prev.type !== 'multiple-choice') return prev;
-        if (prev.userAnswer === option) return prev;
-        return { ...prev, userAnswer: option };
-      });
-    };
-
-    // Debug: Log submit button state
-    useEffect(() => {
-      if (quizState?.type === 'fill-blank' && quizState?.userAnswers) {
-        const isDisabled = !quizState.userAnswers || quizState.userAnswers.some(a => !a);
-        console.log('[DEBUG] Submit button disabled?', isDisabled);
-        console.log('[DEBUG] userAnswers:', quizState.userAnswers);
-        console.log('[DEBUG] Check each answer:', quizState.userAnswers.map((a, i) => ({ index: i, value: a, isFalsy: !a })));
+    // Generate hint based on quiz type
+    let hint = '';
+    if (quizState.type === 'fill-blank') {
+      // Show first letter of first blank answer
+      if (quizState.answers && quizState.answers[0]) {
+        const firstAnswer = quizState.answers[0];
+        hint = ` Hint: First word starts with "${firstAnswer.charAt(0).toUpperCase()}"`;
+      } else if (quizState.answer) {
+        hint = ` Hint: Answer starts with "${quizState.answer.charAt(0).toUpperCase()}"`;
       }
-    }, [quizState?.userAnswers]);
+    } else if (quizState.type === 'multiple-choice') {
+      // Eliminate one wrong answer
+      const wrongOptions = quizState.options.filter(opt => opt !== quizState.correctAnswer);
+      if (wrongOptions.length > 0) {
+        const eliminate = wrongOptions[Math.floor(Math.random() * wrongOptions.length)];
+        hint = ` Hint: It's NOT "${eliminate.replace(/:\d+$/, '')}"`;
+      }
+    } else if (quizState.type === 'reference-recall') {
+      // Show the book name
+      const bookMatch = quizState.answer.match(/^([1-3]?\s*[A-Za-z]+)/);
+      if (bookMatch) {
+        hint = ` Hint: The book is ${bookMatch[1]}`;
+      }
+    }
 
-    // Note: Verse Scramble is now rendered at top level to prevent re-render issues
+    setQuizState(prev => ({
+      ...prev,
+      hintUsed: true,
+      hintText: hint
+    }));
 
-    if (!quizState) return null;
-
-    return (
-      <div
-        className="space-y-4 sm:space-y-6"
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={(e) => e.stopPropagation()}
-        onTouchStart={(e) => e.stopPropagation()}
-      >
-        <div className="bg-gradient-to-br from-slate-700 to-slate-800 rounded-xl sm:rounded-2xl p-4 sm:p-6 border border-amber-500/30">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-4 mb-3 sm:mb-4">
-            <div className="text-amber-400 font-bold text-sm sm:text-base">
-              {quizState.type === 'fill-blank' && 'Fill in the Blank'}
-              {quizState.type === 'multiple-choice' && 'Multiple Choice'}
-              {quizState.type === 'reference-recall' && 'Reference Recall'}
-            </div>
-            <div className="flex items-center gap-2 text-white bg-slate-900/50 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg border border-slate-600">
-              <Clock size={16} className="text-amber-400 sm:w-[18px] sm:h-[18px]" />
-              <span className="font-mono font-bold text-sm sm:text-base">
-                {Math.floor(quizTimer / 60)}:{(quizTimer % 60).toString().padStart(2, '0')}
-              </span>
-            </div>
-          </div>
-
-          {/* Hint System */}
-          {!quizState.hintUsed && (
-            <button
-              type="button"
-              onClick={() => {
-                const hintCost = ECONOMY.HINT_COST;
-                if (userData.totalPoints < hintCost) {
-                  showToast(`Not enough points for a hint! (Cost: ${hintCost} points)`, 'error');
-                  return;
-                }
-
-                // Play cha-ching sound
-                playChaChing();
-
-                // Deduct points
-                const newTotalPoints = userData.totalPoints - hintCost;
-
-                // Track hint purchase
-                const hintPurchase = {
-                  timestamp: Date.now(),
-                  cost: hintCost,
-                  quizType: quizState.type
-                };
-
-                const updatedHintPurchases = [...(userData.hintPurchases || []), hintPurchase];
-
-                setUserData(prev => ({
-                  ...prev,
-                  totalPoints: newTotalPoints,
-                  hintPurchases: updatedHintPurchases
-                }));
-
-                // Update Firebase
-                if (currentUser?.uid) {
-                  updateUserProgress(currentUser.uid, {
-                    totalPoints: newTotalPoints,
-                    hintPurchases: updatedHintPurchases
-                  }).catch(err => console.error('Error updating points:', err));
-                }
-
-                // Generate hint based on quiz type
-                let hint = '';
-                if (quizState.type === 'fill-blank') {
-                  // Show first letter of first blank answer
-                  if (quizState.answers && quizState.answers[0]) {
-                    const firstAnswer = quizState.answers[0];
-                    hint = ` Hint: First word starts with "${firstAnswer.charAt(0).toUpperCase()}"`;
-                  } else if (quizState.answer) {
-                    hint = ` Hint: Answer starts with "${quizState.answer.charAt(0).toUpperCase()}"`;
-                  }
-                } else if (quizState.type === 'multiple-choice') {
-                  // Eliminate one wrong answer
-                  const wrongOptions = quizState.options.filter(opt => opt !== quizState.correctAnswer);
-                  if (wrongOptions.length > 0) {
-                    const eliminate = wrongOptions[Math.floor(Math.random() * wrongOptions.length)];
-                    hint = ` Hint: It's NOT "${eliminate.replace(/:\d+$/, '')}"`;
-                  }
-                } else if (quizState.type === 'reference-recall') {
-                  // Show the book name
-                  const bookMatch = quizState.answer.match(/^([1-3]?\s*[A-Za-z]+)/);
-                  if (bookMatch) {
-                    hint = ` Hint: The book is ${bookMatch[1]}`;
-                  }
-                }
-
-                setQuizState(prev => ({
-                  ...prev,
-                  hintUsed: true,
-                  hintText: hint
-                }));
-
-                showToast(`Hint purchased for ${hintCost} points!`, 'info');
-              }}
-              className="w-full mb-3 sm:mb-4 bg-gradient-to-r from-purple-600 to-purple-700 text-white font-semibold py-2.5 sm:py-3 px-3 sm:px-4 text-sm sm:text-base rounded-lg hover:from-purple-500 hover:to-purple-600 active:from-purple-700 active:to-purple-800 transition-all border border-purple-500 flex items-center justify-center gap-2 min-h-[44px]"
-            >
-              <Lightbulb size={18} className="sm:w-[20px] sm:h-[20px]" />
-              Get Hint ({ECONOMY.HINT_COST} points)
-            </button>
-          )}
-
-          {/* Show hint if used */}
-          {quizState.hintUsed && quizState.hintText && (
-            <div className="mb-3 sm:mb-4 p-3 sm:p-4 bg-purple-900/40 border border-purple-600/50 rounded-lg text-purple-200 text-sm sm:text-base">
-              {quizState.hintText}
-            </div>
-          )}
-
-          {/* Question with drop zones for fill-blank */}
-          {quizState.type === 'fill-blank' && quizState.userAnswers ? (
-            <>
-              <div className="text-white text-base sm:text-lg mb-4 sm:mb-6 leading-relaxed">
-                {(() => {
-                  let blankCounter = 0;
-                  return quizState.question.split(' ').map((word, idx) => {
-                    if (word === '___BLANK___') {
-                      const currentBlankIndex = blankCounter;
-                      blankCounter++;
-                      return (
-                        <DropZone
-                          key={`blank-${currentBlankIndex}`}
-                          index={currentBlankIndex}
-                          value={quizState.userAnswers[currentBlankIndex]}
-                          onSelect={handleSelectBlank}
-                          onRemove={handleRemoveWord}
-                          isSelected={quizState.selectedBlankIndex === currentBlankIndex}
-                        />
-                      );
-                    }
-                    return <span key={`word-${idx}`}>{word} </span>;
-                  });
-                })()}
-              </div>
-
-              {/* Word Bank */}
-              {quizState.wordBank && quizState.wordBank.length > 0 && (
-                <WordBank
-                  wordBank={quizState.wordBank}
-                  onWordClick={handleWordClick}
-                  selectedBlankIndex={quizState.selectedBlankIndex}
-                />
-              )}
-
-              {/* Placed Words - Click to Remove */}
-              {quizState.userAnswers.some(a => a) && (
-                <div className="mt-4 text-xs text-slate-400 text-center">
-                  Click on a placed word to remove it
-                </div>
-              )}
-            </>
-          ) : quizState.type === 'fill-blank' ? (
-            <div className="text-white text-lg mb-6 leading-relaxed">
-              {quizState.question}
-            </div>
-          ) : (
-            <div className="text-white text-lg mb-6 leading-relaxed">
-              {quizState.question}
-            </div>
-          )}
-
-          {quizState.type === 'reference-recall' && (
-            <input
-              ref={(el) => {
-                // Focus only once when the input first appears, not on every render
-                if (el && !el.dataset.hasFocused) {
-                  el.focus();
-                  el.dataset.hasFocused = 'true';
-                }
-              }}
-              key={`reference-recall-${quizState.quizId}`}
-              type="text"
-              inputMode="text"
-              value={quizState.userAnswer || ''}
-              onChange={(e) => setQuizState(prev => ({ ...prev, userAnswer: e.target.value }))}
-              placeholder="Type the reference (e.g., John 3:16)..."
-              className="w-full px-3 sm:px-4 py-3 sm:py-4 text-base sm:text-lg rounded-lg bg-slate-800 text-white border-2 border-slate-600 focus:border-amber-500 focus:outline-none min-h-[48px]"
-              autoComplete="off"
-            />
-          )}
-
-          {quizState.type === 'multiple-choice' && (
-            <div className="space-y-2 sm:space-y-3">
-              {quizState.options.map((option, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleMultipleChoiceSelect(option);
-                  }}
-                  onMouseEnter={(e) => e.stopPropagation()}
-                  onTouchStart={(e) => e.stopPropagation()}
-                  className={`w-full p-3 sm:p-4 rounded-lg border-2 text-left text-sm sm:text-base focus:outline-none focus-visible:outline-none min-h-[56px] transition-all ${
-                    quizState.userAnswer === option
-                      ? 'bg-amber-500 border-amber-400 text-slate-900 font-bold shadow-lg'
-                      : 'bg-slate-700 border-slate-600 text-white hover:bg-slate-600 active:bg-slate-500'
-                  }`}
-                >
-                  {option.replace(/:\\d+$/, '')}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={submitQuiz}
-          onMouseDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          disabled={(() => {
-            if (isSubmittingQuiz) return true;
-            if (quizState.type === 'fill-blank') {
-              return !quizState.userAnswers || quizState.userAnswers.some(a => !a);
-            }
-            if (quizState.type === 'multiple-choice') {
-              return quizState.userAnswer === null || quizState.userAnswer === undefined;
-            }
-            if (quizState.type === 'reference-recall') {
-              return !String(quizState.userAnswer || '').trim();
-            }
-            return !quizState.userAnswer;
-          })()}
-          className="w-full bg-gradient-to-r from-amber-500 to-amber-600 text-slate-900 font-bold py-3 sm:py-4 text-base sm:text-lg rounded-xl hover:from-amber-600 hover:to-amber-700 active:from-amber-700 active:to-amber-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed min-h-[52px]"
-        >
-          {isSubmittingQuiz ? 'Submitting...' : 'Submit Answer'}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setCurrentView('home');
-            setQuizState(null);
-          }}
-          onMouseDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          className="w-full bg-slate-600 text-white font-bold py-3 text-base rounded-xl hover:bg-slate-500 active:bg-slate-400 transition-all min-h-[48px]"
-        >
-          Cancel
-        </button>
-      </div>
-    );
+    showToast(`Hint purchased for ${hintCost} points!`, 'info');
   };
 
   const AchievementsView = () => {
@@ -10651,7 +10328,20 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             onSkip={handleVerseScrambleSkip}
           />
         )}
-        {currentView === 'quiz' && quizState?.type !== 'verse-scramble' && <QuizView />}
+        {currentView === 'quiz' && quizState && quizState.type !== 'verse-scramble' && (
+          <CoreQuizView
+            key={quizState.quizId}
+            quizState={quizState}
+            setQuizState={setQuizState}
+            quizTimer={quizTimer}
+            hintCost={ECONOMY.HINT_COST}
+            onPurchaseHint={handleQuizHint}
+            onSubmit={submitQuiz}
+            onCancel={() => { setCurrentView('home'); setQuizState(null); }}
+            isSubmittingQuiz={isSubmittingQuiz}
+            answerLocked={showCorrectToast || showCorrectAnswerModal || showIncorrectToast || showMemoryTip}
+          />
+        )}
         {currentView === 'daily-chest' && (
           <DailyChestsPage
             onCancel={() => setCurrentView('home')}
