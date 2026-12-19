@@ -1,3 +1,4 @@
+import {getAcademyCourse} from '../services/academyCourseInfo';
 import React, { useState, useEffect, useRef } from 'react';
 import { BookOpen, ChevronRight, Lock, CheckCircle, Star, Trophy, Crown, ArrowLeft, Scroll, Shield } from 'lucide-react';
 import { updateUserProgress } from '../services/dbService';
@@ -7,6 +8,8 @@ import {
   FINAL_EXAM_PASS_PERCENT,
   FINAL_EXAM_TOTAL_QUESTIONS
 } from '../services/finalExamBuilder';
+
+const academyInfo = getAcademyCourse('kings-of-israel-course');
 
 const KingsOfIsraelCourse = ({ onComplete, onCancel, userId, userData, setUserData }) => {
   const [selectedLevel, setSelectedLevel] = useState(null);
@@ -606,8 +609,8 @@ const KingsOfIsraelCourse = ({ onComplete, onCancel, userId, userData, setUserDa
               <div className="flex items-center gap-3">
                 <Crown className="text-amber-400" size={40} />
                 <div>
-                  <h1 className="text-3xl font-bold text-amber-400">Kings of Israel Course</h1>
-                  <p className="text-slate-300 text-sm mt-1">Learn the chronology, prophets, and events of Israel's kings</p>
+                  <h1 className="text-3xl font-bold text-amber-400">{academyInfo.title}</h1>
+                  <p className="text-slate-300 text-sm mt-1">{academyInfo.scope} · {academyInfo.format}</p><p className="text-slate-300 text-sm mt-1">{academyInfo.description}</p><p className="text-slate-300 text-sm mt-1">{academyInfo.prerequisites}</p>
                 </div>
               </div>
               <button

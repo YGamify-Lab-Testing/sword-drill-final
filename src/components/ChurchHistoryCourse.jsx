@@ -1,3 +1,4 @@
+import {getAcademyCourse} from '../services/academyCourseInfo';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen, ChevronRight, Lock, CheckCircle, Star, Trophy,
@@ -8,6 +9,8 @@ import quizData from '../data/church_history_course/quiz_content.json';
 import lessonContent from '../data/church_history_course/lesson_content.json';
 import ChurchHistoryQuiz from './ChurchHistoryQuiz';
 import { updateUserProgress } from '../services/dbService';
+
+const academyInfo = getAcademyCourse('church-history-course');
 
 const CHURCH_HISTORY_PROGRESS_KEY = 'churchHistoryProgress';
 
@@ -479,11 +482,13 @@ const ChurchHistoryCourse = ({ onComplete, onCancel, userId, userData, setUserDa
             <Church className="w-20 h-20 mx-auto mb-4 text-purple-400" />
           </div>
           <h1 className="text-5xl font-bold text-white mb-4">
-            {courseData.courseTitle}
+            {academyInfo.title}
           </h1>
+          <p className="text-sm text-purple-200 mb-2">{academyInfo.scope} · {academyInfo.format}</p>
           <p className="text-xl text-purple-200 max-w-3xl mx-auto">
-            {courseData.courseDescription}
+            {academyInfo.description}
           </p>
+          <p className="text-sm text-purple-200 mt-2">{academyInfo.prerequisites}</p>
         </div>
 
         {/* Level Cards */}

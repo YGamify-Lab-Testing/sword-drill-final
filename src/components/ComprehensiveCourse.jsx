@@ -20,6 +20,7 @@ import { SavedVocabulary, TracePractice, PronunciationPractice } from './Languag
 import {useLanguageProfile} from '../services/languageProfile';
 import getCourseBibliography from '../data/courseBibliography';
 import applyAssociateProgramRigor from '../data/courses/rigorEnhancer';
+import {getAcademyCourseByProgress} from '../services/academyCourseInfo';
 import { openReferenceInBibleReader } from '../services/referenceNavigation';
 import {
   FINAL_EXAM_PASS_PERCENT,
@@ -509,6 +510,8 @@ const ComprehensiveCourse = ({
   onCancel
 }) => {
   const courseData = useMemo(() => applyAssociateProgramRigor(rawCourseData), [rawCourseData]);
+  const academyInfo = getAcademyCourseByProgress(progressKey);
+  const displayTitle = academyInfo?.title || courseData.title;
   const theme = courseData.theme || DEFAULT_THEME;
   const [currentView, setCurrentView] = useState('list');
   const [selectedUnit, setSelectedUnit] = useState(null);
@@ -1272,7 +1275,7 @@ const ComprehensiveCourse = ({
           </div>
           {!examSubmitted && (
             <div className={`bg-amber-900/30 border border-amber-500/40 rounded-xl p-4 mb-6 text-amber-300 text-sm`}>
-              {examQuestions.length} questions ({Math.round((1 - FINAL_EXAM_NOVEL_RATIO) * 100)}% quiz review, {Math.round(FINAL_EXAM_NOVEL_RATIO * 100)}% new lesson-based). You need {examPassScore}/{examQuestions.length} ({examPassPercentage}%).
+              {examQuestions.length} questions ({courseData.curatedFinal ? '100 unit review + 25 authored application cases' : `${Math.round((1 - FINAL_EXAM_NOVEL_RATIO) * 100)}% quiz review, ${Math.round(FINAL_EXAM_NOVEL_RATIO * 100)}% new lesson-based`}). You need {examPassScore}/{examQuestions.length} ({examPassPercentage}%).
             </div>
           )}
           <div className="space-y-6">
@@ -1301,7 +1304,7 @@ const ComprehensiveCourse = ({
             <div className={`mt-6 p-6 rounded-xl border-2 text-center ${examPassed ? 'bg-emerald-900/30 border-emerald-500/50' : 'bg-red-900/30 border-red-500/50'}`}>
               <div className="text-5xl mb-3">{examPassed ? '🏆' : '📚'}</div>
               <h3 className="text-2xl font-bold text-white mb-2">{examScore}/{examQuestions.length} Correct ({Math.round((examScore / examQuestions.length) * 100)}%)</h3>
-              <p className="text-slate-300 mb-4">{examPassed ? `Congratulations! You have completed the ${courseData.title} course!` : `You need ${examPassScore}/${examQuestions.length} to pass. Review the units and try again.`}</p>
+              <p className="text-slate-300 mb-4">{examPassed ? `Congratulations! You have completed ${displayTitle}!` : `You need ${examPassScore}/${examQuestions.length} to pass. Review the units and try again.`}</p>
               <div className="flex gap-3 justify-center">
                 {!examPassed && <button onClick={() => { setExamAnswers({}); setExamSubmitted(false); }} className="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-4 rounded-lg"><RotateCcw size={18} /> Retry</button>}
                 <button onClick={() => setCurrentView('list')} className="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-4 rounded-lg">Back to Course</button>
@@ -1967,8 +1970,8 @@ const ComprehensiveCourse = ({
           <div className="flex items-center gap-3">
             <BookOpen size={32} className={theme.accentTextStrong} />
             <div>
-              <h1 className="text-2xl font-bold text-white">{courseData.title}</h1>
-              <p className="text-slate-400">{courseData.subtitle}</p>
+              <h1 className="text-2xl font-bold text-white">{displayTitle}</h1>
+              <p className="text-slate-400">{academyInfo ? `${academyInfo.scope} · ${courseData.units.length} Units + Final Exam` : courseData.subtitle}</p>
             </div>
           </div>
           <button onClick={onCancel} className="text-slate-400 hover:text-white"><X size={24} /></button>
@@ -2066,14 +2069,14 @@ const ComprehensiveCourse = ({
         </div>
         <div className={`mt-6 bg-gradient-to-br ${theme.accentBgSoftAlt} rounded-xl p-6 border ${theme.accentBorderSoft}`}>
           <h2 className="text-xl font-bold text-blue-300 mb-3 flex items-center gap-2"><Scroll size={24} /> About This Course</h2>
-          <p className="text-slate-300 mb-3"><strong className="text-blue-300">{courseData.about.level}</strong> - {courseData.about.description}</p>
-          <p className="text-slate-300"><strong className="text-blue-300">Credit Equivalent:</strong> {courseData.about.credits} | <strong className="text-blue-300">Prerequisites:</strong> {courseData.about.prerequisites}</p>
+          <p className="text-slate-300 mb-3"><strong className="text-blue-300">{academyInfo?.scope || courseData.about.level}</strong> - {academyInfo?.description || courseData.about.description}</p>
+          <p className="text-slate-300"><strong className="text-blue-300">Credit:</strong> {academyInfo?.creditLabel || courseData.about.credits} | <strong className="text-blue-300">Prerequisites:</strong> {academyInfo?.prerequisites || courseData.about.prerequisites}</p>
         </div>
         {rigorProfile && (
           <div className="mt-6 bg-slate-800/50 rounded-xl p-6 border border-indigo-500/30">
             <h2 className="text-xl font-bold text-indigo-300 mb-3 flex items-center gap-2">
               <Award size={22} />
-              Associate Program Standards
+              Course Study Standards
             </h2>
             <p className="text-slate-300 text-sm mb-3">
               Quiz threshold: {quizPassPercentage}% per unit. Final exam threshold: {examPassPercentage}%.

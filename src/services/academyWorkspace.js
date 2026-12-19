@@ -1,6 +1,7 @@
 import {masteryStats as prophecyStats} from './prophecyMastery';
+import {academyCatalogEntry, ASSOCIATE_GROUPS, DIPLOMA_GROUPS} from './academyCourseInfo';
 // Academy catalog derived from the existing course routes and published curriculum.
-const entry=(route,key,name,credits=0)=>({route:route+'-course',key:key+'Progress',name,credits});
+const entry=(route,key,name,credits=0)=>academyCatalogEntry(route+'-course') || {route:route+'-course',key:key+'Progress',name,credits};
 export const LANGUAGE_CORE=[entry('greek-i','greekI','Biblical Greek I',3),entry('hebrew-i','hebrewI','Biblical Hebrew I',3)];
 export const ASSOCIATE_CORE=[
  entry('biblical-hermeneutics','biblicalHermeneutics','Biblical Hermeneutics',3),entry('biblical-exegetical-methods','biblicalExegeticalMethods','Exegetical Methods',3),
@@ -11,16 +12,17 @@ export const ASSOCIATE_CORE=[
  entry('philosophy-associate','philosophyAssociate','Biblical Philosophy',3),entry('argumentation','argumentation','Christian Argumentation',3),entry('eschatology','eschatology','Eschatology',3)];
 export const ASSOCIATE_CAPSTONE=entry('capstone','capstone','Associate Capstone',3);
 export const DIPLOMA_CORE=[entry('hermeneutics','hermeneutics','Advanced Hermeneutics'),entry('textual-criticism','textualCriticism','Textual Criticism'),entry('biblical-canon','biblicalCanon','Biblical Canon'),entry('apologetics','apologetics','Apologetics'),entry('biblical-archaeology','archaeology','Biblical Archaeology (shared course)'),entry('world-religions','worldReligions','World Religions'),entry('church-history','churchHistory','Church History'),entry('kings-of-israel','kingsOfIsrael','Kings of Israel')];
+export const DIPLOMA_ELECTIVES=[entry('why-christ','whyChrist','Why Christ? (free diploma elective)')];
 export const DIPLOMA_CAPSTONE=entry('diploma-capstone','diplomaCapstone','Diploma Capstone');
 export const ELECTIVES=[entry('greek-ii','greekII','Biblical Greek II',3),entry('hebrew-ii','hebrewII','Biblical Hebrew II',3)];
-export const ACADEMY_CATALOG=[...LANGUAGE_CORE,...ASSOCIATE_CORE,ASSOCIATE_CAPSTONE,...DIPLOMA_CORE,DIPLOMA_CAPSTONE,...ELECTIVES];
+export const ACADEMY_CATALOG=[...ASSOCIATE_GROUPS,...DIPLOMA_GROUPS].flatMap(group=>group.ids.map(academyCatalogEntry));
 export function courseRecord(course,userData={}){
  const p=userData[course.key]||{};
  const scores=Array.isArray(p.examResults)?p.examResults:[];
  const score=Number.isFinite(p.bestExamPercent)?p.bestExamPercent:scores.length?Math.max(...scores.filter(Number.isFinite)):null;
  const levels=p.completedLessons||p;
  const legacyPass=['hermeneuticsProgress','churchHistoryProgress'].includes(course.key)&&['beginner','intermediate','advanced'].every(level=>Array.isArray(levels[level])&&levels[level].includes(level+'-exam'));
- return {...course,passed:p.examCompleted===true||legacyPass,score:Number.isFinite(score)?score:null,started:Boolean(p.examCompleted||p.completedLessons?.length||p.completedQuizzes?.length||p.completedModules?.length||Object.values(levels).some(v=>Array.isArray(v)&&v.length)),unlocked:Boolean(userData.unlockables?.['course_'+course.route])};
+ return {...course,passed:p.examCompleted===true||legacyPass,score:Number.isFinite(score)?score:null,started:Boolean(p.examCompleted||p.completedLessons?.length||p.completedQuizzes?.length||p.completedModules?.length||Object.values(levels).some(v=>Array.isArray(v)&&v.length)),unlocked:course.route==='why-christ-course'||Boolean(userData.unlockables?.['course_'+course.route])};
 }
 export function academyStatus(data={}){
  const language=LANGUAGE_CORE.map(c=>courseRecord(c,data));
@@ -29,7 +31,7 @@ export function academyStatus(data={}){
  const diploma=DIPLOMA_CORE.map(c=>courseRecord(c,data));
  const dipCap=courseRecord(DIPLOMA_CAPSTONE,data);
  const associateCoursework=language.some(c=>c.passed)&&associate.every(c=>c.passed)&&cap.passed;
- const diplomaCoursework=associateCoursework&&diploma.every(c=>c.passed)&&dipCap.passed;
+ const diplomaCoursework=diploma.every(c=>c.passed)&&dipCap.passed;
  const coreCredits=associate.filter(c=>c.passed).reduce((n,c)=>n+c.credits,0)+(language.some(c=>c.passed)?3:0)+(cap.passed?3:0);
  const scored=[...language,...associate,cap,...diploma.filter(c=>c.key!=='archaeologyProgress'),dipCap,...ELECTIVES.map(c=>courseRecord(c,data))].filter(c=>c.score!==null);
  return {language,associate,cap,diploma,dipCap,associateCoursework,diplomaCoursework,coreCredits,requiredCredits:ASSOCIATE_CORE.length*3+6,average:scored.length?Math.round(scored.reduce((n,c)=>n+c.score,0)/scored.length):null,scoredCount:scored.length};
@@ -40,8 +42,8 @@ export function admissionBlock(route,data={}){
  if(route==='hebrew-ii-course'&&!courseRecord(LANGUAGE_CORE[1],data).passed)return 'Pass Biblical Hebrew I first.';
  const s=academyStatus(data);
  if(route==='capstone-course'&&(!s.language.some(c=>c.passed)||!s.associate.every(c=>c.passed)))return 'Complete the required Associate courses and one language before the capstone.';
- if(route==='diploma-capstone-course'&&(!s.associateCoursework||!s.diploma.every(c=>c.passed)))return 'Complete Associate and Diploma coursework first.';
- if(DIPLOMA_CORE.some(c=>c.route===route)&&!s.associateCoursework)return 'Complete the Associate coursework before entering Diploma-level study.';
+ if(route==='diploma-capstone-course'&&!s.diploma.every(c=>c.passed))return 'Pass the eight required Advanced Biblical Studies Diploma courses before the capstone.';
+ // Diploma enrollment is independent of the Associate track.
  return null;
 }
 export const KNOWLEDGE_LINKS=[

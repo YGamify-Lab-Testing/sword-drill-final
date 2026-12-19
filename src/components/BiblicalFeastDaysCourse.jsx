@@ -1,3 +1,4 @@
+import {getAcademyCourse} from '../services/academyCourseInfo';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   BookOpen, ChevronRight, CheckCircle, ArrowLeft, Book, Scroll, Trophy, Award, RotateCcw, X, Calendar
@@ -9,6 +10,8 @@ import {
   FINAL_EXAM_TOTAL_QUESTIONS,
   buildFinalExamFromUnitsAndFinal
 } from '../services/finalExamBuilder';
+
+const academyInfo = getAcademyCourse('feast-days-course');
 
 const UNITS = [
   {
@@ -589,8 +592,8 @@ const BiblicalFeastDaysCourse = ({ onComplete, onCancel, userId, userData, setUs
           <div className="flex items-center gap-3">
             <Calendar size={32} className="text-purple-400" />
             <div>
-              <h1 className="text-2xl font-bold text-white">Biblical Feast Days</h1>
-              <p className="text-slate-400">Associate-Level Course | 10 Units + Final Exam</p>
+              <h1 className="text-2xl font-bold text-white">{academyInfo.title}</h1>
+              <p className="text-slate-400">{academyInfo.scope} · {UNITS.length} Units + Final Exam</p>
             </div>
           </div>
           <button onClick={onCancel} className="text-slate-400 hover:text-white"><X size={24} /></button>
@@ -643,8 +646,8 @@ const BiblicalFeastDaysCourse = ({ onComplete, onCancel, userId, userData, setUs
         </div>
         <div className="mt-6 bg-gradient-to-br from-purple-900/30 to-indigo-900/30 rounded-xl p-6 border border-purple-500/30">
           <h2 className="text-xl font-bold text-purple-300 mb-3 flex items-center gap-2"><Scroll size={24} /> About This Course</h2>
-          <p className="text-slate-300 mb-3"><strong className="text-purple-300">Associate-Level Course</strong> — A comprehensive study of the biblical feast days commanded in Leviticus 23, covering the weekly Sabbath, the three Spring Feasts (Passover, Unleavened Bread, Firstfruits), Pentecost, and the three Fall Feasts (Trumpets, Day of Atonement, Tabernacles), plus the Sabbatical Year and Jubilee. Examines agricultural, historical, and prophetic dimensions with attention to Second Temple observance and New Testament fulfillment in Christ.</p>
-          <p className="text-slate-300"><strong className="text-purple-300">Credit Equivalent:</strong> 6 credits | <strong className="text-purple-300">Prerequisites:</strong> Basic biblical knowledge recommended</p>
+          <p className="text-slate-300 mb-3"><strong className="text-purple-300">{academyInfo.scope}</strong> — {academyInfo.description}</p>
+          <p className="text-slate-300"><strong className="text-purple-300">Credit:</strong> {academyInfo.creditLabel} | <strong className="text-purple-300">Prerequisites:</strong> {academyInfo.prerequisites}</p>
         </div>
       </div>
     </div>

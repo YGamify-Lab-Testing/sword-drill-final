@@ -8,7 +8,8 @@ test('credits and prerequisites derive from real exam records, not purchase stat
  expect(s.average).toBe(90);
  expect(admissionBlock('greek-ii-course',d)).toBeNull();
  expect(admissionBlock('hebrew-ii-course',d)).not.toBeNull();
- expect(admissionBlock('world-religions-course',{})).not.toBeNull();
+ expect(admissionBlock('world-religions-course',{})).toBeNull();
+ expect(admissionBlock('why-christ-course',{})).toBeNull();
  expect(admissionBlock('world-religions-course',{unlockables:{'course_world-religions-course':true}})).toBeNull();
 });
 test('both languages do not double required credits, diploma has separate capstone',()=>{
@@ -16,6 +17,9 @@ test('both languages do not double required credits, diploma has separate capsto
  expect(academyStatus(d).coreCredits).toBe(academyStatus(d).requiredCredits);
  expect(academyStatus(d).diplomaCoursework).toBe(false);
  expect(academyStatus({...d,...passed([DIPLOMA_CAPSTONE])}).diplomaCoursework).toBe(true);
+ const onlyDiploma=passed([...DIPLOMA_CORE,DIPLOMA_CAPSTONE]);
+ expect(academyStatus(onlyDiploma).associateCoursework).toBe(false);
+ expect(academyStatus(onlyDiploma).diplomaCoursework).toBe(true);
 });
 test('recommendations prioritize due review, graph links resolve',()=>{
  const verse={book:'John',chapter:1,verse:1,translation:'ESV'};

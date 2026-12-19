@@ -189,8 +189,8 @@ const diplomaCapstoneCourse = {
   about: {
     level: 'Diploma-Level Course',
     description: 'An advanced capstone emphasizing rigorous research design, evidence evaluation, and formal defense without denominational bias.',
-    credits: '4 credits',
-    prerequisites: 'Completion of diploma track requirements'
+    credits: 'Advanced independent study (capstone)',
+    prerequisites: 'Pass the eight required Diploma courses; no Associate requirement.'
   }
 };
 

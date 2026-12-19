@@ -1,3 +1,4 @@
+import {getAcademyCourse} from '../services/academyCourseInfo';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen, ChevronRight, Lock, CheckCircle, Star, Trophy,
@@ -7,6 +8,8 @@ import quizData from '../data/hermeneutics_course/quiz_content.json';
 import lessonContent from '../data/hermeneutics_course/lesson_content.json';
 import HermeneuticsQuiz from './HermeneuticsQuiz';
 import { updateUserProgress } from '../services/dbService';
+
+const academyInfo = getAcademyCourse('hermeneutics-course');
 
 const HERMENEUTICS_PROGRESS_KEY = 'hermeneuticsProgress';
 
@@ -486,11 +489,12 @@ const HermeneuticsCourse = ({ onComplete, onCancel, userId, userData, setUserDat
         <div className="text-center mb-8">
           <div className="flex justify-center items-center gap-3 mb-4">
             <Lightbulb className="text-teal-400 flex-shrink-0" size={64} />
-            <h1 className="text-5xl font-bold text-teal-400">Hermeneutics</h1>
+            <h1 className="text-5xl font-bold text-teal-400">{academyInfo.title}</h1>
           </div>
-          <h2 className="text-3xl font-bold text-white mb-2">Biblical Interpretation Complete Course</h2>
+          <h2 className="text-3xl font-bold text-white mb-2">{academyInfo.scope} · {academyInfo.format}</h2>
           <p className="text-cyan-200 text-lg">
-            Master the art and science of interpreting Scripture
+            {academyInfo.description}
+            <span className="block mt-1 text-sm">{academyInfo.prerequisites}</span>
           </p>
         </div>
 
