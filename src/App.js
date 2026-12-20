@@ -1,7 +1,7 @@
 import { startLanguageProfileSync } from './services/languageProfile';
 import { signUp, signIn, signInWithGoogle, signOut, onAuthChange, resetPassword } from './services/authService';
 import { getUserData, addQuizResult, saveBonusQuizCompletion, saveStudyPlanEntry, updateUserProgress, purchaseUnlockable, recordVerseOfDayRead, saveGeoExpedition, recordAppActivity } from './services/dbService';
-import { knownProgressLevel, mergeQuizSettlement, progressInteger } from './services/quizSettlement';
+import { knownProgressLevel, mergeQuizSettlement, progressInteger, progressBalance } from './services/quizSettlement';
 import { simplifyText, TRANSLATION_STYLES, getComparisonLabel, isSimplificationRecommended } from './services/simplifiedMode';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import confetti from 'canvas-confetti';
@@ -2421,7 +2421,7 @@ const hydrateAccountProgress = useCallback(async (user) => {
         // Always use the merged streak (highest value)
         mergedProgress.currentStreak = mergedStreak;
         mergedProgress.uid = user.uid;
-        mergedProgress.totalPoints = progressInteger(result.progress.totalPoints); // Firebase is authoritative.
+        mergedProgress.totalPoints = progressBalance(result.progress.totalPoints); // Firebase is authoritative.
         mergedProgress.quizzesCompleted = progressInteger(result.progress.quizzesCompleted);
         mergedProgress.versesMemorized = progressInteger(result.progress.versesMemorized, calculateMasteredVerses(verseProgressData));
         mergedProgress.quizSettledBalance = mergedProgress.totalPoints;
@@ -2512,10 +2512,10 @@ const completeBonusQuiz = async (type, points, correct, { reference = 'N/A', tra
     }
   }
   const streak = trackStreak ? updateStreakData(correct, type, reference, points) : null;
-  const totalPoints = Math.max(0, progressInteger(userData.totalPoints) + points);
+  const totalPoints = Math.max(0, progressBalance(userData.totalPoints) + points);
   setUserData(prev => ({
     ...prev,
-    totalPoints: Math.max(0, progressInteger(prev.totalPoints) + points),
+    totalPoints: Math.max(0, progressBalance(prev.totalPoints) + points),
     quizzesCompleted: progressInteger(prev.quizzesCompleted) + 1,
     currentStreak: streak ?? prev.currentStreak,
     ...((type === 'verse-detective' || type === 'personal-verse-detective') ? {
@@ -12030,7 +12030,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               <div className="flex gap-3">
                 {!userData.studyPlanProgress?.[selectedPlan.id]?.completed && (
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       const updatedProgress = {
                         ...userData.studyPlanProgress,
                         [selectedPlan.id]: {
@@ -12039,14 +12039,20 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                         }
                       };
 
+                      const uid = currentUser?.uid;
+                      if (uid) {
+                        const epoch = progressSessionRef.current.accountEpoch;
+                        const saved = await saveStudyPlanEntry(uid, String(selectedPlan.id), updatedProgress[selectedPlan.id]);
+                        if (progressSessionRef.current.uid !== uid || progressSessionRef.current.accountEpoch !== epoch) return;
+                        if (!saved.success) {
+                          showToast('The study plan change could not be saved.', 'error');
+                          return;
+                        }
+                      }
                       setUserData(prev => ({
                         ...prev,
-                        studyPlanProgress: updatedProgress
+                        studyPlanProgress: { ...prev.studyPlanProgress, [selectedPlan.id]: updatedProgress[selectedPlan.id] }
                       }));
-
-                      if (currentUser?.uid) {
-                        saveStudyPlanEntry(currentUser.uid, selectedPlan.id, updatedProgress[selectedPlan.id]);
-                      }
 
                       showToast(' Bible study plan marked as complete!', 'success');
                     }}
@@ -12058,7 +12064,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                 )}
                 {userData.studyPlanProgress?.[selectedPlan.id]?.completed && (
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       const updatedProgress = {
                         ...userData.studyPlanProgress,
                         [selectedPlan.id]: {
@@ -12067,14 +12073,20 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                         }
                       };
 
+                      const uid = currentUser?.uid;
+                      if (uid) {
+                        const epoch = progressSessionRef.current.accountEpoch;
+                        const saved = await saveStudyPlanEntry(uid, String(selectedPlan.id), updatedProgress[selectedPlan.id]);
+                        if (progressSessionRef.current.uid !== uid || progressSessionRef.current.accountEpoch !== epoch) return;
+                        if (!saved.success) {
+                          showToast('The study plan change could not be saved.', 'error');
+                          return;
+                        }
+                      }
                       setUserData(prev => ({
                         ...prev,
-                        studyPlanProgress: updatedProgress
+                        studyPlanProgress: { ...prev.studyPlanProgress, [selectedPlan.id]: updatedProgress[selectedPlan.id] }
                       }));
-
-                      if (currentUser?.uid) {
-                        saveStudyPlanEntry(currentUser.uid, selectedPlan.id, updatedProgress[selectedPlan.id]);
-                      }
                     }}
                     className="flex-1 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white font-bold py-3 px-6 rounded-lg transition-all flex items-center justify-center gap-2"
                   >

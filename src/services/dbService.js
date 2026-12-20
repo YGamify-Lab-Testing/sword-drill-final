@@ -11,7 +11,7 @@ import {
 import { checkForNewAchievements } from '../core/core/achievements/index.js';
 import { checkLevelProgression } from '../core/core/levels/index.js';
 import {
-  progressInteger, knownProgressLevel, submissionTime, normalizedValidationHistory,
+  progressInteger, progressBalance, knownProgressLevel, submissionTime, normalizedValidationHistory,
   quizSettlementTotals, recordVerseAttempt, countMasteredQuizVerses, isMasteredQuizVerse, unionQuizAwards
 } from './quizSettlement';
 
@@ -77,13 +77,15 @@ const addAttemptToStreak = (streakData, event) => {
   });
 };
 
+const STANDARD_QUIZZES = new Set(['fill-blank', 'multiple-choice', 'reference-recall', 'verse-scramble']);
+
 export const addQuizResult = async (userId, quizData) => {
   try {
     const reference = typeof quizData.verseReference === 'string' ? quizData.verseReference.trim() : '';
     const type = typeof quizData.type === 'string' ? quizData.type.trim() : '';
     const timestamp = submissionTime(quizData.timestamp);
-    if (!userId || !reference || !type || !timestamp || typeof quizData.correct !== 'boolean' ||
-        !Number.isSafeInteger(quizData.points) || type.startsWith('study-plan-')) {
+    if (!userId || !reference || !STANDARD_QUIZZES.has(type) || !timestamp || typeof quizData.correct !== 'boolean' ||
+        !Number.isSafeInteger(quizData.points)) {
       return { success: false, error: 'Invalid quiz submission.' };
     }
     const candidate = { type, reference, timestamp };
@@ -201,7 +203,7 @@ export const saveBonusQuizCompletion = async (userId, { attemptId, type, referen
         success: true,
         duplicate: true,
         validatedData: {
-          totalPoints: progressInteger(current.totalPoints), quizzesCompleted: progressInteger(current.quizzesCompleted),
+          totalPoints: progressBalance(current.totalPoints), quizzesCompleted: progressInteger(current.quizzesCompleted),
           quizSettlementRevision: progressInteger(current.quizSettlementRevision), streakData: current.streakData || {},
           currentStreak: progressInteger(current.currentStreak), longestStreak: progressInteger(current.longestStreak),
           currentLevel: current.currentLevel, pointsAwarded: existing.points
@@ -227,7 +229,7 @@ export const saveBonusQuizCompletion = async (userId, { attemptId, type, referen
           // Keep the existing daily cap in the settlement when two devices finish together.
           if (progressInteger(counts[day]) >= 3 && points > 0) {
             event.points = 0;
-            updates.totalPoints = progressInteger(current.totalPoints);
+            updates.totalPoints = progressBalance(current.totalPoints);
             updates.bonusQuizReceipts[updates.bonusQuizReceipts.length - 1].points = 0;
             updates.streakData = addAttemptToStreak(current.streakData, event);
           }

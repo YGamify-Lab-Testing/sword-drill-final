@@ -1,4 +1,4 @@
-import { addQuizResult, purchaseUnlockable, saveBonusQuizCompletion, saveStudyPlanEntry } from './dbService';
+import { getUserData, addQuizResult, purchaseUnlockable, saveBonusQuizCompletion, saveStudyPlanEntry } from './dbService';
 import { mergeQuizSettlement } from './quizSettlement';
 
 const mockState = { record: null, writes: 0, nextBeforeCommit: null, queue: Promise.resolve() };
@@ -16,7 +16,8 @@ jest.mock('firebase/firestore', () => {
   return {
     doc: (_db, collection, id) => ({ collection, id }),
     FieldPath: class FieldPath { constructor(...segments) { this.segments = segments; } },
-    getDoc: async () => ({ data: () => mockState.record }),
+    getDoc: async () => ({ data: () => ({ name: 'Test user', totalPoints: 10 }) }),
+    getDocFromServer: async () => ({ data: () => mockState.record }),
     arrayUnion: item => ({ kind: 'arrayUnion', item }),
     serverTimestamp: () => ({ kind: 'serverTimestamp' }),
     updateDoc: async (_ref, path, value) => {
@@ -176,4 +177,23 @@ test('a late UI response cannot revert a newer settlement or an intervening wall
   expect(afterSecond).toMatchObject({ totalPoints: 4270, currentLevel: 'Advanced' });
   const afterSpend = mergeQuizSettlement({ ...initial, totalPoints: 3250 }, first, 4250);
   expect(afterSpend).toMatchObject({ totalPoints: 3250, currentLevel: 'Advanced', quizzesCompleted: 84 });
+});
+
+
+test('initial account progress uses the fresh server wallet, not a cache or the historical sum', async () => {
+  const result = await getUserData(uid);
+  expect(result.user.totalPoints).toBe(10); // Deliberately older synthetic data.
+  expect(result.progress.totalPoints).toBe(4250);
+  expect(result.progress.quizzesCompleted).toBe(83);
+});
+
+test('retains a fractional spendable value and refuses to replace malformed stored totals', async () => {
+  mockState.record.totalPoints = 4250.5;
+  const valid = await addQuizResult(uid, quiz());
+  expect(valid.validatedData.totalPoints).toBe(4260.5);
+  mockState.record = { ...mockState.record, quizHistory: [], totalPoints: 'requires-recovery' };
+  const corrupt = await addQuizResult(uid, quiz());
+  expect(corrupt.success).toBe(false);
+  expect(mockState.record.totalPoints).toBe('requires-recovery');
+  expect(mockState.writes).toBe(1);
 });

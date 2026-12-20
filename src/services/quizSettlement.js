@@ -6,6 +6,12 @@ export const progressInteger = (value, fallback = 0) => {
   return Number.isSafeInteger(number) && number >= 0 ? number : fallback;
 };
 
+export const progressBalance = (value, fallback = 0) => {
+  if (value == null || (typeof value !== 'number' && typeof value !== 'string') || (typeof value === 'string' && !value.trim())) return fallback;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 && amount <= Number.MAX_SAFE_INTEGER ? amount : fallback;
+};
+
 export const knownProgressLevel = (stored, alternate = 'Beginner') => {
   if (!stored) return LEVELS.includes(alternate) ? alternate : 'Beginner';
   if (!LEVELS.includes(stored)) return stored; // Do not replace an existing unknown/legacy rank.
@@ -27,11 +33,17 @@ export const normalizedValidationHistory = (history) => history.flatMap(event =>
   return [{ ...event, timestamp, reference: event.reference || event.verseReference }];
 });
 
-export const quizSettlementTotals = (previous, validatedDelta) => ({
-  totalPoints: Math.max(0, progressInteger(previous.totalPoints) + validatedDelta),
-  quizzesCompleted: progressInteger(previous.quizzesCompleted) + 1,
-  quizSettlementRevision: progressInteger(previous.quizSettlementRevision) + 1
-});
+export const quizSettlementTotals = (previous, validatedDelta) => {
+  const totalPoints = Math.max(0, progressBalance(previous.totalPoints, previous.totalPoints == null ? 0 : NaN) + validatedDelta);
+  const quizzesCompleted = progressInteger(previous.quizzesCompleted, previous.quizzesCompleted == null ? 0 : NaN) + 1;
+  const quizSettlementRevision = progressInteger(previous.quizSettlementRevision, previous.quizSettlementRevision == null ? 0 : NaN) + 1;
+  // Refuse to overwrite an explicit balance/count if the stored value is malformed.
+  if (!Number.isFinite(totalPoints) || totalPoints > Number.MAX_SAFE_INTEGER ||
+      !Number.isSafeInteger(quizzesCompleted) || !Number.isSafeInteger(quizSettlementRevision)) {
+    throw new Error('Stored quiz progress could not be safely updated.');
+  }
+  return { totalPoints, quizzesCompleted, quizSettlementRevision };
+};
 
 export const recordVerseAttempt = (previous, type, correct, timestamp) => {
   const correctCount = progressInteger(previous?.correctCount) + (correct ? 1 : 0);
