@@ -1685,11 +1685,14 @@ const SwordDrillApp = () => {
   const [currentView, setCurrentView] = useState('home');
   const pullStart = useRef(null);
   const headerRef = useRef(null);
+  const menuTouchRef = useRef(null);
+  const lastMenuTouchAt = useRef(-Infinity);
+  const mainScrollTop = () => document.getElementById('root')?.scrollTop || window.scrollY || 0;
   const [pullDistance, setPullDistance] = useState(0);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const onPullStart = (e) => {
     pullStart.current = null;
-    if (currentView !== 'home' || showMenu || pullRefreshing || e.touches.length !== 1 || window.scrollY > 1 || e.target.closest('button,input,textarea,select,[role="dialog"],[data-no-pull-refresh]')) return;
+    if (currentView !== 'home' || showMenu || pullRefreshing || e.touches.length !== 1 || mainScrollTop() > 1 || e.target.closest?.('button,input,textarea,select,[role="dialog"],[data-no-pull-refresh]')) return;
     pullStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, distance: 0 };
   };
   const onPullMove = (e) => {
@@ -1698,7 +1701,7 @@ const SwordDrillApp = () => {
     if (e.touches.length !== 1) { pullStart.current = null; setPullDistance(0); return; }
     const dy = e.touches[0].clientY - start.y;
     const dx = e.touches[0].clientX - start.x;
-    if (window.scrollY > 1 || Math.abs(dx) > Math.max(20, dy)) {
+    if (mainScrollTop() > 1 || Math.abs(dx) > Math.max(20, dy)) {
       pullStart.current = null; setPullDistance(0); return;
     }
     start.distance = Math.max(0, Math.min(110, dy * 0.55));
@@ -1715,6 +1718,32 @@ const SwordDrillApp = () => {
   };
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const toggleMainMenu = () => {
+    pullStart.current = null;
+    setPullDistance(0);
+    setShowMenu(open => !open);
+  };
+  // A direct, stationary touch release is the fallback for Safari/PWA launches
+  // where the synthetic click can be lost. Do not toggle twice if click follows.
+  const onMenuPointerDown = (event) => {
+    if (event.pointerType !== 'touch' || !event.isPrimary) return;
+    pullStart.current = null;
+    menuTouchRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+  const onMenuPointerUp = (event) => {
+    const start = menuTouchRef.current;
+    menuTouchRef.current = null;
+    if (event.pointerType !== 'touch' || !start || start.id !== event.pointerId ||
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12) return;
+    lastMenuTouchAt.current = performance.now();
+    toggleMainMenu();
+  };
+  const onMenuClick = (event) => {
+    // Keep keyboard activation (detail === 0) and ordinary mouse clicks.
+    if (event.detail !== 0 && event.nativeEvent.pointerType !== 'mouse' &&
+        performance.now() - lastMenuTouchAt.current < 700) return;
+    toggleMainMenu();
+  };
   const [showWalkthrough, setShowWalkthrough] = useState(false);
   const [isMandatoryWalkthrough, setIsMandatoryWalkthrough] = useState(false);
   const [showCoursesDropdown, setShowCoursesDropdown] = useState(false);
@@ -9599,6 +9628,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         data-no-pull-refresh="true"
         className="bg-slate-900 border-b border-amber-500/30 fixed top-0 left-0 right-0 z-[10001] shadow-lg"
         style={{
+          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 10001,
+          pointerEvents: 'auto',
           paddingTop: 'calc(max(env(safe-area-inset-top, 0px), var(--safe-top-fallback, 0px)) + 8px)',
           paddingBottom: '8px',
           paddingLeft: 'max(env(safe-area-inset-left, 0px), 16px)',
@@ -9618,10 +9649,12 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
           </div>
           <button
             type="button"
-            onClick={(e) => { e.stopPropagation(); pullStart.current = null; setPullDistance(0); setShowMenu(open => !open); }}
-            onTouchStart={(e) => { e.stopPropagation(); pullStart.current = null; }}
-            onTouchEnd={(e) => e.stopPropagation()}
-            style={{ touchAction: 'manipulation', pointerEvents: 'auto' }}
+            data-no-pull-refresh="true"
+            onClick={onMenuClick}
+            onPointerDown={onMenuPointerDown}
+            onPointerUp={onMenuPointerUp}
+            onPointerCancel={() => { menuTouchRef.current = null; }}
+            style={{ touchAction: 'manipulation', pointerEvents: 'auto', minWidth: 48, minHeight: 48 }}
             className="relative z-10 text-amber-400 hover:text-amber-300 active:text-amber-200 transition-colors rounded-full p-2 sm:p-3 min-w-[48px] min-h-[48px] flex items-center justify-center cursor-pointer"
             aria-expanded={showMenu}
             aria-controls="sword-drill-navigation"
@@ -9634,14 +9667,16 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       </div>
 
       {showMenu && (
-        <div data-no-pull-refresh="true" className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[10000]" onClick={() => setShowMenu(false)}>
+        <div data-no-pull-refresh="true" className="fixed inset-0 bg-black/70 z-[10000]" style={{ position: 'fixed', inset: 0, zIndex: 10000 }} onClick={(event) => { if (event.target === event.currentTarget) setShowMenu(false); }}>
           <div
             id="sword-drill-navigation" role="navigation" aria-label="Main menu"
-            className="absolute right-0 top-0 h-full w-80 max-w-[100vw] bg-slate-800 border-l border-slate-700 p-6 overflow-y-auto shadow-2xl animate-slide-in-right"
+            className="absolute right-0 top-0 h-full w-80 max-w-[100vw] bg-slate-800 border-l border-slate-700 p-6 overflow-y-auto shadow-2xl"
             style={{
               scrollbarWidth: 'thin',
               scrollbarColor: '#2d2d2d #0a0a0a',
-              paddingTop: 'calc(4rem + env(safe-area-inset-top, 0px))',
+              position: 'absolute', top: 0, right: 0, bottom: 0, overflowY: 'auto',
+              overscrollBehaviorY: 'contain',
+              paddingTop: 'calc(4.5rem + max(env(safe-area-inset-top, 0px), var(--safe-top-fallback, 0px)))',
               paddingRight: 'calc(1.5rem + env(safe-area-inset-right, 0px))',
               paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))'
             }}
