@@ -1,6 +1,7 @@
 import { startLanguageProfileSync } from './services/languageProfile';
 import { signUp, signIn, signInWithGoogle, signOut, onAuthChange, resetPassword } from './services/authService';
-import { getUserData, addQuizResult, updateUserProgress, purchaseUnlockable, recordVerseOfDayRead, saveGeoExpedition, recordAppActivity } from './services/dbService';
+import { getUserData, addQuizResult, saveBonusQuizCompletion, saveStudyPlanEntry, updateUserProgress, purchaseUnlockable, recordVerseOfDayRead, saveGeoExpedition, recordAppActivity } from './services/dbService';
+import { knownProgressLevel, mergeQuizSettlement, progressInteger } from './services/quizSettlement';
 import { simplifyText, TRANSLATION_STYLES, getComparisonLabel, isSimplificationRecommended } from './services/simplifiedMode';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import confetti from 'canvas-confetti';
@@ -796,7 +797,7 @@ const PROGRESS_STORAGE_KEY = 'swordDrillProgress';
 const LAST_TRANSLATION_KEY = 'lastSelectedTranslation';
 const ONBOARDING_TUTORIAL_COMPLETED_KEY = 'sd_onboarding_tutorial_completed_v1';
 
-const saveProgressToLocalStorage = (progress) => {
+const saveProgressToLocalStorage = (progress, uid) => {
   try {
     // Normalize timestamps before saving
     const payload = {
@@ -808,6 +809,7 @@ const saveProgressToLocalStorage = (progress) => {
     };
     // Remove large/transient fields that don't belong in localStorage
     delete payload.quizHistory;
+    delete payload.quizSettledBalance;
     // Personal Bank uses a separate account-scoped cache and cloud queue.
     delete payload.personalMemoryVerses;
     delete payload.personalVerseGroups;
@@ -820,17 +822,20 @@ const saveProgressToLocalStorage = (progress) => {
     delete payload.personalProphecyProgress;
     delete payload.personalKnowledgeProgress;
 
-    localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(payload));
+    localStorage.setItem(uid ? PROGRESS_STORAGE_KEY + ':' + uid : PROGRESS_STORAGE_KEY, JSON.stringify(payload));
   } catch (error) {
     console.error('[LocalStorage] Failed to save progress', error);
   }
 };
 
-const loadProgressFromLocalStorage = () => {
+const loadProgressFromLocalStorage = (uid = null) => {
   try {
-    const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw);
+    const legacy = JSON.parse(localStorage.getItem(PROGRESS_STORAGE_KEY) || 'null');
+    if (!uid) return legacy?.uid ? null : legacy;
+    const scoped = localStorage.getItem(PROGRESS_STORAGE_KEY + ':' + uid);
+    if (scoped) return JSON.parse(scoped);
+    // The old key could contain another account's progress. Only reuse it if it explicitly identifies this account.
+    return legacy?.uid === uid ? legacy : null;
   } catch (error) {
     console.error('[LocalStorage] Failed to parse saved progress', error);
     return null;
@@ -1114,7 +1119,8 @@ const mergeProgressRecords = (localProgress = {}, remoteProgress = {}, localStre
     personalMemoryVerses: localProgress.personalMemoryVerses ?? remoteProgress.personalMemoryVerses ?? [],
     personalVerseGroups: localProgress.personalVerseGroups ?? remoteProgress.personalVerseGroups ?? [],
     personalVerseReviews: localProgress.personalVerseReviews ?? remoteProgress.personalVerseReviews ?? {},
-    currentLevel: remoteProgress.currentLevel || localProgress.currentLevel || 'Beginner',
+    currentLevel: knownProgressLevel(remoteProgress.currentLevel, localProgress.currentLevel),
+    quizSettlementRevision: progressInteger(remoteProgress.quizSettlementRevision),
     lastCourseLocation,
     unlockables,
     spiritualGiftsResults,
@@ -1726,6 +1732,11 @@ const SwordDrillApp = () => {
   });
   const [verseDetectiveData, setVerseDetectiveData] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
+  const [progressOwner, setProgressOwner] = useState(undefined);
+  const progressSessionRef = useRef({ uid: null, read: 0, settlement: 0, accountEpoch: 0 });
+  const quizSubmitLockRef = useRef(false);
+  const visibleQuizResponseRef = useRef(0);
+  const bonusSaveRef = useRef(new Set());
   const languageProfileUid = currentUser?.uid;
   useEffect(() => startLanguageProfileSync(languageProfileUid), [languageProfileUid]);
   const [email, setEmail] = useState('');
@@ -2322,22 +2333,20 @@ const SwordDrillApp = () => {
     };
   }, []);
 
-useEffect(() => {
-  // Disable browser scroll restoration to prevent auto-scrolling to middle
-  if ('scrollRestoration' in window.history) {
-    window.history.scrollRestoration = 'manual';
-  }
-
-  const verse = getDailyVerse(new Date());
-  setVerseOfDay(verse);
-  syncVerseOfDayReadState();
-
-  // Firebase auth listener
-  const unsubscribe = onAuthChange(async (user) => {
-    if (user) {
-      setCurrentUser(user);
+const hydrateAccountProgress = useCallback(async (user) => {
+    const session = progressSessionRef.current;
+    if (session.uid !== user.uid) {
+      session.uid = user.uid;
+      session.accountEpoch += 1;
+      setProgressOwner(undefined);
+      setIsLoggedIn(false);
+    }
+    const read = ++session.read;
+    const settlementAtRead = session.settlement;
+    setCurrentUser(user);
       console.log('[App.js] Loading user data from Firebase for user:', user.uid);
       const result = await getUserData(user.uid);
+      if (session.uid !== user.uid || session.read !== read || session.settlement !== settlementAtRead) return;
       console.log('[App.js] getUserData result:', result);
     if (result.success && result.user && result.progress) {
       console.log('[App.js] Achievements from Firebase:', result.progress.achievements);
@@ -2349,6 +2358,8 @@ useEffect(() => {
 
       const verseProgressData = result.progress.verseProgress || {};
         const loadedUserData = {
+          uid: user.uid,
+          quizSettlementRevision: progressInteger(result.progress.quizSettlementRevision),
           name: result.progress.name || result.user.name || 'User',
           versesMemorized: calculateMasteredVerses(verseProgressData),
           quizzesCompleted: result.progress.quizzesCompleted || 0,
@@ -2398,7 +2409,7 @@ useEffect(() => {
           usernameChangeCount: result.progress.usernameChangeCount || 0,
           lastActivityDate: latestActivityAt(result.progress) || Date.now()
         };
-        const localSavedProgress = loadProgressFromLocalStorage() || {};
+        const localSavedProgress = loadProgressFromLocalStorage(user.uid) || {};
         const mergedProgress = mergeProgressRecords(localSavedProgress, loadedUserData, localStreak);
 
         // CRITICAL FIX: Use HIGHEST streak across all devices
@@ -2409,15 +2420,21 @@ useEffect(() => {
 
         // Always use the merged streak (highest value)
         mergedProgress.currentStreak = mergedStreak;
-        mergedProgress.totalPoints = result.progress.totalPoints || 0; // Firebase is authoritative
+        mergedProgress.uid = user.uid;
+        mergedProgress.totalPoints = progressInteger(result.progress.totalPoints); // Firebase is authoritative.
+        mergedProgress.quizzesCompleted = progressInteger(result.progress.quizzesCompleted);
+        mergedProgress.versesMemorized = progressInteger(result.progress.versesMemorized, calculateMasteredVerses(verseProgressData));
+        mergedProgress.quizSettledBalance = mergedProgress.totalPoints;
 
         // Rebuild streakData from Firebase + quizHistory + existing localStorage and persist
-        const existingStreak = normalizeStreakData(JSON.parse(localStorage.getItem('streakData') || '{}'));
+        const cachedDays = JSON.parse(localStorage.getItem('sd:streakData:' + user.uid) || '{}');
+        const existingStreak = normalizeStreakData(cachedDays);
         const firebaseStreakData = normalizeStreakData(result.progress.streakData || {});
         const quizHistory = mergedProgress.quizHistory || [];
         // Merge Firebase streakData with local, preferring Firebase data for conflicts
         const rebuilt = mergeStreakData(existingStreak, firebaseStreakData, streakFromHistory(quizHistory));
         localStorage.setItem('streakData', JSON.stringify(rebuilt));
+        localStorage.setItem('sd:streakData:' + user.uid, JSON.stringify(rebuilt));
 
         // IMPORTANT: Recalculate streak AFTER merging streakData
         // The merged data might have more days marked than either source alone
@@ -2446,16 +2463,100 @@ useEffect(() => {
         }
 
         setUserData(mergedProgress);
+        setProgressOwner(user.uid);
         setIsLoggedIn(true);
       }
+}, []);
+
+const settleQuizInView = (uid, accountEpoch, submittedBalance, saved) => {
+  const session = progressSessionRef.current;
+  if (session.uid !== uid || session.accountEpoch !== accountEpoch || !saved?.success || !saved.validatedData) return false;
+  const settled = saved.validatedData;
+  session.settlement += 1;
+  const mergedDays = mergeStreakData(readStreakData(), settled.streakData);
+  localStorage.setItem('streakData', JSON.stringify(mergedDays));
+  localStorage.setItem('sd:streakData:' + uid, JSON.stringify(mergedDays));
+  setUserData(prev => {
+    if (prev.uid !== uid) return prev;
+    const updated = mergeQuizSettlement(prev, settled, submittedBalance);
+    if (updated === prev) return prev;
+    return {
+      ...updated,
+      currentStreak: countStreak(mergedDays),
+      ...(settled.event ? { quizHistory: [...(prev.quizHistory || []), settled.event] } : {}),
+      ...(settled.verseDetectiveCompleted != null ? { verseDetectiveCompleted: settled.verseDetectiveCompleted } : {}),
+      ...(settled.verseDetectiveCorrect != null ? { verseDetectiveCorrect: settled.verseDetectiveCorrect } : {}),
+      ...(settled.personalVerseDetectiveCompletions ? { personalVerseDetectiveCompletions: settled.personalVerseDetectiveCompletions } : {})
+    };
+  });
+  return true;
+};
+
+const completeBonusQuiz = async (type, points, correct, { reference = 'N/A', trackStreak = true } = {}) => {
+  const uid = currentUser?.uid;
+  if (uid) {
+    if (progressOwner !== uid || bonusSaveRef.current.has(type)) return null;
+    const accountEpoch = progressSessionRef.current.accountEpoch;
+    bonusSaveRef.current.add(type);
+    const attemptId = typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2));
+    try {
+      const saved = await saveBonusQuizCompletion(uid, { attemptId, type, points, correct, reference, trackStreak });
+      if (!settleQuizInView(uid, accountEpoch, userData.totalPoints, saved)) {
+        if (progressSessionRef.current.uid === uid) showToast('The quiz finished, but its reward could not be saved.', 'error');
+        return null;
+      }
+      return saved.validatedData;
+    } finally {
+      bonusSaveRef.current.delete(type);
+    }
+  }
+  const streak = trackStreak ? updateStreakData(correct, type, reference, points) : null;
+  const totalPoints = Math.max(0, progressInteger(userData.totalPoints) + points);
+  setUserData(prev => ({
+    ...prev,
+    totalPoints: Math.max(0, progressInteger(prev.totalPoints) + points),
+    quizzesCompleted: progressInteger(prev.quizzesCompleted) + 1,
+    currentStreak: streak ?? prev.currentStreak,
+    ...((type === 'verse-detective' || type === 'personal-verse-detective') ? {
+      verseDetectiveCompleted: progressInteger(prev.verseDetectiveCompleted) + 1,
+      verseDetectiveCorrect: progressInteger(prev.verseDetectiveCorrect) + (correct ? 1 : 0)
+    } : {}),
+    ...(type === 'personal-verse-detective' ? {
+      personalVerseDetectiveCompletions: {
+        ...prev.personalVerseDetectiveCompletions,
+        [localDateString()]: progressInteger(prev.personalVerseDetectiveCompletions?.[localDateString()]) + 1
+      }
+    } : {})
+  }));
+  return { totalPoints, pointsAwarded: points };
+};
+
+useEffect(() => {
+  // Disable browser scroll restoration to prevent auto-scrolling to middle
+  if ('scrollRestoration' in window.history) {
+    window.history.scrollRestoration = 'manual';
+  }
+
+  const verse = getDailyVerse(new Date());
+  setVerseOfDay(verse);
+  syncVerseOfDayReadState();
+
+  const unsubscribe = onAuthChange(user => {
+    if (user) {
+      hydrateAccountProgress(user);
     } else {
+      const session = progressSessionRef.current;
+      session.uid = null;
+      session.accountEpoch += 1;
+      session.read += 1;
       setCurrentUser(null);
       setIsLoggedIn(false);
+      setProgressOwner(null);
     }
   });
-  
   return () => unsubscribe();
-}, [syncVerseOfDayReadState]);
+}, [hydrateAccountProgress, syncVerseOfDayReadState]);
 
 // Restore last visited course on refresh
 useEffect(() => {
@@ -2496,9 +2597,10 @@ useEffect(() => {
 
 // Persist progress locally so achievements survive refresh for guest/offline users
 useEffect(() => {
-  if (!hasHydratedProgress) return;
-  saveProgressToLocalStorage(userData);
-}, [userData, hasHydratedProgress]);
+  if (!hasHydratedProgress || progressOwner === undefined) return;
+  if (progressOwner ? (userData.uid !== progressOwner || currentUser?.uid !== progressOwner) : userData.uid) return;
+  saveProgressToLocalStorage(userData, progressOwner);
+}, [userData, hasHydratedProgress, progressOwner, currentUser?.uid]);
 
 // Keep verse-of-day read state in sync across devices
 useEffect(() => {
@@ -2825,81 +2927,6 @@ const handleVerseOfDayRead = async () => {
 };
 
 
-const completeLogin = async (user) => {
-  const data = await getUserData(user.uid);
-  if (data.success && data.user && data.progress) {
-    // Use the higher value between localStorage and Firebase for streak
-    const localStreak = calculateCurrentStreak();
-    const firebaseStreak = data.progress.currentStreak || 0;
-
-    const verseProgressData = data.progress.verseProgress || {};
-
-    // Restore streakData from Firebase to localStorage
-    const existingStreak = normalizeStreakData(JSON.parse(localStorage.getItem('streakData') || '{}'));
-    const firebaseStreakData = normalizeStreakData(data.progress.streakData || {});
-    const mergedStreakData = mergeStreakData(existingStreak, firebaseStreakData, streakFromHistory(data.progress.quizHistory || []));
-    localStorage.setItem('streakData', JSON.stringify(mergedStreakData));
-
-    // IMPORTANT: Recalculate streak AFTER merging streakData
-    const recalculatedStreak = calculateCurrentStreak();
-
-    const mergedUserData = mergeProgressRecords(
-      loadProgressFromLocalStorage() || {},
-      {
-        name: data.user.name || 'User',
-        versesMemorized: calculateMasteredVerses(verseProgressData),
-        quizzesCompleted: data.progress.quizzesCompleted || 0,
-        currentStreak: Math.max(recalculatedStreak, firebaseStreak),
-        totalPoints: data.progress.totalPoints || 0,
-        achievements: Array.isArray(data.progress.achievements) ? data.progress.achievements : [],
-        selectedTranslation: normalizeTranslation(data.progress.selectedTranslation || data.user.selectedTranslation || 'ESV'),
-        includeApocrypha: data.user.includeApocrypha || false,
-        verseProgress: verseProgressData,
-        currentLevel: data.progress.currentLevel || 'Beginner',
-        personalMemoryVerses: data.progress.personalMemoryVerses,
-        personalVerseGroups: data.progress.personalVerseGroups,
-        personalVerseReviews: data.progress.personalVerseReviews,
-        ...extractCourseProgressFields(data.progress),
-        unlockables: data.progress.unlockables || { lxx: false, masoretic: false, sinaiticus: false, smithDictionary: false, bloodlines: false, kjvStrongs: false },
-        newlyUnlockedAchievements: data.progress.newlyUnlockedAchievements || [],
-        achievementClickHistory: data.progress.achievementClickHistory || {},
-        quizHistory: data.progress.quizHistory || [],
-        lastVerseOfDayRead: normalizeTimestampValue(data.progress.lastVerseOfDayRead),
-        lastActivityDate: latestActivityAt(data.progress) || Date.now()
-      },
-      Math.max(recalculatedStreak, firebaseStreak)
-    );
-
-    // CRITICAL FIX: Use HIGHEST streak from any source (including recalculated)
-    const finalStreak = recalculatedStreak;
-    console.log(' Sign-in Sync: Using highest streak from any source');
-    console.log(' Firebase streak:', firebaseStreak, '| Recalculated from merged data:', recalculatedStreak, '| Using:', finalStreak);
-    mergedUserData.currentStreak = finalStreak;
-    mergedUserData.totalPoints = data.progress.totalPoints || 0; // Firebase is authoritative
-
-    // If recalculated streak is higher, sync it back to Firebase
-    if (recalculatedStreak !== firebaseStreak || JSON.stringify(firebaseStreakData) !== JSON.stringify(mergedStreakData)) {
-      console.log(' Recalculated streak higher - syncing to Firebase:', recalculatedStreak);
-      updateUserProgress(user.uid, {
-        currentStreak: recalculatedStreak,
-        streakData: mergedStreakData
-      }).catch(err => console.error('Error syncing streak to Firebase:', err));
-    }
-
-    // Backfill recovered local course progress to Firebase when remote is empty/missing.
-    const courseProgressBackfill = buildCourseProgressBackfill(mergedUserData, data.progress || {});
-    if (Object.keys(courseProgressBackfill).length > 0) {
-      console.log(' Sign-in backfill for recovered course progress:', Object.keys(courseProgressBackfill));
-      updateUserProgress(user.uid, courseProgressBackfill).catch(err =>
-        console.error('Error syncing recovered course progress during sign-in:', err)
-      );
-    }
-
-    setUserData(mergedUserData);
-    setIsLoggedIn(true);
-  }
-};
-
 const handleSignIn = async (e) => {
   e.preventDefault();
   setError('');
@@ -2907,7 +2934,7 @@ const handleSignIn = async (e) => {
   
   const result = await signIn(email, password);
   if (result.success) {
-    await completeLogin(result.user);
+    await hydrateAccountProgress(result.user);
   } else {
     setError(result.error);
   }
@@ -2920,7 +2947,7 @@ const handleGoogleSignIn = async () => {
 
   const result = await signInWithGoogle();
   if (result.success) {
-    await completeLogin(result.user);
+    await hydrateAccountProgress(result.user);
   } else {
     setError(result.error);
   }
@@ -2934,25 +2961,7 @@ const handleGoogleSignIn = async () => {
 
   const result = await signUp(email, password, name);
   if (result.success) {
-    setUserData({
-      name,
-      versesMemorized: 0,
-      quizzesCompleted: 0,
-      currentStreak: 0,
-      totalPoints: 0,
-      achievements: [],
-      selectedTranslation: 'ESV',
-      includeApocrypha: false,
-      verseProgress: {},
-      currentLevel: 'Beginner',
-      unlockables: { lxx: false, masoretic: false, sinaiticus: false, smithDictionary: false, bloodlines: false, kjvStrongs: false },
-      spiritualGiftsResults: null,
-      kingsOfIsraelProgress: { beginner: [], intermediate: [], advanced: [] },
-      ancientHebrewProgress: { beginner: [], intermediate: [], advanced: [] },
-      hermeneuticsProgress: { beginner: [], intermediate: [], advanced: [] },
-      lastVerseOfDayRead: null
-    });
-    setIsLoggedIn(true);
+    await hydrateAccountProgress(result.user);
   } else {
     setError(result.error);
   }
@@ -2975,7 +2984,11 @@ const handlePasswordReset = async (e) => {
 };
 
 const handleSignOut = async () => {
-  await signOut();
+  const result = await signOut();
+  if (!result.success) return;
+  progressSessionRef.current.uid = null;
+  progressSessionRef.current.accountEpoch += 1;
+  progressSessionRef.current.read += 1;
   setIsLoggedIn(false);
   setCurrentUser(null);
   setEmail('');
@@ -4454,7 +4467,9 @@ const formatUserAnswerForReview = (state) => {
 
 
 const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState = null, feedbackAlreadyPlayed = false) => {
-  if (isSubmittingQuiz) return;
+  if (isSubmittingQuiz || quizSubmitLockRef.current) return;
+  quizSubmitLockRef.current = true;
+  const quizResponse = ++visibleQuizResponseRef.current;
   setIsSubmittingQuiz(true);
   try {
   // Guard: if React passes a click event, prevent default and ignore the override
@@ -4521,12 +4536,12 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
   // Get current verse progress for penalty calculation
   const verseId = quizVerse.reference;
-  const currentProgress = userData.verseProgress[verseId] || {
-    correctCount: 0,
-    incorrectCount: 0,
-    lastReview: null,
-    nextReview: null,
-    quizTypes: {}
+  const priorVerseProgress = userData.verseProgress?.[verseId] || {};
+  const currentProgress = {
+    correctCount: 0, incorrectCount: 0, lastReview: null, nextReview: null,
+    ...priorVerseProgress,
+    quizCooldowns: { ...priorVerseProgress.quizCooldowns },
+    quizTypes: Object.fromEntries(Object.entries(priorVerseProgress.quizTypes || {}).map(([type, score]) => [type, { ...score }]))
   };
 
   let points = calculateQuizPoints(effectiveQuizState.type, isCorrect, userLevel, quizTime, isPerfect, currentProgress, effectiveQuizState.isPersonalVerse);
@@ -4690,10 +4705,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
     streakData[dateString].quizzes.push(quizEntry);
   }
 
-  // Save to localStorage
-  localStorage.setItem('streakData', JSON.stringify(streakData));
-  // Also append to local quizHistory for calendar/streak recovery
-  if (isCorrect) {
+  // For a signed-in quiz, wait for the accepted event before saving its calendar entry.
+  if (!currentUser?.uid) localStorage.setItem('streakData', JSON.stringify(streakData));
+  if (isCorrect && !currentUser?.uid) {
     const updatedQuizHistory = [
       ...(userData.quizHistory || []),
       { ...quizEntry }
@@ -4825,49 +4839,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
   console.log('[Quiz Data to Save]', newQuizData);
 
-  // Update UI immediately with client-calculated data (don't wait for Firebase)
-  setUserData(prev => ({
-    ...prev,
-    ...newQuizData
-  }));
-
-  // Save to Firebase in the background (non-blocking for responsive UI)
-  if (currentUser) {
-    console.log('[Firebase] Saving quiz result with achievements:', newAchievements);
-    addQuizResult(currentUser.uid, {
-      verseId: quizVerse.id,
-      verseReference: verseId,
-      type: quizType,
-      correct: isCorrect,
-      timestamp: today,
-      dateKey: dateString,
-      points: points,
-      currentStreak: currentStreakValue,
-      streakData: streakData,
-      ...newQuizData
-    }).then(saveResult => {
-      console.log('[Firebase] Save result:', saveResult);
-      // SECURITY: Reconcile with server-validated data if available
-      if (saveResult.success && saveResult.validatedData) {
-        console.log('[Security] Using server-validated points:', saveResult.validatedData);
-        const mergedDays = mergeStreakData(readStreakData(), saveResult.validatedData.streakData);
-        localStorage.setItem('streakData', JSON.stringify(mergedDays));
-        const validatedStreak = countStreak(mergedDays);
-        setUserData(prev => ({
-          ...prev,
-          totalPoints: saveResult.validatedData.totalPoints ?? prev.totalPoints,
-          currentStreak: validatedStreak,
-          quizzesCompleted: saveResult.validatedData.quizzesCompleted ?? prev.quizzesCompleted,
-          currentLevel: saveResult.validatedData.currentLevel || prev.currentLevel
-        }));
-      }
-    }).catch(err => {
-      console.error('[Firebase] Save result failed, local data retained:', err);
-    });
-  }
-
   // Show achievement unlock notifications
-  if (newlyUnlockedIds.length > 0) {
+  const showQuizAchievement = (awards = []) => {
+    if (!awards.length) return;
     // Play congratulations sound (only once even if multiple achievements unlocked)
     try {
       const congratsSound = new Audio(`${process.env.PUBLIC_URL}/ytmp3free.cc_congratulations-sound-effects-free-audio-youtubemp3free.org.mp3`);
@@ -4888,7 +4862,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       });
     });
 
-    const firstUnlockedAchievement = allAchievements.find(a => a.id === newlyUnlockedIds[0]);
+    const firstUnlockedAchievement = allAchievements.find(a => a.id === awards[0]);
     if (firstUnlockedAchievement) {
       setShowAchievementUnlock(firstUnlockedAchievement);
       setHasUnviewedAchievements(true);
@@ -4902,7 +4876,42 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         setShowAchievementUnlock(null);
       }, 5000);
     }
+  };
+
+
+  if (!currentUser?.uid) {
+    setUserData(prev => ({ ...prev, ...newQuizData }));
+  } else {
+    // Feedback is immediate; signed-in balances and earned progression change only after settlement.
+    const uid = currentUser.uid;
+    const accountEpoch = progressSessionRef.current.accountEpoch;
+    if (progressOwner === uid) {
+      addQuizResult(uid, {
+        verseId: quizVerse.id,
+        verseReference: verseId,
+        type: quizType,
+        correct: isCorrect,
+        timestamp: today.getTime(),
+        points
+      }).then(saved => {
+        if (settleQuizInView(uid, accountEpoch, userData.totalPoints, saved)) {
+          if (userData.mannaEarningActive) {
+            setUserData(prev => prev.uid === uid ? { ...prev, manna: progressInteger(prev.manna) + 1 } : prev);
+          }
+          if (visibleQuizResponseRef.current === quizResponse) {
+            setToastPoints(saved.validatedData.pointsAwarded);
+            showQuizAchievement(saved.validatedData.newAwards);
+          }
+        } else if (progressSessionRef.current.uid === uid &&
+            progressSessionRef.current.accountEpoch === accountEpoch && visibleQuizResponseRef.current === quizResponse) {
+          setToastPoints(0);
+          showToast('The answer was graded, but the quiz result could not be saved.', 'error');
+        }
+      }).catch(err => console.error('[Firebase] Save result failed:', err));
+    }
   }
+
+  if (!currentUser?.uid) showQuizAchievement(newlyUnlockedIds);
 
   if (isCorrect) {
     // Build detailed point breakdown message
@@ -4972,6 +4981,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
     setShowCorrectAnswerModal(true);
   }
   } finally {
+    quizSubmitLockRef.current = false;
     setIsSubmittingQuiz(false);
   }
 };
@@ -10487,50 +10497,14 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         )}
         {currentView === 'spelling-bee' && (
           <BiblicalSpellingBee
-            onComplete={(results) => {
+            onComplete={async (results) => {
               // Calculate points for Spelling Bee
               const pointsEarned = results.score;
               const isCorrect = results.score > 0;
 
-              // Update streak data
-              const newStreak = updateStreakData(isCorrect, 'spelling-bee', 'N/A', pointsEarned);
-              const newTotalPoints = Math.max(0, userData.totalPoints + pointsEarned);
-              const newQuizzesCompleted = userData.quizzesCompleted + 1;
-
-              // Update user data
-              setUserData(prev => ({
-                ...prev,
-                totalPoints: newTotalPoints,
-                quizzesCompleted: newQuizzesCompleted,
-                currentStreak: newStreak !== null ? newStreak : prev.currentStreak
-              }));
-
-              // Save to Firebase if logged in
-              if (currentUser?.uid) {
-                updateUserProgress(currentUser.uid, {
-                  totalPoints: newTotalPoints,
-                  quizzesCompleted: newQuizzesCompleted,
-                  currentStreak: newStreak !== null ? newStreak : userData.currentStreak,
-                  streakData: readStreakData(),
-                  keys: userData.keys || 0,
-                  keysEarnedToday: userData.keysEarnedToday || 0,
-                  currentIncorrectStreak: userData.currentIncorrectStreak || 0
-                }).catch(err => console.error('Error updating progress:', err));
-              }
-
-              // Save quiz results to Firebase if logged in
-              if (currentUser?.uid) {
-                addQuizResult(currentUser.uid, {
-                  type: 'spelling-bee',
-                  score: results.score,
-                  questionsAnswered: results.questionsAnswered,
-                  bestStreak: results.bestStreak,
-                  hintsUsed: results.hintsUsed,
-                  points: pointsEarned,
-                  timestamp: new Date().toISOString()
-                }).catch(err => console.error('Error saving spelling bee result:', err));
-              }
-
+              const saved = await completeBonusQuiz('spelling-bee', pointsEarned, isCorrect);
+              if (!saved) return;
+              const newTotalPoints = saved.totalPoints;
               showToast(` Spelling Bee Complete!\n\nScore: ${results.score}\n+${pointsEarned} points\n\n New Balance: ${newTotalPoints} points`, 'success');
               setCurrentView('home');
             }}
@@ -10560,54 +10534,20 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         )}
         {currentView === 'words-of-jesus' && (
           <WordsOfJesus
-            onComplete={(results) => {
+            onComplete={async (results) => {
               // Calculate points for Words of Jesus quiz
               const pointsEarned = results.score;
               const isCorrect = results.correctAnswers > 0;
 
-              // Update streak data
-              const newStreak = updateStreakData(isCorrect, 'words-of-jesus', 'N/A', pointsEarned);
-              const newTotalPoints = Math.max(0, userData.totalPoints + pointsEarned);
-              const newQuizzesCompleted = userData.quizzesCompleted + 1;
-
-              // Update user data
+              const saved = await completeBonusQuiz('words-of-jesus', pointsEarned, isCorrect);
+              if (!saved) return;
+              const newTotalPoints = saved.totalPoints;
               setUserData(prev => ({
                 ...prev,
-                totalPoints: newTotalPoints,
-                quizzesCompleted: newQuizzesCompleted,
-                currentStreak: newStreak !== null ? newStreak : prev.currentStreak,
-                wordsOfJesusCompleted: (prev.wordsOfJesusCompleted || 0) + 1,
-                wordsOfJesusCorrect: (prev.wordsOfJesusCorrect || 0) + results.correctAnswers
+                wordsOfJesusCompleted: progressInteger(prev.wordsOfJesusCompleted) + 1,
+                wordsOfJesusCorrect: progressInteger(prev.wordsOfJesusCorrect) + results.correctAnswers
               }));
-
-              // Save to Firebase if logged in
-              if (currentUser?.uid) {
-                updateUserProgress(currentUser.uid, {
-                  totalPoints: newTotalPoints,
-                  quizzesCompleted: newQuizzesCompleted,
-                  currentStreak: newStreak !== null ? newStreak : userData.currentStreak,
-                  streakData: readStreakData(),
-                  keys: userData.keys || 0,
-                  keysEarnedToday: userData.keysEarnedToday || 0,
-                  currentIncorrectStreak: userData.currentIncorrectStreak || 0
-                }).catch(err => console.error('Error updating progress:', err));
-              }
-
-              // Save quiz results to Firebase if logged in
-              if (currentUser?.uid) {
-                addQuizResult(currentUser.uid, {
-                  type: 'words-of-jesus',
-                  score: results.score,
-                  correctAnswers: results.correctAnswers,
-                  totalQuestions: results.totalQuestions,
-                  accuracy: results.accuracy,
-                  timeUsed: results.timeUsed,
-                  points: pointsEarned,
-                  timestamp: new Date().toISOString()
-                }).catch(err => console.error('Error saving Words of Jesus result:', err));
-              }
-
-              showToast(`️ Words of Jesus Quiz Complete!\n\nScore: ${results.score} points\nAccuracy: ${results.accuracy}%\n\n New Balance: ${userData.totalPoints + pointsEarned} points`, 'success');
+              showToast(`️ Words of Jesus Quiz Complete!\n\nScore: ${results.score} points\nAccuracy: ${results.accuracy}%\n\n New Balance: ${newTotalPoints} points`, 'success');
               setCurrentView('home');
             }}
             onCancel={() => setCurrentView('home')}
@@ -10631,7 +10571,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         )}
         {currentView === 'book-order-quiz' && (
           <BookOrderQuiz
-            onComplete={(results) => {
+            onComplete={async (results) => {
               // Calculate points for Book Order quiz
               const userLevel = userData.currentLevel || 'Beginner';
               const levelMultiplier = POINT_SYSTEM.DIFFICULTY_MULTIPLIERS[userLevel]?.multiplier || 1.0;
@@ -10639,45 +10579,10 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               const pointsEarned = Math.max(0, Math.floor(rawPoints * levelMultiplier));
               const isCorrect = results.score > 0;
 
-              // Update streak data
-              const newStreak = updateStreakData(isCorrect, 'book-order', 'N/A', pointsEarned);
-              const newTotalPoints = Math.max(0, userData.totalPoints + pointsEarned);
-              const newQuizzesCompleted = userData.quizzesCompleted + 1;
-
-              // Update user data
-              setUserData(prev => ({
-                ...prev,
-                totalPoints: newTotalPoints,
-                quizzesCompleted: newQuizzesCompleted,
-                currentStreak: newStreak !== null ? newStreak : prev.currentStreak
-              }));
-
-              // Save to Firebase if logged in
-              if (currentUser?.uid) {
-                updateUserProgress(currentUser.uid, {
-                  totalPoints: newTotalPoints,
-                  quizzesCompleted: newQuizzesCompleted,
-                  currentStreak: newStreak !== null ? newStreak : userData.currentStreak,
-                  streakData: readStreakData(),
-                  keys: userData.keys || 0,
-                  keysEarnedToday: userData.keysEarnedToday || 0,
-                  currentIncorrectStreak: userData.currentIncorrectStreak || 0
-                }).catch(err => console.error('Error updating progress:', err));
-              }
-
-              // Save quiz results
-              if (results.score > 0 && currentUser?.uid) {
-                addQuizResult(currentUser.uid, {
-                  type: 'book-order',
-                  score: results.score,
-                  questionsAnswered: results.questionsAnswered,
-                  bestStreak: results.bestStreak,
-                  points: pointsEarned,
-                  timestamp: new Date().toISOString()
-                }).catch(err => console.error('Error saving book order result:', err));
-              }
-
-              showToast(` Book Order Quiz Complete!\n\nScore: ${results.score} pts\n+${pointsEarned} points\n\n New Balance: ${userData.totalPoints + pointsEarned} points`, 'success');
+              const saved = await completeBonusQuiz('book-order', pointsEarned, isCorrect);
+              if (!saved) return;
+              const newTotalPoints = saved.totalPoints;
+              showToast(` Book Order Quiz Complete!\n\nScore: ${results.score} pts\n+${pointsEarned} points\n\n New Balance: ${newTotalPoints} points`, 'success');
               setCurrentView('home');
             }}
             onCancel={() => setCurrentView('home')}
@@ -10686,51 +10591,15 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         {currentView === 'storyline-quiz' && (
           <StorylineQuiz
             userLevel={userData.currentLevel || 'Beginner'}
-            onComplete={(results) => {
+            onComplete={async (results) => {
               // Calculate points for Storyline Quiz
               const pointsEarned = results.score || 0;
               const isCorrect = results.score > 0;
 
-              // Update streak data
-              const newStreak = updateStreakData(isCorrect, 'storyline-quiz', results.packId || 'N/A', pointsEarned);
-              const newTotalPoints = Math.max(0, userData.totalPoints + pointsEarned);
-              const newQuizzesCompleted = userData.quizzesCompleted + 1;
-
-              // Update user data
-              setUserData(prev => ({
-                ...prev,
-                totalPoints: newTotalPoints,
-                quizzesCompleted: newQuizzesCompleted,
-                currentStreak: newStreak !== null ? newStreak : prev.currentStreak
-              }));
-
-              // Save to Firebase if logged in
-              if (currentUser?.uid) {
-                updateUserProgress(currentUser.uid, {
-                  totalPoints: newTotalPoints,
-                  quizzesCompleted: newQuizzesCompleted,
-                  currentStreak: newStreak !== null ? newStreak : userData.currentStreak,
-                  streakData: readStreakData(),
-                  keys: userData.keys || 0,
-                  keysEarnedToday: userData.keysEarnedToday || 0,
-                  currentIncorrectStreak: userData.currentIncorrectStreak || 0
-                }).catch(err => console.error('Error updating progress:', err));
-              }
-
-              // Save quiz results to Firebase if logged in
-              if (currentUser?.uid) {
-                addQuizResult(currentUser.uid, {
-                  type: 'storyline-quiz',
-                  packId: results.packId,
-                  score: results.score,
-                  perfect: results.perfect,
-                  timeLeft: results.timeLeft,
-                  points: pointsEarned,
-                  timestamp: new Date().toISOString()
-                }).catch(err => console.error('Error saving storyline result:', err));
-              }
-
-              showToast(` Storyline Quiz Complete!\n\nScore: ${results.score} points\n${results.perfect ? ' Perfect Order!' : ''}\n\n New Balance: ${userData.totalPoints + pointsEarned} points`, 'success');
+              const saved = await completeBonusQuiz('storyline-quiz', pointsEarned, isCorrect, { reference: results.packId || 'N/A' });
+              if (!saved) return;
+              const newTotalPoints = saved.totalPoints;
+              showToast(` Storyline Quiz Complete!\n\nScore: ${results.score} points\n${results.perfect ? ' Perfect Order!' : ''}\n\n New Balance: ${newTotalPoints} points`, 'success');
             }}
             onBack={() => setCurrentView('bonus-quizzes')}
           />
@@ -10740,7 +10609,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             userLevel={userData.currentLevel || 'Beginner'}
             verseProgress={userData.verseProgress || {}}
             getLocalVerseByReference={(ref) => getLocalVerseByReference(normalizeTranslation(userData.selectedTranslation), ref)}
-            onComplete={(results) => {
+            onComplete={async (results) => {
               // Fade out background music
               fadeOutMusic();
 
@@ -10751,45 +10620,10 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               const pointsEarned = Math.floor(basePoints * levelMultiplier * (results.score / 100));
               const isCorrect = results.score > 0;
 
-              // Update streak data
-              const newStreak = updateStreakData(isCorrect, 'sword-drill-ultimate', 'N/A', pointsEarned);
-              const newTotalPoints = Math.max(0, userData.totalPoints + pointsEarned);
-              const newQuizzesCompleted = userData.quizzesCompleted + 1;
-
-              // Update user data
-              setUserData(prev => ({
-                ...prev,
-                totalPoints: newTotalPoints,
-                quizzesCompleted: newQuizzesCompleted,
-                currentStreak: newStreak !== null ? newStreak : prev.currentStreak
-              }));
-
-              // Save to Firebase if logged in
-              if (currentUser?.uid) {
-                updateUserProgress(currentUser.uid, {
-                  totalPoints: newTotalPoints,
-                  quizzesCompleted: newQuizzesCompleted,
-                  currentStreak: newStreak !== null ? newStreak : userData.currentStreak,
-                  streakData: readStreakData(),
-                  keys: userData.keys || 0,
-                  keysEarnedToday: userData.keysEarnedToday || 0,
-                  currentIncorrectStreak: userData.currentIncorrectStreak || 0
-                }).catch(err => console.error('Error updating progress:', err));
-              }
-
-              // Save quiz results
-              if (results.score > 0 && currentUser?.uid) {
-                addQuizResult(currentUser.uid, {
-                  type: 'sword-drill-ultimate',
-                  score: results.score,
-                  grade: results.grade,
-                  details: results.details,
-                  points: pointsEarned,
-                  timestamp: new Date().toISOString()
-                }).catch(err => console.error('Error saving Sword Drill result:', err));
-              }
-
-              showToast(`️ Sword Drill Ultimate Complete!\n\nGrade: ${results.grade}\nScore: ${results.score}%\n+${pointsEarned} points\n\n New Balance: ${userData.totalPoints + pointsEarned} points`, 'success');
+              const saved = await completeBonusQuiz('sword-drill-ultimate', pointsEarned, isCorrect);
+              if (!saved) return;
+              const newTotalPoints = saved.totalPoints;
+              showToast(`️ Sword Drill Ultimate Complete!\n\nGrade: ${results.grade}\nScore: ${results.score}%\n+${pointsEarned} points\n\n New Balance: ${newTotalPoints} points`, 'success');
               setCurrentView('home');
             }}
             onCancel={() => {
@@ -10806,92 +10640,20 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             correctReference={verseDetectiveData.verse.reference}
             wrongReferences={verseDetectiveData.wrongReferences}
             isPersonalVerse={verseDetectiveData.isPersonalVerse}
-            onComplete={(results) => {
-            const isPersonal = verseDetectiveData.isPersonalVerse;
-            const canEarn = verseDetectiveData.canEarnPoints;
-            let pointsEarned = results.pointsEarned || 0;
-            const newQuizzesCompleted = (userData.quizzesCompleted || 0) + 1;
-            let updatedVerseDetectiveCompleted = (userData.verseDetectiveCompleted || 0) + 1;
-            let updatedVerseDetectiveCorrect = (userData.verseDetectiveCorrect || 0) + (results.success ? 1 : 0);
-            let updatedCompletions = null;
-            let newStreakValue = userData.currentStreak || 0;
-
-            // Cap points for personal verses
-            if (isPersonal) {
-              if (canEarn && results.success) {
-                // Personal verses award max 5 points
-                  pointsEarned = Math.min(5, Math.max(0, pointsEarned));
-                } else if (!canEarn && results.success) {
-                  // Over daily limit - no points
-                  pointsEarned = 0;
-                } else if (!results.success) {
-                  // Wrong answer penalty capped at -10 for personal verses
-                  pointsEarned = -10;
-                }
-
-              // Update daily completion count
-              const today = new Date().toISOString().split('T')[0];
-              updatedCompletions = { ...(userData.personalVerseDetectiveCompletions || {}) };
-              updatedCompletions[today] = (updatedCompletions[today] || 0) + 1;
-
-              // Update streak data
-              const newStreak = updateStreakData(results.success, 'personal-verse-detective', results.reference, pointsEarned);
-              newStreakValue = newStreak !== null ? newStreak : userData.currentStreak;
-
-              personalBankSync.recordReview(verseDetectiveData.verse.personalReviewKey, Boolean(results.success) && !(results.hintsUsed > 0), verseDetectiveData.personalReviewAttemptId, Date.now(), verseDetectiveData.verse.personalBankScope);
-              setUserData(prev => ({
-                ...prev,
-                totalPoints: Math.max(0, prev.totalPoints + pointsEarned),
-                quizzesCompleted: newQuizzesCompleted,
-                currentStreak: newStreakValue,
-                personalVerseDetectiveCompletions: updatedCompletions,
-                verseDetectiveCompleted: updatedVerseDetectiveCompleted,
-                verseDetectiveCorrect: updatedVerseDetectiveCorrect
-              }));
-            } else {
-              // Regular verse detective
-              // Update streak data
-              const newStreak = updateStreakData(results.success, 'verse-detective', results.reference, pointsEarned);
-              newStreakValue = newStreak !== null ? newStreak : userData.currentStreak;
-
-              setUserData(prev => ({
-                ...prev,
-                totalPoints: Math.max(0, prev.totalPoints + pointsEarned),
-                quizzesCompleted: newQuizzesCompleted,
-                currentStreak: newStreakValue,
-                verseDetectiveCompleted: updatedVerseDetectiveCompleted,
-                verseDetectiveCorrect: updatedVerseDetectiveCorrect
-              }));
-            }
-
-            const newTotalPoints = Math.max(0, userData.totalPoints + pointsEarned);
-            if (currentUser?.uid) {
-              updateUserProgress(currentUser.uid, {
-                totalPoints: newTotalPoints,
-                quizzesCompleted: newQuizzesCompleted,
-                currentStreak: newStreakValue,
-                streakData: readStreakData(),
-                verseDetectiveCompleted: updatedVerseDetectiveCompleted,
-                verseDetectiveCorrect: updatedVerseDetectiveCorrect,
-                keys: userData.keys || 0,
-                keysEarnedToday: userData.keysEarnedToday || 0,
-                currentIncorrectStreak: userData.currentIncorrectStreak || 0,
-                ...(updatedCompletions ? { personalVerseDetectiveCompletions: updatedCompletions } : {})
-              }).catch(err => console.error('Error updating progress (verse detective):', err));
-            }
-
-              // Save quiz results
-              if ((results.success || pointsEarned !== 0) && currentUser?.uid) {
-                addQuizResult(currentUser.uid, {
-                  type: isPersonal ? 'personal-verse-detective' : 'verse-detective',
-                  reference: results.reference,
-                  success: results.success,
-                  points: pointsEarned,
-                  completionTime: results.completionTime,
-                  hintsUsed: results.hintsUsed,
-                  timestamp: new Date().toISOString()
-                }).catch(err => console.error('Error saving verse detective result:', err));
+            onComplete={async (results) => {
+              const isPersonal = verseDetectiveData.isPersonalVerse;
+              const canEarn = verseDetectiveData.canEarnPoints;
+              let pointsEarned = results.pointsEarned || 0;
+              if (isPersonal) {
+                pointsEarned = results.success ? (canEarn ? Math.min(5, Math.max(0, pointsEarned)) : 0) : -10;
+                personalBankSync.recordReview(verseDetectiveData.verse.personalReviewKey, Boolean(results.success) && !(results.hintsUsed > 0), verseDetectiveData.personalReviewAttemptId, Date.now(), verseDetectiveData.verse.personalBankScope);
               }
+              const saved = await completeBonusQuiz(
+                isPersonal ? 'personal-verse-detective' : 'verse-detective',
+                pointsEarned, Boolean(results.success), { reference: results.reference }
+              );
+              if (!saved) return;
+              pointsEarned = saved.pointsAwarded;
 
               // Show completion message
               let message = ` ${isPersonal ? 'Personal' : ''} Verse Detective Complete!\n\n${results.success ? ' Case Solved!' : ' Incorrect'}`;
@@ -10900,7 +10662,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               } else if (isPersonal && !canEarn && results.success) {
                 message += `\n Daily limit reached (3/3)\nNo points awarded, but great practice!`;
               }
-              message += `\n\n New Balance: ${Math.max(0, userData.totalPoints + pointsEarned)} points`;
+              message += `\n\n New Balance: ${saved.totalPoints} points`;
 
               if (isPersonal && canEarn && results.success) {
                 const completionsAfter = (verseDetectiveData.completionsToday || 0) + 1;
@@ -11954,7 +11716,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
           <BibleTrivia
             userLevel={userData.currentLevel}
             onOpenBibleReader={() => setCurrentView('home')}
-            onComplete={(results) => {
+            onComplete={async (results) => {
               console.log('Bible Trivia results:', results);
 
               // Calculate bonus points for trivia
@@ -11978,48 +11740,12 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               const speedBonus = results.fastAnswers * 10;
               pointsEarned += speedBonus;
 
-              // Update user data
-              const newTotalPoints = Math.max(0, userData.totalPoints + pointsEarned);
-              const newQuizzesCompleted = (userData.quizzesCompleted || 0) + 1;
-              setUserData(prev => ({
-                ...prev,
-                totalPoints: newTotalPoints,
-                quizzesCompleted: newQuizzesCompleted
-              }));
-
-              // Persist to Firebase
-              if (currentUser?.uid) {
-                updateUserProgress(currentUser.uid, {
-                  totalPoints: newTotalPoints,
-                  quizzesCompleted: newQuizzesCompleted,
-                  keys: userData.keys || 0,
-                  keysEarnedToday: userData.keysEarnedToday || 0,
-                  currentIncorrectStreak: userData.currentIncorrectStreak || 0
-                }).catch(err => console.error('Error updating progress (bible trivia):', err));
-              }
-
-              // Save quiz results
+              const saved = await completeBonusQuiz('bible-trivia', pointsEarned, results.score > 0, { trackStreak: false });
+              if (!saved) return;
+              const newTotalPoints = saved.totalPoints;
               if (results.score > 0) {
-                if (currentUser?.uid) {
-                  addQuizResult(currentUser.uid, {
-                    type: 'bible-trivia',
-                    difficulty: results.difficulty,
-                    score: results.score,
-                    total: results.total,
-                    percentage: results.percentage,
-                    maxStreak: results.maxStreak,
-                    fastAnswers: results.fastAnswers,
-                    points: pointsEarned,
-                    timestamp: new Date().toISOString()
-                  }).catch(err => console.error('Error saving Bible Trivia result:', err));
-                }
-
-                // Track in calendar
                 recordQuizAttempt({
-                  verseReference: 'Bible Trivia',
-                  type: 'trivia',
-                  correct: results.score > 0,
-                  points: pointsEarned
+                  verseReference: 'Bible Trivia', type: 'trivia', correct: true, points: saved.pointsAwarded
                 });
               }
 
@@ -12045,7 +11771,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
               }
 
               message += `\n Total Bonus: +${pointsEarned} points`;
-              message += `\n New Balance: ${userData.totalPoints + pointsEarned} points`;
+              message += `\n New Balance: ${newTotalPoints} points`;
 
               showToast(message, 'success');
               setCurrentView('home');
@@ -12318,19 +12044,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                         studyPlanProgress: updatedProgress
                       }));
 
-                      // Save to database
-                      if (userData && userData.uid) {
-                        addQuizResult(userData.uid, {
-                          studyPlanProgress: updatedProgress,
-                          verseId: 'study-plan',
-                          verseReference: `Study Plan: ${selectedPlan.topic}`,
-                          type: 'study-plan-complete',
-                          correct: true,
-                          timestamp: new Date().toISOString(),
-                          points: 0,
-                          quizzesCompleted: userData.quizzesCompleted,
-                          totalPoints: userData.totalPoints
-                        });
+                      if (currentUser?.uid) {
+                        saveStudyPlanEntry(currentUser.uid, selectedPlan.id, updatedProgress[selectedPlan.id]);
                       }
 
                       showToast(' Bible study plan marked as complete!', 'success');
@@ -12357,19 +12072,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                         studyPlanProgress: updatedProgress
                       }));
 
-                      // Save to database
-                      if (userData && userData.uid) {
-                        addQuizResult(userData.uid, {
-                          studyPlanProgress: updatedProgress,
-                          verseId: 'study-plan',
-                          verseReference: `Study Plan: ${selectedPlan.topic}`,
-                          type: 'study-plan-incomplete',
-                          correct: false,
-                          timestamp: new Date().toISOString(),
-                          points: 0,
-                          quizzesCompleted: userData.quizzesCompleted,
-                          totalPoints: userData.totalPoints
-                        });
+                      if (currentUser?.uid) {
+                        saveStudyPlanEntry(currentUser.uid, selectedPlan.id, updatedProgress[selectedPlan.id]);
                       }
                     }}
                     className="flex-1 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white font-bold py-3 px-6 rounded-lg transition-all flex items-center justify-center gap-2"

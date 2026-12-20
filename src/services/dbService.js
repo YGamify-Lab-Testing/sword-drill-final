@@ -1,26 +1,28 @@
-import { doc, getDoc, updateDoc, arrayUnion, serverTimestamp, runTransaction } from 'firebase/firestore';
+import { doc, getDoc, getDocFromServer, updateDoc, arrayUnion, serverTimestamp, runTransaction, FieldPath } from 'firebase/firestore';
 import { db } from './firebase';
 import { inactivityAssessment } from './activityClock';
 import { dayKey, mergeStreakData, streakFromHistory, countStreak, longestStreak } from './streakDays';
 import {
   validateQuizSubmission,
   calculateValidatedPoints,
-  recomputeTotalPoints,
   signEvent,
-  validateCooldown,
   RATE_LIMITS
 } from '../core/core/antiCheat/index.js';
+import { checkForNewAchievements } from '../core/core/achievements/index.js';
+import { checkLevelProgression } from '../core/core/levels/index.js';
+import {
+  progressInteger, knownProgressLevel, submissionTime, normalizedValidationHistory,
+  quizSettlementTotals, recordVerseAttempt, countMasteredQuizVerses, isMasteredQuizVerse, unionQuizAwards
+} from './quizSettlement';
 
 export const getUserData = async (userId) => {
   try {
     console.log('[dbService] getUserData called for userId:', userId);
-    const userDoc = await getDoc(doc(db, 'users', userId));
-    const progressDoc = await getDoc(doc(db, 'userProgress', userId));
-
+    const [userDoc, progressDoc] = await Promise.all([
+      getDoc(doc(db, 'users', userId)),
+      getDocFromServer(doc(db, 'userProgress', userId))
+    ]);
     const progressData = progressDoc.data();
-    console.log('[dbService] Retrieved progress data from Firebase:', progressData);
-    console.log('[dbService] Achievements in retrieved data:', progressData?.achievements);
-
     return {
       success: true,
       user: userDoc.data(),
@@ -63,150 +65,194 @@ export const recordAppActivity = async (userId, previousLocalActivity, graceDays
   }
 };
 
+const addAttemptToStreak = (streakData, event) => {
+  const entry = { ...event, timestamp: new Date(event.timestamp).toISOString() };
+  const prior = streakData?.[event.dateKey];
+  return mergeStreakData(streakData, {
+    [event.dateKey]: {
+      marked: event.correct,
+      quizCount: Math.max(progressInteger(prior?.quizCount), prior?.quizzes?.length || 0) + 1,
+      quizzes: [entry]
+    }
+  });
+};
+
 export const addQuizResult = async (userId, quizData) => {
   try {
-    console.log('[dbService] addQuizResult called with userId:', userId);
-    console.log('[dbService] quizData.achievements:', quizData.achievements);
-
-    // SECURITY: Get existing quiz history for validation
-    const userDoc = await getDoc(doc(db, 'userProgress', userId));
-    const existingData = userDoc.data() || {};
-    const existingQuizHistory = existingData.quizHistory || [];
-
-    // SERVER-SIDE VALIDATION: Validate quiz submission
-    const validation = validateQuizSubmission(
-      {
-        type: quizData.type,
-        reference: quizData.verseReference,
-        answer: quizData.answer,
-        timestamp: quizData.timestamp
-      },
-      existingQuizHistory
-    );
-
-    if (!validation.valid) {
-      console.warn('[dbService] Quiz validation FAILED:', validation.errors);
-      return {
-        success: false,
-        error: validation.errors.join('; '),
-        validationErrors: validation.errors
-      };
+    const reference = typeof quizData.verseReference === 'string' ? quizData.verseReference.trim() : '';
+    const type = typeof quizData.type === 'string' ? quizData.type.trim() : '';
+    const timestamp = submissionTime(quizData.timestamp);
+    if (!userId || !reference || !type || !timestamp || typeof quizData.correct !== 'boolean' ||
+        !Number.isSafeInteger(quizData.points) || type.startsWith('study-plan-')) {
+      return { success: false, error: 'Invalid quiz submission.' };
     }
-
-    // SERVER-SIDE VALIDATION: Calculate validated points (don't trust client)
-    const pointsValidation = calculateValidatedPoints(
-      {
-        type: quizData.type,
-        reference: quizData.verseReference,
-        timestamp: quizData.timestamp
-      },
-      quizData.points, // base points from client
-      existingQuizHistory
-    );
-
-    if (pointsValidation.denied) {
-      console.warn('[dbService] Points calculation denied:', pointsValidation.errors);
-      return {
-        success: false,
-        error: pointsValidation.errors.join('; ')
-      };
-    }
-
-    // Use validated points, not client-sent points
-    const validatedPoints = pointsValidation.points;
-
-    console.log('[dbService] Points validation:', {
-      clientSent: quizData.points,
-      validated: validatedPoints,
-      diminishingMultiplier: pointsValidation.diminishingMultiplier
-    });
-
-    // Sign the quiz event with server timestamp
-    const signedEvent = signEvent({
-      verseId: quizData.verseId,
-      verseReference: quizData.verseReference,
-      type: quizData.type,
-      correct: quizData.correct,
-      timestamp: quizData.timestamp,
-      dateKey: dayKey(quizData.timestamp) || dayKey(),
-      points: validatedPoints // Use validated points
-    });
-
-    // RECOMPUTE totals from history (don't trust client)
-    const updatedHistory = [...existingQuizHistory, signedEvent];
-    const streakData = mergeStreakData(existingData.streakData, streakFromHistory(updatedHistory));
-    const recomputedStreak = {
-      streakData,
-      currentStreak: countStreak(streakData),
-      longestStreak: longestStreak(streakData)
-    };
-    const recomputedTotalPoints = recomputeTotalPoints(updatedHistory);
-
-    const updateData = {
-      quizHistory: arrayUnion(signedEvent),
-      quizzesCompleted: updatedHistory.length,
-      totalPoints: recomputedTotalPoints, // Use recomputed total
-      currentStreak: recomputedStreak.currentStreak, // Use recomputed streak
-      longestStreak: Math.max(
-        recomputedStreak.longestStreak,
-        existingData.longestStreak || 0
-      ),
-      streakData: recomputedStreak.streakData, // Use recomputed streak data
-      lastActiveDate: serverTimestamp(), lastActivityDate: serverTimestamp(),
-      lastValidatedAt: serverTimestamp() // Track when last validated
-    };
-
-    // Include achievements if present (trust client for achievements)
-    if (quizData.achievements !== undefined) {
-      updateData.achievements = quizData.achievements;
-      console.log('[dbService] Adding achievements to updateData:', quizData.achievements);
-    } else {
-      console.log('[dbService] WARNING: quizData.achievements is undefined!');
-    }
-
-    // Include other progress fields if present (these are OK to trust)
-    if (quizData.versesMemorized !== undefined) {
-      updateData.versesMemorized = quizData.versesMemorized;
-    }
-    if (quizData.verseProgress !== undefined) {
-      updateData.verseProgress = quizData.verseProgress;
-    }
-    if (quizData.unlockables !== undefined) {
-      updateData.unlockables = quizData.unlockables;
-    }
-    if (quizData.newlyUnlockedAchievements !== undefined) {
-      updateData.newlyUnlockedAchievements = quizData.newlyUnlockedAchievements;
-    }
-    if (quizData.achievementClickHistory !== undefined) {
-      updateData.achievementClickHistory = quizData.achievementClickHistory;
-    }
-    if (quizData.studyPlanProgress !== undefined) {
-      updateData.studyPlanProgress = quizData.studyPlanProgress;
-    }
-    if (quizData.currentLevel !== undefined) {
-      updateData.currentLevel = quizData.currentLevel;
-    }
-
-    console.log('[dbService] Final updateData being sent to Firebase:', updateData);
-    await updateDoc(doc(db, 'userProgress', userId), updateData);
-    console.log('[dbService] Firebase update successful');
-
-    // Return validated/recomputed values to client
-    return {
-      success: true,
-      validatedData: {
-        totalPoints: recomputedTotalPoints,
-        currentStreak: recomputedStreak.currentStreak,
-        longestStreak: updateData.longestStreak,
-        streakData: recomputedStreak.streakData,
-        pointsAwarded: validatedPoints,
-        diminishingMultiplier: pointsValidation.diminishingMultiplier,
-        quizzesCompleted: updatedHistory.length,
-        currentLevel: updateData.currentLevel // Include level if provided
+    const candidate = { type, reference, timestamp };
+    const ref = doc(db, 'userProgress', userId);
+    return await runTransaction(db, async tx => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists()) return { success: false, error: 'Progress account not found.' };
+      const current = snapshot.data();
+      const history = Array.isArray(current.quizHistory) ? current.quizHistory : [];
+      const validationHistory = normalizedValidationHistory(history);
+      const validation = validateQuizSubmission({ ...candidate, answer: quizData.answer }, validationHistory);
+      if (!validation.valid) {
+        return { success: false, error: validation.errors.join('; '), validationErrors: validation.errors };
       }
-    };
+
+      // Funding a correct answer and an incorrect-answer debit both go through the existing validator.
+      // An incorrect answer cannot turn into a positive reward, or vice versa.
+      const maxPenalty = RATE_LIMITS.MAX_POINTS_PER_QUIZ;
+      const requested = quizData.correct ? Math.max(0, quizData.points) : Math.max(-maxPenalty, Math.min(0, quizData.points));
+      const pointsValidation = calculateValidatedPoints(candidate, requested, validationHistory);
+      if (pointsValidation.denied) {
+        return { success: false, error: pointsValidation.errors.join('; ') };
+      }
+      const points = pointsValidation.points;
+      if (!Number.isSafeInteger(points) || points > RATE_LIMITS.MAX_POINTS_PER_QUIZ || points < -maxPenalty ||
+          (!quizData.correct && points > 0) || (quizData.correct && points < 0)) {
+        return { success: false, error: 'Invalid validated quiz reward.' };
+      }
+
+      const signedEvent = signEvent({
+        ...candidate,
+        verseId: quizData.verseId ?? reference,
+        verseReference: reference,
+        correct: quizData.correct,
+        dateKey: dayKey(timestamp),
+        points
+      });
+
+      // History is a validation/audit log, not the wallet or lifetime quiz counter.
+      // Purchases, other rewards, penalties, and older completions may not be in it.
+      const totals = quizSettlementTotals(current, points);
+      const streakData = addAttemptToStreak(
+        mergeStreakData(current.streakData, streakFromHistory(history)),
+        { type, verseReference: reference, correct: quizData.correct, dateKey: signedEvent.dateKey, timestamp, points }
+      );
+      const currentStreak = countStreak(streakData);
+      const priorVerse = current.verseProgress?.[reference];
+      const progress = recordVerseAttempt(priorVerse, type, quizData.correct, timestamp);
+      const verseProgress = { ...current.verseProgress, [reference]: progress };
+      const previousMastered = progressInteger(current.versesMemorized, countMasteredQuizVerses(current.verseProgress));
+      const versesMemorized = Math.max(0, previousMastered +
+        Number(isMasteredQuizVerse(progress)) - Number(isMasteredQuizVerse(priorVerse)));
+      const baseLevel = knownProgressLevel(current.currentLevel);
+      const projected = { ...current, ...totals, currentStreak, versesMemorized, currentLevel: baseLevel };
+      const newAwards = checkForNewAchievements(projected);
+      const achievements = unionQuizAwards(current.achievements, newAwards);
+      const advancement = checkLevelProgression({ ...projected, achievements });
+      const currentLevel = advancement.canLevelUp ? knownProgressLevel(baseLevel, advancement.nextLevel) : baseLevel;
+      const newlyUnlockedAchievements = unionQuizAwards(current.newlyUnlockedAchievements, newAwards);
+      const unlockables = { ...current.unlockables };
+      if (totals.totalPoints >= 5000) unlockables.lxx = true;
+      if (totals.totalPoints >= 7500) unlockables.masoretic = true;
+      if (totals.totalPoints >= 10000) unlockables.sinaiticus = true;
+      const updates = {
+        ...totals, streakData, currentStreak,
+        longestStreak: Math.max(progressInteger(current.longestStreak), longestStreak(streakData)),
+        currentLevel, achievements, newlyUnlockedAchievements, versesMemorized, unlockables,
+        verseProgress,
+        quizHistory: arrayUnion(signedEvent),
+        lastActiveDate: serverTimestamp(), lastActivityDate: serverTimestamp(), lastValidatedAt: serverTimestamp()
+      };
+      tx.update(ref, updates);
+      return {
+        success: true,
+        validatedData: {
+          ...totals, currentStreak, longestStreak: updates.longestStreak, streakData, currentLevel, achievements,
+          newlyUnlockedAchievements, newAwards, unlockables, versesMemorized, pointsAwarded: points,
+          verseAttempt: { reference, progress }, event: signedEvent,
+          diminishingMultiplier: pointsValidation.diminishingMultiplier
+        }
+      };
+    });
   } catch (error) {
-    console.error('[dbService] Firebase update FAILED:', error);
+    console.error('[dbService] Quiz save failed:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+// Bounds are the existing modes' maximum scores (including their bonuses), not new awards.
+const LEGACY_BONUS_QUIZZES = new Map([
+  ['spelling-bee', [0, 100]], ['words-of-jesus', [0, 50]], ['book-order', [0, 150]],
+  ['storyline-quiz', [0, 630]], ['sword-drill-ultimate', [0, 75]],
+  ['verse-detective', [-50, 350]], ['personal-verse-detective', [-10, 5]], ['bible-trivia', [0, 600]]
+]);
+
+// These modes already award their mode-specific score (not the standard per-verse
+// formula). Preserve that single award and log a distinct receipt for retry safety.
+export const saveBonusQuizCompletion = async (userId, { attemptId, type, reference, correct, points, trackStreak = true }) => {
+  try {
+    const bounds = LEGACY_BONUS_QUIZZES.get(type);
+    if (!bounds || !/^[a-z0-9-]{8,100}$/u.test(attemptId) || typeof correct !== 'boolean' ||
+        !Number.isSafeInteger(points) || points < bounds[0] || points > bounds[1] ||
+        (!correct && points > 0) || (correct && points < 0)) {
+      return { success: false, error: 'Invalid bonus quiz result.' };
+    }
+    const timestamp = Date.now();
+    const ref = doc(db, 'userProgress', userId);
+    return await runTransaction(db, async tx => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists()) return { success: false, error: 'Progress account not found.' };
+      const current = snapshot.data();
+      const receipts = Array.isArray(current.bonusQuizReceipts) ? current.bonusQuizReceipts : [];
+      const existing = receipts.find(receipt => receipt.attemptId === attemptId);
+      if (existing) return {
+        success: true,
+        duplicate: true,
+        validatedData: {
+          totalPoints: progressInteger(current.totalPoints), quizzesCompleted: progressInteger(current.quizzesCompleted),
+          quizSettlementRevision: progressInteger(current.quizSettlementRevision), streakData: current.streakData || {},
+          currentStreak: progressInteger(current.currentStreak), longestStreak: progressInteger(current.longestStreak),
+          currentLevel: current.currentLevel, pointsAwarded: existing.points
+        }
+      };
+
+      const day = dayKey(timestamp);
+      const event = { type, reference: reference || 'N/A', verseReference: reference || 'N/A', correct, points, timestamp, dateKey: day };
+      const streakData = trackStreak ? addAttemptToStreak(current.streakData, event) : (current.streakData || {});
+      const totals = quizSettlementTotals(current, points);
+      const currentStreak = trackStreak ? countStreak(streakData) : progressInteger(current.currentStreak);
+      const updates = {
+        ...totals, streakData, currentStreak,
+        longestStreak: Math.max(progressInteger(current.longestStreak), longestStreak(streakData)),
+        bonusQuizReceipts: [...receipts.slice(-249), { attemptId, type, points, timestamp }],
+        lastActivityDate: serverTimestamp(), lastActiveDate: serverTimestamp()
+      };
+      if (type === 'verse-detective' || type === 'personal-verse-detective') {
+        updates.verseDetectiveCompleted = progressInteger(current.verseDetectiveCompleted) + 1;
+        updates.verseDetectiveCorrect = progressInteger(current.verseDetectiveCorrect) + (correct ? 1 : 0);
+        if (type === 'personal-verse-detective') {
+          const counts = current.personalVerseDetectiveCompletions || {};
+          // Keep the existing daily cap in the settlement when two devices finish together.
+          if (progressInteger(counts[day]) >= 3 && points > 0) {
+            event.points = 0;
+            updates.totalPoints = progressInteger(current.totalPoints);
+            updates.bonusQuizReceipts[updates.bonusQuizReceipts.length - 1].points = 0;
+            updates.streakData = addAttemptToStreak(current.streakData, event);
+          }
+          updates.personalVerseDetectiveCompletions = { ...counts, [day]: progressInteger(counts[day]) + 1 };
+        }
+      }
+      tx.update(ref, updates);
+      const { bonusQuizReceipts, lastActiveDate, lastActivityDate, ...display } = updates;
+      return {
+        success: true,
+        validatedData: { ...display, currentLevel: current.currentLevel, pointsAwarded: bonusQuizReceipts[bonusQuizReceipts.length - 1].points }
+      };
+    });
+  } catch (error) {
+    console.error('[dbService] Bonus quiz save failed:', error);
+    return { success: false, error: error.message };
+  }
+};
+
+export const saveStudyPlanEntry = async (userId, planId, planEntry) => {
+  try {
+    if (typeof planId !== 'string' || !planId.trim()) return { success: false, error: 'Invalid study plan.' };
+    await updateDoc(doc(db, 'userProgress', userId), new FieldPath('studyPlanProgress', planId), planEntry);
+    return { success: true };
+  } catch (error) {
     return { success: false, error: error.message };
   }
 };
@@ -220,69 +266,73 @@ export const purchaseUnlockable = async (userId, unlockableId, pointsCost, talen
     console.log('[dbService] purchaseUnlockable:', { userId, unlockableId, pointsCost, talentsCost });
 
     // Get existing data from DB (this IS the server-side truth)
-    const userDoc = await getDoc(doc(db, 'userProgress', userId));
-    const existingData = userDoc.data() || {};
-    const dbPoints = existingData.totalPoints || 0;
-    const dbTalents = existingData.talents || 0;
+    const ref = doc(db, 'userProgress', userId);
+    return await runTransaction(db, async tx => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists()) return { success: false, error: 'Progress account not found.' };
+      const existingData = snapshot.data();
+      const dbPoints = existingData.totalPoints || 0;
+      const dbTalents = existingData.talents || 0;
 
-    // Validate: user has enough points and talents in the DB
-    if (pointsCost > dbPoints) {
-      console.warn('[dbService] Purchase validation FAILED: insufficient points', { need: pointsCost, have: dbPoints });
-      return {
-        success: false,
-        error: `Insufficient points: need ${pointsCost}, have ${dbPoints}`
+      // Validate: user has enough points and talents in the DB
+      if (pointsCost > dbPoints) {
+        console.warn('[dbService] Purchase validation FAILED: insufficient points', { need: pointsCost, have: dbPoints });
+        return {
+          success: false,
+          error: `Insufficient points: need ${pointsCost}, have ${dbPoints}`
+        };
+      }
+
+      if (talentsCost > dbTalents) {
+        console.warn('[dbService] Purchase validation FAILED: insufficient talents', { need: talentsCost, have: dbTalents });
+        return {
+          success: false,
+          error: `Insufficient talents: need ${talentsCost}, have ${dbTalents}`
+        };
+      }
+
+      const remainingPoints = dbPoints - pointsCost;
+      const remainingTalents = dbTalents - talentsCost;
+
+      // Update unlockables and deduct currency
+      const updatedUnlockables = {
+        ...(existingData.unlockables || {}),
+        [unlockableId]: true
       };
-    }
 
-    if (talentsCost > dbTalents) {
-      console.warn('[dbService] Purchase validation FAILED: insufficient talents', { need: talentsCost, have: dbTalents });
-      return {
-        success: false,
-        error: `Insufficient talents: need ${talentsCost}, have ${dbTalents}`
+      // Track purchase in history for transaction tracking
+      const purchaseRecord = {
+        unlockableId: unlockableId,
+        pointsCost,
+        talentsCost,
+        timestamp: Date.now(),
+        pointsAfter: remainingPoints,
+        talentsAfter: remainingTalents
       };
-    }
 
-    const remainingPoints = dbPoints - pointsCost;
-    const remainingTalents = dbTalents - talentsCost;
-
-    // Update unlockables and deduct currency
-    const updatedUnlockables = {
-      ...(existingData.unlockables || {}),
-      [unlockableId]: true
-    };
-
-    // Track purchase in history for transaction tracking
-    const purchaseRecord = {
-      unlockableId: unlockableId,
-      pointsCost,
-      talentsCost,
-      timestamp: Date.now(),
-      pointsAfter: remainingPoints,
-      talentsAfter: remainingTalents
-    };
-
-    const updateData = {
-      unlockables: updatedUnlockables,
-      totalPoints: remainingPoints,
-      lastPurchaseTimestamp: serverTimestamp(),
-      purchaseHistory: arrayUnion(purchaseRecord)
-    };
-
-    // Only update talents field if talents were used
-    if (talentsCost > 0) {
-      updateData.talents = remainingTalents;
-    }
-
-    await updateDoc(doc(db, 'userProgress', userId), updateData);
-
-    return {
-      success: true,
-      validatedData: {
+      const updateData = {
         unlockables: updatedUnlockables,
         totalPoints: remainingPoints,
-        talents: remainingTalents
+        lastPurchaseTimestamp: serverTimestamp(),
+        purchaseHistory: arrayUnion(purchaseRecord)
+      };
+
+      // Only update talents field if talents were used
+      if (talentsCost > 0) {
+        updateData.talents = remainingTalents;
       }
-    };
+
+      tx.update(ref, updateData);
+
+      return {
+        success: true,
+        validatedData: {
+          unlockables: updatedUnlockables,
+          totalPoints: remainingPoints,
+          talents: remainingTalents
+        }
+      };
+    });
   } catch (error) {
     console.error('[dbService] Purchase FAILED:', error);
     return { success: false, error: error.message };
