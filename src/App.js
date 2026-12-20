@@ -2498,8 +2498,8 @@ const completeBonusQuiz = async (type, points, correct, { reference = 'N/A', tra
     if (progressOwner !== uid || bonusSaveRef.current.has(type)) return null;
     const accountEpoch = progressSessionRef.current.accountEpoch;
     bonusSaveRef.current.add(type);
-    const attemptId = typeof globalThis.crypto?.randomUUID === 'function'
-      ? globalThis.crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2));
+    const attemptId = typeof window.crypto?.randomUUID === 'function'
+      ? window.crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2));
     try {
       const saved = await saveBonusQuizCompletion(uid, { attemptId, type, points, correct, reference, trackStreak });
       if (!settleQuizInView(uid, accountEpoch, userData.totalPoints, saved)) {
