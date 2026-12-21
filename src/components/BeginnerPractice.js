@@ -110,9 +110,9 @@ const panel = 'bg-slate-800 border border-slate-600 rounded-xl p-4 sm:p-5';
 const neutral = 'rounded-lg border border-slate-500 bg-slate-700 px-4 py-3 text-slate-100 hover:bg-slate-600 disabled:opacity-50';
 const primary = 'rounded-lg bg-teal-600 px-4 py-3 font-semibold text-white hover:bg-teal-500 disabled:opacity-50';
 
-export default function BeginnerPractice({ onBack, resolveVerse, translation }) {
-  const [mode, setMode] = useState(null);
-  const [question, setQuestion] = useState(null);
+export default function BeginnerPractice({ onBack, resolveVerse, translation, initialMode = null }) {
+  const [mode, setMode] = useState(initialMode);
+  const [question, setQuestion] = useState(() => initialMode === 'book' ? bookQuestion(BOOKS, 0) : null);
   const [answer, setAnswer] = useState('');
   const [placed, setPlaced] = useState([]);
   const [hints, setHints] = useState(0);
@@ -163,15 +163,15 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation }) 
   function solve() { setFeedback('solved'); }
   function retry() { setAnswer(''); setPlaced([]); setFeedback(''); setHints(0); }
   return (
-    <section className="space-y-4" data-no-pull-refresh>
-      <button type="button" className="flex items-center gap-2 text-teal-200 py-2 font-semibold" onClick={mode ? returnToModes : onBack}><ArrowLeft size={18} /> {mode ? 'All practice drills' : 'Back to training'}</button>
+    <section className="space-y-4" data-no-pull-refresh data-practice-root>
+      <button type="button" className="flex items-center gap-2 text-teal-200 py-2 font-semibold" onClick={mode ? returnToModes : onBack}><ArrowLeft size={18} /> {mode ? 'All practice drills' : 'Back to Main Quizzes'}</button>
       <div className={panel}>
         <h2 className="text-2xl font-bold text-teal-200 flex items-center gap-2"><BookOpen size={24} /> Practice Mode</h2>
         <p className="text-slate-300 mt-2">Learn God's Word at your own pace. No timer, points, penalties or daily attempt limits.</p>
       </div>
-      {!mode && <div className="space-y-2">{MODES.map(([id, title, description]) => <button type="button" key={id} onClick={() => next(id)} className="w-full text-left rounded-xl border border-slate-600 bg-slate-800 p-4 hover:border-teal-400"><div className="font-semibold text-white">{title}</div><div className="mt-1 text-sm text-slate-300">{description}</div></button>)}</div>}
-      {mode === 'tips' && <div className="space-y-3">{TIPS.map(([title, tip]) => <article className={panel} key={title}><h3 className="font-semibold text-teal-200">{title}</h3><p className="mt-2 text-slate-200">{tip}</p></article>)}</div>}
-      {mode === 'book' && <div className={panel}>
+      {!mode && <div className="space-y-2" data-tutorial="practice-drills">{MODES.map(([id, title, description]) => <button type="button" key={id} data-tutorial={'practice-drill-' + id} onClick={() => next(id)} className="w-full text-left rounded-xl border border-slate-600 bg-slate-800 p-4 hover:border-teal-400"><div className="font-semibold text-white">{title}</div><div className="mt-1 text-sm text-slate-300">{description}</div></button>)}</div>}
+      {mode === 'tips' && <div className="space-y-3" data-tutorial="practice-tips">{TIPS.map(([title, tip]) => <article className={panel} key={title} data-tutorial={title === TIPS[0][0] ? 'practice-tip-example' : undefined}><h3 className="font-semibold text-teal-200">{title}</h3><p className="mt-2 text-slate-200">{tip}</p></article>)}</div>}
+      {mode === 'book' && <div className={panel} data-tutorial="practice-book-family">
         <label className="block text-slate-200 mb-2" htmlFor="practice-family">Book family</label>
         <select id="practice-family" className="w-full rounded-lg bg-slate-700 text-white p-3" value={family} onChange={e => { setFamily(e.target.value); next('book', e.target.value); }}>
           <option value="all">All 66 books</option>{BOOK_GROUPS.filter(g => g.books.length > 1).map(g => <option key={g.name}>{g.name}</option>)}
@@ -180,7 +180,7 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation }) 
         {showOrder && BOOK_GROUPS.filter(g => family === 'all' || g.name === family).map(g => <div key={g.name} className="mt-3 text-sm"><h4 className="font-semibold text-teal-200">{g.name}</h4><p className="text-slate-300">{g.books.join(' → ')}</p></div>)}
       </div>}
       {!!status && <div className={panel} role="status"><p className="text-slate-200">{status}</p>{status.startsWith('Could not') && <button type="button" className={primary + ' mt-3'} onClick={() => next(mode)}>Try again</button>}</div>}
-      {question && <div className={panel + ' space-y-4'}>
+      {question && <div className={panel + ' space-y-4'} data-tutorial="practice-question">
         <h3 className="text-lg font-semibold text-white">{question.prompt}</h3>
         {question.reference && mode !== 'choice' && mode !== 'recall' && <p className="text-teal-200 font-semibold">{question.reference}</p>}
         {question.translation && <p className="text-xs text-slate-300">{question.translation}</p>}
@@ -192,10 +192,10 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation }) 
           <div className="flex flex-wrap gap-2">{question.words.filter(w => !placed.includes(w.id)).map(w => <button type="button" className={neutral} key={w.id} disabled={locked} onClick={() => { setPlaced(prev => [...prev, w.id]); setFeedback(''); }}>{w.word}</button>)}</div>
           {!locked && !!placed.length && <button type="button" className="text-teal-200 underline" onClick={() => { setPlaced([]); setFeedback(''); }}>Clear words</button>}
         </div>}
-        {!locked && <div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={!selected.trim() || (mode === 'scramble' && placed.length !== question.words.length)} onClick={check}>Check answer</button><button type="button" className={neutral} disabled={hints >= 3} onClick={() => setHints(n => Math.min(3, n + 1))}><span className="flex items-center gap-2"><Lightbulb size={16} /> Hint ({3 - hints} left)</span></button><button type="button" className={neutral} onClick={solve}>Solve</button></div>}
+        {!locked && <div className="flex flex-wrap gap-2" data-tutorial="practice-actions"><button type="button" className={primary} disabled={!selected.trim() || (mode === 'scramble' && placed.length !== question.words.length)} onClick={check}>Check answer</button><button type="button" data-tutorial="practice-hint" className={neutral} disabled={hints >= 3} onClick={() => setHints(n => Math.min(3, n + 1))}><span className="flex items-center gap-2"><Lightbulb size={16} /> Hint ({3 - hints} left)</span></button><button type="button" data-tutorial="practice-solve" className={neutral} onClick={solve}>Solve</button></div>}
         {!!hints && <ol className="space-y-2 bg-slate-900 rounded-lg p-3 text-amber-100" aria-live="polite">{question.hints.slice(0, hints).map((hint, i) => <li key={i}>Hint {i + 1}: {hint}</li>)}</ol>}
         {feedback === 'retry' && <p role="status" className="text-amber-200">Not quite yet. Try again, use a hint, or reveal the answer. Nothing is lost.</p>}
-        {locked && <div className="rounded-lg bg-teal-900/40 border border-teal-600 p-4 space-y-2" role="status"><h4 className="font-bold text-teal-200">{feedback === 'correct' ? 'Well done!' : 'Let’s learn this one.'}</h4><p className="text-white font-semibold">{question.answer}</p>{question.text && <p className="text-slate-100">{question.text} — {question.reference} ({question.translation})</p>}<p className="text-slate-200 text-sm">{question.explanation}</p><div className="flex flex-wrap gap-2 pt-2"><button type="button" className={primary} onClick={() => next(mode)}>Next question</button><button type="button" className={neutral} onClick={retry}><span className="flex items-center gap-2"><RefreshCw size={16} /> Practice again</span></button></div></div>}
+        {locked && <div data-tutorial="practice-answer" className="rounded-lg bg-teal-900/40 border border-teal-600 p-4 space-y-2" role="status"><h4 className="font-bold text-teal-200">{feedback === 'correct' ? 'Well done!' : 'Let’s learn this one.'}</h4><p className="text-white font-semibold">{question.answer}</p>{question.text && <p className="text-slate-100">{question.text} — {question.reference} ({question.translation})</p>}<p className="text-slate-200 text-sm">{question.explanation}</p><div className="flex flex-wrap gap-2 pt-2"><button type="button" className={primary} onClick={() => next(mode)}>Next question</button><button type="button" className={neutral} onClick={retry}><span className="flex items-center gap-2"><RefreshCw size={16} /> Practice again</span></button></div></div>}
       </div>}
     </section>
   );
