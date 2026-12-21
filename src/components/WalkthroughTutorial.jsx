@@ -118,6 +118,14 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
       navigate: 'home'
     },
     {
+      id: 'practice-level-setting',
+      title: 'Your Scripture memorization level',
+      description: 'Choose Beginner, Intermediate, Advanced or Elite, follow your earned Sword Drill level, or take the three-question self-assessment. Practice difficulty changes without changing scored progress.',
+      selector: '[data-tutorial="practice-level-setting"]',
+      position: 'top',
+      navigate: 'beginner-practice'
+    },
+    {
       id: 'practice-drills',
       title: 'Choose a practice drill',
       description: 'Learn book order and Bible basics, or practice the four main quiz styles. Every drill is available without level requirements.',
@@ -277,7 +285,7 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
     }
   ];
 
-  const practiceIds = ['practice-mode', 'practice-drills', 'practice-book-family', 'practice-hint', 'practice-solve', 'practice-tips', 'quiz-modes'];
+  const practiceIds = ['practice-mode', 'practice-level-setting', 'practice-drills', 'practice-book-family', 'practice-hint', 'practice-solve', 'practice-tips', 'quiz-modes'];
   const tutorialSteps = topic === 'practice' ? allSteps.filter(step => practiceIds.includes(step.id)) : allSteps;
   const currentStepData = tutorialSteps[currentStep];
 
