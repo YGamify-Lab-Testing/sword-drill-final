@@ -132,6 +132,8 @@ import { getLocalVerseByReference, getLocalVersesRange } from './services/localB
 import { recordQuizAttempt } from './services/quizTracker';
 import PracticeReview from './components/PracticeReview';
 import BeginnerPractice from './components/BeginnerPractice';
+import ScriptureLevelSettings from './components/ScriptureLevelSettings';
+import { PRACTICE_LEVEL_OPTIONS, effectivePracticeLevel, mergePracticeProfile, normalizePracticeProfile } from './services/scripturePracticeProfile';
 import SpiritualGiftsExam from './components/SpiritualGiftsExam';
 import DailyMissionBoard from './components/DailyMissionBoard';
 import ChallengeLadders from './components/ChallengeLadders';
@@ -1114,6 +1116,7 @@ const mergeProgressRecords = (localProgress = {}, remoteProgress = {}, localStre
     totalPoints: remoteProgress.totalPoints ?? localProgress.totalPoints ?? 0,
     achievements,
     selectedTranslation: safeTranslation,
+     scripturePracticeProfile: mergePracticeProfile(localProgress.scripturePracticeProfile, remoteProgress.scripturePracticeProfile),
     includeApocrypha: remoteProgress.includeApocrypha ?? localProgress.includeApocrypha ?? false,
     verseProgress,
     // Preserve the Personal Bank across login hydration.
@@ -1831,6 +1834,7 @@ const SwordDrillApp = () => {
     totalPoints: 0,
     achievements: [],
     selectedTranslation: 'ESV',
+    scripturePracticeProfile: null,
     includeApocrypha: false,
     simplifiedMode: false, // Modernize archaic language in public domain translations
     verseProgress: {}, // NEW: Track progress for each verse
@@ -1912,6 +1916,17 @@ const SwordDrillApp = () => {
   const personalBankSync = usePersonalBankSync(currentUser?.uid);
   const userData = useMemo(() => ({...baseUserData, ...personalBankSync.bank}), [baseUserData, personalBankSync.bank]);
   const updatePersonalBank = next => personalBankSync.updateBank(personalBankSync.bank, next, personalBankSync.scope);
+  const practiceLevel = effectivePracticeLevel(userData.scripturePracticeProfile, userData.currentLevel);
+  const saveScriptureLevel = async level => {
+    if (!PRACTICE_LEVEL_OPTIONS.includes(level)) return;
+    const profile = { level, updatedAt: Math.max(Date.now(), (normalizePracticeProfile(userData.scripturePracticeProfile)?.updatedAt || 0) + 1) };
+    setUserData(prev => ({ ...prev, scripturePracticeProfile: profile }));
+    const uid = currentUser?.uid;
+    if (uid && progressOwner === uid) {
+      const result = await updateUserProgress(uid, { scripturePracticeProfile: profile });
+      if (!result.success && progressSessionRef.current.uid === uid) showToast('Practice level saved on this device. Cloud sync will retry on your next sign-in.', 'warning');
+    }
+  };
 
   // Utility function to play cha-ching sound when spending points
   const playChaChing = () => {
@@ -2409,6 +2424,7 @@ const hydrateAccountProgress = useCallback(async (user) => {
           totalPoints: result.progress.totalPoints || 0,
           achievements: Array.isArray(result.progress.achievements) ? result.progress.achievements : [],
           selectedTranslation: normalizeTranslation(result.progress.selectedTranslation || result.user.selectedTranslation || 'ESV'),
+           scripturePracticeProfile: normalizePracticeProfile(result.progress.scripturePracticeProfile),
           includeApocrypha: result.user.includeApocrypha || false,
           verseProgress: verseProgressData,
           currentLevel: result.progress.currentLevel || 'Beginner',
@@ -2504,6 +2520,10 @@ const hydrateAccountProgress = useCallback(async (user) => {
           );
         }
 
+        const practiceProfile = mergedProgress.scripturePracticeProfile;
+        if (practiceProfile && practiceProfile.updatedAt > (loadedUserData.scripturePracticeProfile?.updatedAt || 0)) {
+          updateUserProgress(user.uid, { scripturePracticeProfile: practiceProfile }).catch(err => console.warn('Practice level sync pending:', err));
+        }
         setUserData(mergedProgress);
         setProgressOwner(user.uid);
         setIsLoggedIn(true);
@@ -5411,7 +5431,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       <div className="mb-5">
         <button type="button" data-tutorial="practice-mode" onClick={() => setCurrentView('beginner-practice')} className="w-full text-left rounded-xl border border-teal-500/60 bg-slate-800 hover:bg-slate-700 p-4 transition-colors">
           <div className="flex items-center gap-2 text-teal-200 font-bold text-lg"><BookOpen size={20} /> Practice Mode</div>
-          <p className="text-slate-300 text-sm mt-1">Learn at your own pace with 3 free hints, Solve, and no points or penalties.</p>
+          <p className="text-slate-300 text-sm mt-1">Unlimited {practiceLevel.toLowerCase()} practice · 3 free hints · Solve · No points or penalties.</p>
         </button>
       </div>
 
@@ -8971,6 +8991,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
           )}
         </div>
 
+        <ScriptureLevelSettings key={currentUser?.uid || 'guest'} profile={userData.scripturePracticeProfile} earnedLevel={userData.currentLevel} onSave={saveScriptureLevel} />
+
         <div className="bg-slate-700/50 rounded-xl p-4 border border-slate-600">
           <label className="block text-white font-bold mb-3">Bible Translation</label>
           <select
@@ -10383,7 +10405,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         }}
       >
         {currentView === 'home' && HomeView()}
-        {(currentView === 'beginner-practice' || (showWalkthrough && currentView.startsWith('practice-guide-'))) && <BeginnerPractice key={currentView} initialMode={currentView === 'practice-guide-tips' ? 'tips' : currentView.startsWith('practice-guide-') ? 'book' : null} onBack={() => setCurrentView('home')} resolveVerse={resolveVerseText} translation={userData.selectedTranslation || 'ESV'} />}
+        {(currentView === 'beginner-practice' || (showWalkthrough && currentView.startsWith('practice-guide-'))) && <BeginnerPractice key={currentView + ':' + (currentView.startsWith('practice-guide-') ? 'demo' : practiceLevel) + ':' + (currentUser?.uid || 'guest')} initialMode={currentView === 'practice-guide-tips' ? 'tips' : currentView.startsWith('practice-guide-') ? 'book' : null} isGuided={currentView.startsWith('practice-guide-')} profile={userData.scripturePracticeProfile} earnedLevel={userData.currentLevel} onSaveLevel={saveScriptureLevel} onBack={() => setCurrentView('home')} resolveVerse={resolveVerseText} translation={userData.selectedTranslation || 'ESV'} />}
         {currentView === 'whats-new' && <SwordDrillWhatsNew onPracticeTour={startPracticeWalkthrough} onBack={()=>setCurrentView('home')} onNavigate={view=>{setInitialResearchNote(null);setInitialSharpPrompt(null);setShowMenu(false);setCurrentView(view);}} />}
         {currentView === 'quiz' && quizState?.type === 'verse-scramble' && (
           <VerseScrambleQuiz
