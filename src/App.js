@@ -1746,6 +1746,7 @@ const SwordDrillApp = () => {
     toggleMainMenu();
   };
   const [showWalkthrough, setShowWalkthrough] = useState(false);
+  const [walkthroughTopic, setWalkthroughTopic] = useState(null);
   const [isMandatoryWalkthrough, setIsMandatoryWalkthrough] = useState(false);
   const [showCoursesDropdown, setShowCoursesDropdown] = useState(false);
   const [showAssociateCourses, setShowAssociateCourses] = useState(false);
@@ -1983,19 +1984,30 @@ const SwordDrillApp = () => {
       setCurrentView('home');
       setShowMenu(false);
       setIsMandatoryWalkthrough(true);
+      setWalkthroughTopic(null);
       setShowWalkthrough(true);
     }
   }, [isLoggedIn, isInitialLoading]);
 
   const handleWalkthroughComplete = () => {
-    localStorage.setItem(ONBOARDING_TUTORIAL_COMPLETED_KEY, 'true');
+    if (!walkthroughTopic) localStorage.setItem(ONBOARDING_TUTORIAL_COMPLETED_KEY, 'true');
+    if (walkthroughTopic === 'practice') setCurrentView('beginner-practice');
+    setWalkthroughTopic(null);
     setIsMandatoryWalkthrough(false);
     setShowWalkthrough(false);
   };
 
   const handleWalkthroughClose = () => {
     if (isMandatoryWalkthrough) return;
+    if (currentView.startsWith('practice-guide-')) setCurrentView('beginner-practice');
+    setWalkthroughTopic(null);
     setShowWalkthrough(false);
+  };
+  const startPracticeWalkthrough = () => {
+    setIsMandatoryWalkthrough(false);
+    setWalkthroughTopic('practice');
+    setShowMenu(false);
+    setShowWalkthrough(true);
   };
 
   // Monitor for streak loss and show redemption offer
@@ -5397,14 +5409,14 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
 
       <div className="mb-5">
-        <button type="button" onClick={() => setCurrentView('beginner-practice')} className="w-full text-left rounded-xl border border-teal-500/60 bg-slate-800 hover:bg-slate-700 p-4 transition-colors">
+        <button type="button" data-tutorial="practice-mode" onClick={() => setCurrentView('beginner-practice')} className="w-full text-left rounded-xl border border-teal-500/60 bg-slate-800 hover:bg-slate-700 p-4 transition-colors">
           <div className="flex items-center gap-2 text-teal-200 font-bold text-lg"><BookOpen size={20} /> Practice Mode</div>
           <p className="text-slate-300 text-sm mt-1">Learn at your own pace with 3 free hints, Solve, and no points or penalties.</p>
         </button>
       </div>
 
       <div>
-        <h3 className="text-lg sm:text-xl font-bold text-amber-400 mb-3 sm:mb-4">Start Training</h3>
+        <h3 data-tutorial="main-quizzes-heading" className="text-lg sm:text-xl font-bold text-amber-400 mb-3 sm:mb-4">Main Quizzes</h3>
         <div className="space-y-2 sm:space-y-3" data-tutorial="quiz-modes">
           <button
   onClick={() => startQuiz('fill-blank')}
@@ -10371,8 +10383,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         }}
       >
         {currentView === 'home' && HomeView()}
-        {currentView === 'beginner-practice' && <BeginnerPractice onBack={() => setCurrentView('home')} resolveVerse={resolveVerseText} translation={userData.selectedTranslation || 'ESV'} />}
-        {currentView === 'whats-new' && <SwordDrillWhatsNew onBack={()=>setCurrentView('home')} onNavigate={view=>{setInitialResearchNote(null);setInitialSharpPrompt(null);setShowMenu(false);setCurrentView(view);}} />}
+        {(currentView === 'beginner-practice' || (showWalkthrough && currentView.startsWith('practice-guide-'))) && <BeginnerPractice key={currentView} initialMode={currentView === 'practice-guide-tips' ? 'tips' : currentView.startsWith('practice-guide-') ? 'book' : null} onBack={() => setCurrentView('home')} resolveVerse={resolveVerseText} translation={userData.selectedTranslation || 'ESV'} />}
+        {currentView === 'whats-new' && <SwordDrillWhatsNew onPracticeTour={startPracticeWalkthrough} onBack={()=>setCurrentView('home')} onNavigate={view=>{setInitialResearchNote(null);setInitialSharpPrompt(null);setShowMenu(false);setCurrentView(view);}} />}
         {currentView === 'quiz' && quizState?.type === 'verse-scramble' && (
           <VerseScrambleQuiz
             key={`verse-scramble-${quizState.verse.reference}`}
@@ -10512,8 +10524,10 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
             onNavigate={setCurrentView}
             onStartWalkthrough={() => {
               setIsMandatoryWalkthrough(false);
+              setWalkthroughTopic(null);
               setShowWalkthrough(true);
             }}
+            onStartPracticeWalkthrough={startPracticeWalkthrough}
           />
         )}
         {currentView === 'bonus-quizzes' && <BonusQuizzesView />}
@@ -12747,6 +12761,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       {showWalkthrough && (
         <WalkthroughTutorial
           mandatory={isMandatoryWalkthrough}
+          topic={walkthroughTopic}
           onClose={handleWalkthroughClose}
           onComplete={handleWalkthroughComplete}
           onNavigate={setCurrentView}
