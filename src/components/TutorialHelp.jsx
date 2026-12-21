@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, BookOpen, Target, Flame, Trophy, Calendar, Zap, Brain, Award, Coins, Star, TrendingUp, Shield, Users, Clock, CheckCircle, AlertCircle, Info, Lightbulb, Play } from 'lucide-react';
 
-const TutorialHelp = ({ onBack, onNavigate, onStartWalkthrough }) => {
+const TutorialHelp = ({ onBack, onNavigate, onStartWalkthrough, onStartPracticeWalkthrough }) => {
   const [expandedSections, setExpandedSections] = useState({});
 
   const toggleSection = (sectionId) => {
@@ -22,7 +22,7 @@ const TutorialHelp = ({ onBack, onNavigate, onStartWalkthrough }) => {
           title: 'Welcome to Sword Drill!',
           content: 'Sword Drill is your ultimate Bible memorization companion. The name comes from the competitive Bible verse finding game, but this app goes far beyond that to help you master Scripture through spaced repetition, multiple quiz types, and gamified progression.',
           tips: [
-            'Start with Memory Verse Practice to build your foundation',
+            'Start with Practice Mode above Main Quizzes to build your foundation without points or time pressure',
             'Complete quizzes daily to maintain your streak',
             'Focus on mastering verses before moving to harder content'
           ]
@@ -39,17 +39,40 @@ const TutorialHelp = ({ onBack, onNavigate, onStartWalkthrough }) => {
       ]
     },
     {
+      id: 'practice-mode',
+      title: 'Practice Mode — Feature How-To',
+      icon: Lightbulb,
+      color: 'from-teal-600 to-emerald-600',
+      subsections: [
+        {
+          title: 'Getting started',
+          content: 'Tap Practice Mode on the home screen, just above Main Quizzes. Choose any practice activity regardless of your level. There are no timers, daily attempt caps, point rewards or penalties.',
+          tips: ['Start with Bible Basics and Book Order if you are new to Scripture.', 'Practice Fill in the Blank, Multiple Choice, Reference Recall and Verse Scramble with beginner verses.', 'The main scored quizzes remain in Main Quizzes; practice does not consume their attempts.']
+        },
+        {
+          title: 'Hints, Solve and retry',
+          content: 'Each practice question provides three free progressive hints. Tap Hint to reveal one at a time; tap Solve to see the correct answer and explanation.',
+          tips: ['Check answer lets you try again without losing points.', 'After the answer is revealed, tap Practice again to recall it or Next question to keep learning.', 'Practice does not award points, currency, streak credit or level progression.']
+        },
+        {
+          title: 'Book order and memory skills',
+          content: 'Study all 66 books or choose a smaller book family. Learn which book comes immediately before or after another. Bible Basics explains references, book groups and context.',
+          tips: ['Select Study the book order to see the books in sequence.', 'Open Memory Tips for read-cover-recall, spaced review, small chunks, first-letter cues and understanding context.', 'Repeat short sessions until you feel ready for Main Quizzes.']
+        }
+      ]
+    },
+    {
       id: 'quiz-modes',
-      title: 'All Quiz Modes Explained',
+      title: 'Main Quizzes Explained',
       icon: Target,
       color: 'from-purple-500 to-purple-600',
       subsections: [
         {
           title: 'Daily Quiz Limits - Healthy Engagement',
-          content: 'To encourage balanced daily practice and prevent burnout, each quiz type has a daily limit of 20 quizzes. This resets automatically at midnight based on your local time.',
+          content: 'To encourage balanced daily practice and prevent burnout, the main quiz types have a daily limit of 5 quizzes each; Practice Mode is unlimited. This resets automatically at midnight based on your local time.',
           tips: [
-            'Each quiz type limited to 20 per day (Fill-in-Blank, Multiple Choice, Reference Recall, Verse Scramble, Verse Detective)',
-            'Quiz buttons show "X/20 left" indicator with color-coding',
+            'Each main quiz type limited to 5 per day (Fill-in-Blank, Multiple Choice, Reference Recall, Verse Scramble, Verse Detective)',
+            'Main quiz buttons show "X/5" with color-coded remaining attempts',
             'Green indicator: quizzes available | Red indicator: limit reached',
             'Automatic reset at midnight (local time)',
             'Encourages balanced practice across different quiz types',
@@ -66,7 +89,7 @@ const TutorialHelp = ({ onBack, onNavigate, onStartWalkthrough }) => {
             'Mastered verses appear less frequently',
             'Use the Enhanced Review feature after wrong answers to reinforce learning',
             'Points earned: 10-40 based on your level',
-            'Daily limit: 20 quizzes per day'
+            'Daily limit: 5 main quizzes per day for this type'
           ]
         },
         {
@@ -77,7 +100,7 @@ const TutorialHelp = ({ onBack, onNavigate, onStartWalkthrough }) => {
             'Include chapter and verse numbers (e.g., "John 3:16")',
             'Fuzzy matching helps with minor spelling variations',
             'Points earned: 15-60 based on your level',
-            'Daily limit: 20 quizzes per day'
+            'Daily limit: 5 main quizzes per day for this type'
           ]
         },
         {
@@ -89,7 +112,7 @@ const TutorialHelp = ({ onBack, onNavigate, onStartWalkthrough }) => {
             'Reset the quiz anytime if you get stuck',
             'Available in Practice Review for missed verses',
             'Points earned: 20-80 based on your level',
-            'Daily limit: 20 quizzes per day'
+            'Daily limit: 5 main quizzes per day for this type'
           ]
         },
         {
@@ -1359,6 +1382,10 @@ const TutorialHelp = ({ onBack, onNavigate, onStartWalkthrough }) => {
                 {/* Section Content */}
                 {isExpanded && (
                   <div className="px-6 py-4 space-y-6 animate-slideDown">
+                    {section.id === 'practice-mode' && <div className="flex flex-wrap gap-2">
+                      <button type="button" className="bg-teal-700 text-white font-semibold rounded-lg px-4 py-3" onClick={() => onNavigate('beginner-practice')}>Open Practice Mode</button>
+                      {onStartPracticeWalkthrough && <button type="button" className="border border-teal-500 text-teal-200 font-semibold rounded-lg px-4 py-3" onClick={onStartPracticeWalkthrough}>Practice Mode walkthrough</button>}
+                    </div>}
                     {section.subsections.map((subsection, subIndex) => (
                       <div
                         key={subIndex}
@@ -1409,7 +1436,7 @@ const TutorialHelp = ({ onBack, onNavigate, onStartWalkthrough }) => {
               onClick={onBack}
               className="px-8 py-3 bg-gradient-to-r from-purple-600 to-teal-600 hover:from-purple-500 hover:to-teal-500 text-white font-bold rounded-lg transition-all transform hover:scale-105 shadow-lg"
             >
-              Start Training Now! →
+              Return to Main Quizzes →
             </button>
           </div>
         </div>
