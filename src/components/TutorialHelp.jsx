@@ -46,8 +46,13 @@ const TutorialHelp = ({ onBack, onNavigate, onStartWalkthrough, onStartPracticeW
       subsections: [
         {
           title: 'Getting started',
-          content: 'Tap Practice Mode on the home screen, just above Main Quizzes. Choose any practice activity regardless of your level. There are no timers, daily attempt caps, point rewards or penalties.',
-          tips: ['Start with Bible Basics and Book Order if you are new to Scripture.', 'Practice Fill in the Blank, Multiple Choice, Reference Recall and Verse Scramble with beginner verses.', 'The main scored quizzes remain in Main Quizzes; practice does not consume their attempts.']
+          content: 'Tap Practice Mode on the home screen, just above Main Quizzes. Practice is always available, even after reaching your main quiz limits. There are no timers, daily attempt caps, cooldowns, point rewards or penalties.',
+          tips: ['Start with Bible Basics and Book Order if you are new to Scripture.', 'Practice Fill in the Blank, Multiple Choice, Reference Recall and Verse Scramble with verses at your current practice level.', 'The main scored quizzes remain in Main Quizzes; practice does not consume their attempts.']
+        },
+        {
+          title: 'Scripture memorization level',
+          content: 'Practice automatically follows your earned Sword Drill level unless you choose a different memorization level. On your first visit, take a brief three-question self-assessment or skip it. Change your preference in Settings or Practice Mode anytime.',
+          tips: ['Beginner: familiar short verses and simple blanks; Intermediate: less familiar verses and short passages.', 'Advanced: deeper passages, more blanks and closer reference choices; Elite: more demanding advanced passages and additional blanks.', 'The suggestion is self-reported, not a formal mastery test. It never changes your earned rank, points, streaks or unlocks.']
         },
         {
           title: 'Hints, Solve and retry',
