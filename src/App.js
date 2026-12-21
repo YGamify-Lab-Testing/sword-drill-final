@@ -131,6 +131,7 @@ import { DAILY_VERSES_POOL } from './dailyVerses';
 import { getLocalVerseByReference, getLocalVersesRange } from './services/localBibleProvider';
 import { recordQuizAttempt } from './services/quizTracker';
 import PracticeReview from './components/PracticeReview';
+import BeginnerPractice from './components/BeginnerPractice';
 import SpiritualGiftsExam from './components/SpiritualGiftsExam';
 import DailyMissionBoard from './components/DailyMissionBoard';
 import ChallengeLadders from './components/ChallengeLadders';
@@ -5395,6 +5396,13 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       </div>
 
 
+      <div className="mb-5">
+        <button type="button" onClick={() => setCurrentView('beginner-practice')} className="w-full text-left rounded-xl border border-teal-500/60 bg-slate-800 hover:bg-slate-700 p-4 transition-colors">
+          <div className="flex items-center gap-2 text-teal-200 font-bold text-lg"><BookOpen size={20} /> Practice Mode</div>
+          <p className="text-slate-300 text-sm mt-1">Learn at your own pace with 3 free hints, Solve, and no points or penalties.</p>
+        </button>
+      </div>
+
       <div>
         <h3 className="text-lg sm:text-xl font-bold text-amber-400 mb-3 sm:mb-4">Start Training</h3>
         <div className="space-y-2 sm:space-y-3" data-tutorial="quiz-modes">
@@ -10363,6 +10371,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         }}
       >
         {currentView === 'home' && HomeView()}
+        {currentView === 'beginner-practice' && <BeginnerPractice onBack={() => setCurrentView('home')} resolveVerse={resolveVerseText} translation={userData.selectedTranslation || 'ESV'} />}
         {currentView === 'whats-new' && <SwordDrillWhatsNew onBack={()=>setCurrentView('home')} onNavigate={view=>{setInitialResearchNote(null);setInitialSharpPrompt(null);setShowMenu(false);setCurrentView(view);}} />}
         {currentView === 'quiz' && quizState?.type === 'verse-scramble' && (
           <VerseScrambleQuiz
