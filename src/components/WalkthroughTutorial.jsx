@@ -14,13 +14,13 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
  * @param {Function} onOpenMenu - Callback to open the menu
  * @param {boolean} mandatory - If true, tutorial cannot be exited early
  */
-const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mandatory = false }) => {
+const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mandatory = false, topic = null }) => {
   const [currentStep, setCurrentStep] = useState(0);
   const [spotlightPosition, setSpotlightPosition] = useState(null);
   const overlayRef = useRef(null);
 
   // Tutorial steps - each highlights a specific feature
-  const tutorialSteps = [
+  const allSteps = [
     {
       id: 'welcome',
       title: 'Welcome to Sword Drill!',
@@ -110,10 +110,58 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
       navigate: 'home'
     },
     {
+      id: 'practice-mode',
+      title: 'Practice Mode',
+      description: 'Start here if you are new to Scripture or want to review. This is an unlimited, untimed learning area with no points gained or lost. Try it before the scored Main Quizzes.',
+      selector: '[data-tutorial="practice-mode"]',
+      position: 'top',
+      navigate: 'home'
+    },
+    {
+      id: 'practice-drills',
+      title: 'Choose a practice drill',
+      description: 'Learn book order and Bible basics, or practice the four main quiz styles. Every drill is available without level requirements.',
+      selector: '[data-tutorial="practice-drill-book"]',
+      position: 'bottom',
+      navigate: 'beginner-practice'
+    },
+    {
+      id: 'practice-book-family',
+      title: 'Learn the book order',
+      description: 'Choose a book family or all 66 books. Tap Study the book order to review the sequence before answering. Try it now.',
+      selector: '[data-tutorial="practice-book-family"]',
+      position: 'bottom',
+      navigate: 'practice-guide-book'
+    },
+    {
+      id: 'practice-hint',
+      title: 'Three free hints',
+      description: 'Tap Hint to reveal a clue. Each question has three progressive hints, and they never cost points. Try tapping Hint on the example question.',
+      selector: '[data-tutorial="practice-hint"]',
+      position: 'top',
+      navigate: 'practice-guide-hint'
+    },
+    {
+      id: 'practice-solve',
+      title: 'Solve and learn',
+      description: 'Tap Solve to see the correct answer and explanation. Use Practice again to recall the answer or Next question to continue. No points or attempts are lost.',
+      selector: '[data-tutorial="practice-solve"], [data-tutorial="practice-answer"]',
+      position: 'top',
+      navigate: 'practice-guide-solve'
+    },
+    {
+      id: 'practice-tips',
+      title: 'Memory tips',
+      description: 'Use read-cover-recall, small chunks, spaced reviews and reference cues. Read the example tip, then explore the rest in Practice Mode.',
+      selector: '[data-tutorial="practice-tip-example"]',
+      position: 'bottom',
+      navigate: 'practice-guide-tips'
+    },
+    {
       id: 'quiz-modes',
-      title: 'Practice Quiz Modes',
-      description: 'Start quizzes from here. Next, each core quiz type is explained in its own step.',
-      selector: '[data-tutorial="quiz-modes"]',
+      title: 'Main Quizzes',
+      description: 'When you feel ready, use Main Quizzes. These scored activities have normal points, daily attempt limits and progression. Practice Mode is separate.',
+      selector: '[data-tutorial="main-quizzes-heading"]',
       position: 'center',
       navigate: 'home'
     },
@@ -229,6 +277,8 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
     }
   ];
 
+  const practiceIds = ['practice-mode', 'practice-drills', 'practice-book-family', 'practice-hint', 'practice-solve', 'practice-tips', 'quiz-modes'];
+  const tutorialSteps = topic === 'practice' ? allSteps.filter(step => practiceIds.includes(step.id)) : allSteps;
   const currentStepData = tutorialSteps[currentStep];
 
   // Handle navigation when step changes
@@ -239,11 +289,12 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
     }
 
     // Open menu if this step requires it
-    if (currentStepData.openMenu && onOpenMenu) {
-      // Delay slightly to allow navigation to complete first
-      setTimeout(() => {
-        onOpenMenu(true);
-      }, 150);
+    if (onOpenMenu) {
+      if (!currentStepData.openMenu) onOpenMenu(false);
+      else {
+        const timer = setTimeout(() => onOpenMenu(true), 150);
+        return () => clearTimeout(timer);
+      }
     }
   }, [currentStep, currentStepData.navigate, currentStepData.openMenu, onNavigate, onOpenMenu]);
 
@@ -270,6 +321,9 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
       }
     };
 
+    // Keep interactive practice spotlights aligned as hints/answers appear.
+    let observer;
+    let positionTimeout;
     // Retry briefly to survive route/menu transitions and animations
     let attempts = 0;
     const maxAttempts = 15;
@@ -283,7 +337,12 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
       const element = document.querySelector(currentStepData.selector);
       if (element) {
         element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(updatePosition, 220);
+        positionTimeout = setTimeout(updatePosition, 220);
+        const practiceRoot = element.closest('[data-practice-root]');
+        if (practiceRoot && typeof MutationObserver !== 'undefined') {
+          observer = new MutationObserver(updatePosition);
+          observer.observe(practiceRoot, { childList: true, subtree: true, characterData: true });
+        }
         clearInterval(interval);
       } else if (attempts >= maxAttempts) {
         setSpotlightPosition(null);
@@ -297,6 +356,8 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
 
     return () => {
       clearInterval(interval);
+      clearTimeout(positionTimeout);
+      observer?.disconnect();
       window.removeEventListener('scroll', updatePosition, true);
       window.removeEventListener('resize', updatePosition);
     };
@@ -345,13 +406,14 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
         };
       }
 
+      const showAboveSpotlight = spotlightPosition && spotlightPosition.top > viewportHeight * 0.48;
       return {
-        top: 'auto',
+        top: showAboveSpotlight ? 'max(12px, env(safe-area-inset-top))' : 'auto',
         right: '12px',
-        bottom: 'max(12px, env(safe-area-inset-bottom))',
+        bottom: showAboveSpotlight ? 'auto' : 'max(12px, env(safe-area-inset-bottom))',
         left: '12px',
         width: 'auto',
-        maxHeight: 'calc(100dvh - 24px)',
+        maxHeight: spotlightPosition ? Math.max(160, showAboveSpotlight ? spotlightPosition.top - 24 : viewportHeight - spotlightPosition.top - spotlightPosition.height - 24) + 'px' : 'calc(100dvh - 24px)',
         overflowY: 'auto',
         transform: 'none'
       };
@@ -497,13 +559,13 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
         {/* Navigation */}
         <div className="px-6 pb-6">
           {/* Progress dots */}
-          <div className="flex justify-center gap-2 mb-4">
+          <div className="flex flex-wrap justify-center gap-1.5 mb-4">
             {tutorialSteps.map((_, index) => (
               <div
                 key={index}
                 className={`h-2 rounded-full transition-all duration-300 ${
                   index === currentStep
-                    ? 'w-8 bg-amber-500'
+                    ? 'w-6 bg-amber-500'
                     : index < currentStep
                     ? 'w-2 bg-green-500'
                     : 'w-2 bg-slate-600'
