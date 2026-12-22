@@ -5429,9 +5429,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
 
       <div className="mb-5">
-        <button type="button" data-tutorial="practice-mode" onClick={() => setCurrentView('beginner-practice')} className="w-full text-left rounded-xl border border-teal-500/60 bg-slate-800 hover:bg-slate-700 p-4 transition-colors">
-          <div className="flex items-center gap-2 text-teal-200 font-bold text-lg"><BookOpen size={20} /> Practice Mode</div>
-          <p className="text-slate-300 text-sm mt-1">Unlimited {practiceLevel.toLowerCase()} practice · 3 free hints · Solve · No points or penalties.</p>
+        <button type="button" data-tutorial="practice-mode" onClick={() => setCurrentView('beginner-practice')} className="w-full text-left rounded-xl border border-amber-500/70 bg-gradient-to-br from-amber-900 to-amber-800 hover:border-amber-400 hover:from-amber-800 hover:to-amber-700 focus-visible:outline-2 focus-visible:outline-amber-300 p-4 transition-colors">
+          <div className="flex items-center gap-2 text-amber-100 font-bold text-lg"><BookOpen size={20} /> Practice Mode</div>
+          <p className="text-amber-100 text-sm mt-1">Unlimited {practiceLevel.toLowerCase()} practice · 3 free hints · Solve · No points or penalties.</p>
         </button>
       </div>
 
