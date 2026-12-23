@@ -20,13 +20,13 @@ npx --no-install tsx scripts/sharp/phase12w-verify.ts
 npx --no-install tsx scripts/sharp/phase12x-verify.ts
 npx --no-install tsx scripts/sharp/phase12y-verify.ts
 npx --no-install tsx scripts/sharp/phase12w-live.ts
-# OpenLXX source snapshot independently imported and checked (55 books, 29389 verses).
-python3 scripts/sharp/import_openlxx.py --download --sha256 e50d1ce040fd611d95e05295d9eeb8115ad8129cbfeee90d95c0594a47005578
+# OpenLXX source snapshot independently downloaded, SQLite-checked and imported (55 books, 29389 verses, 590164 tagged words; all per-book coverage matches prior production).
+python3 scripts/sharp/import_openlxx.py --download --sha256 69f19716b25e73bc1a7ae1afef5301a41f41a7bb316fbfc82459e2938788d667
 python3 -c 'import json; m=json.load(open("src/features/sharp/data/lxxCoverage.json")); assert len(m["books"])==55 and sum(b["verses"] for b in m["books"])==29389 and sum(b["tagged"] for b in m["books"])==590164'
 python3 scripts/sharp/import_geo_atlas.py
 node scripts/sharp/geo-atlas-verify.mjs
 node scripts/sharp/why-christ-verify.mjs
 node scripts/sharp/academy-exam-integrity-verify.mjs
-CI=true npm test -- --watchAll=false --runInBand --runTestsByPath src/components/AcademyExamGuard.test.jsx src/components/CoreQuizView.test.jsx src/components/QuizFeedbackToast.test.jsx src/components/SwordDrillWhatsNew.test.jsx
+CI=true npm test -- --watchAll=false --runInBand --runTestsByPath src/components/AcademyExamGuard.test.jsx src/components/CoreQuizView.test.jsx src/components/QuizFeedbackToast.test.jsx src/components/SwordDrillWhatsNew.test.jsx src/services/practiceMastery.test.js
 CI=false npm run build
 
