@@ -126,6 +126,14 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
       navigate: 'beginner-practice'
     },
     {
+      id: 'practice-mastery',
+      title: 'Master a few verses at a time',
+      description: 'Study your first three verses. Earn three independent correct answers in each of the four quiz types for every verse. When all are mastered, two more unlock. Continue mastery picks the skills that need the most practice.',
+      selector: '[data-tutorial="practice-mastery"] h3',
+      position: 'bottom',
+      navigate: 'beginner-practice'
+    },
+    {
       id: 'practice-drills',
       title: 'Choose a practice drill',
       description: 'Learn book order and Bible basics, or practice the four main quiz styles. Every drill is available without level requirements.',
@@ -144,7 +152,7 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
     {
       id: 'practice-hint',
       title: 'Three free hints',
-      description: 'Tap Hint to reveal a clue. Each question has three progressive hints, and they never cost points. Try tapping Hint on the example question.',
+      description: 'Tap Hint to reveal a clue. Each question has three progressive hints, and they never cost points. Assisted answers help you learn but do not count toward mastery. Try a hint on the example question.',
       selector: '[data-tutorial="practice-hint"]',
       position: 'top',
       navigate: 'practice-guide-hint'
@@ -152,7 +160,7 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
     {
       id: 'practice-solve',
       title: 'Solve and learn',
-      description: 'Tap Solve to see the correct answer and explanation. Use Practice again to recall the answer or Next question to continue. No points or attempts are lost.',
+      description: 'Tap Solve to see the correct answer and explanation. Use Practice again to learn the revealed answer or Next question to make an independent attempt. No points or attempts are lost; Solve and replays do not earn mastery credit.',
       selector: '[data-tutorial="practice-solve"], [data-tutorial="practice-answer"]',
       position: 'top',
       navigate: 'practice-guide-solve'
@@ -285,7 +293,7 @@ const WalkthroughTutorial = ({ onClose, onComplete, onNavigate, onOpenMenu, mand
     }
   ];
 
-  const practiceIds = ['practice-mode', 'practice-level-setting', 'practice-drills', 'practice-book-family', 'practice-hint', 'practice-solve', 'practice-tips', 'quiz-modes'];
+  const practiceIds = ['practice-mode', 'practice-level-setting', 'practice-mastery', 'practice-drills', 'practice-book-family', 'practice-hint', 'practice-solve', 'practice-tips', 'quiz-modes'];
   const tutorialSteps = topic === 'practice' ? allSteps.filter(step => practiceIds.includes(step.id)) : allSteps;
   const currentStepData = tutorialSteps[currentStep];
 

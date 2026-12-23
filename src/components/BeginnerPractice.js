@@ -1,7 +1,12 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ArrowLeft, BookOpen, Lightbulb, RefreshCw } from 'lucide-react';
 import { effectivePracticeLevel, parsePracticeReference, practiceDifficulty, practiceReferences } from '../services/scripturePracticeProfile';
 import ScriptureLevelSettings from './ScriptureLevelSettings';
+import {
+  MASTERY_MODES, MASTERY_TARGET, FIRST_BATCH, NEXT_BATCH, masteryCatalog, masteryStorageKey,
+  loadMastery, saveMastery, masteryCell, verseMastered, reviewDue, activeReferences,
+  recordMasteryAttempt, masteryTaskList, masterySummary
+} from '../services/practiceMastery';
 
 export const BOOK_GROUPS = [
   ['Law', 'Genesis|Exodus|Leviticus|Numbers|Deuteronomy'],
@@ -118,8 +123,76 @@ const panel = 'bg-slate-800 border border-slate-600 rounded-xl p-4 sm:p-5';
 const neutral = 'rounded-lg border border-slate-500 bg-slate-700 px-4 py-3 text-slate-100 hover:bg-slate-600 disabled:opacity-50';
 const primary = 'rounded-lg bg-teal-600 px-4 py-3 font-semibold text-white hover:bg-teal-500 disabled:opacity-50';
 
-export default function BeginnerPractice({ onBack, resolveVerse, translation, initialMode = null, profile, earnedLevel = 'Beginner', onSaveLevel, isGuided = false }) {
+const SKILL_NAMES = { fill: 'Fill in the Blank', choice: 'Multiple Choice', recall: 'Reference Recall', scramble: 'Verse Scramble' };
+const SKILL_SHORT = { fill: 'Fill', choice: 'Choice', recall: 'Recall', scramble: 'Scramble' };
+
+function MasteryOverview({ state, catalog, level, translation, onContinue, onReview, onDrill, onStudy, storageUnavailable }) {
+  const summary = masterySummary(state, catalog);
+  const active = activeReferences(state, catalog);
+  const learning = active.filter(ref => !verseMastered(state, ref));
+  const mastered = active.filter(ref => verseMastered(state, ref));
+  function renderVerse(reference) {
+    const complete = verseMastered(state, reference);
+    const due = MASTERY_MODES.some(kind => reviewDue(masteryCell(state, reference, kind)));
+    return <article key={reference} className="rounded-xl border border-slate-600 bg-slate-900/60 p-3 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h4 className="font-bold text-white">{reference}</h4>
+          <p className={'text-xs ' + (due ? 'text-amber-200' : complete ? 'text-emerald-300' : 'text-slate-300')}>{due ? 'Review recommended' : complete ? 'Mastered' : 'Learning'}</p>
+        </div>
+        <button type="button" className="rounded-lg border border-slate-500 px-3 py-2 text-sm text-teal-200 min-h-[44px]" onClick={() => onStudy(reference)}>Study verse</button>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {MASTERY_MODES.map(kind => {
+          const cell = masteryCell(state, reference, kind);
+          const skillDue = reviewDue(cell);
+          const done = cell.correct >= MASTERY_TARGET;
+          return <button type="button" key={kind} onClick={() => onDrill(kind, reference)}
+            aria-label={reference + ', ' + SKILL_NAMES[kind] + ': ' + cell.correct + ' of ' + MASTERY_TARGET + (skillDue ? ', review recommended' : '')}
+            className={'min-h-[52px] rounded-lg border p-2 text-left text-xs ' + (skillDue ? 'border-amber-500 bg-amber-900/30 text-amber-100' : done ? 'border-emerald-600 bg-emerald-900/30 text-emerald-200' : 'border-slate-600 bg-slate-800 text-slate-100')}>
+            <span className="block font-semibold">{SKILL_SHORT[kind]}</span>
+            <span className="block mt-1">{cell.correct}/{MASTERY_TARGET}{skillDue ? ' · Review' : done ? ' · Done' : ''}</span>
+          </button>;
+        })}
+      </div>
+    </article>;
+  }
+  return <div className={panel + ' space-y-4'} data-tutorial="practice-mastery">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-xl font-bold text-amber-200">Practice Mastery</h3>
+      <span className="text-xs text-slate-300">{level} · {translation}</span>
+    </div>
+    <div className="grid grid-cols-2 gap-3">
+      <div className="rounded-lg bg-slate-900 p-3"><p className="text-xs text-slate-300">Verses mastered</p><p className="text-2xl font-bold text-emerald-300">{summary.mastered}/{summary.unlocked}</p></div>
+      <div className="rounded-lg bg-slate-900 p-3"><p className="text-xs text-slate-300">Correct repetitions</p><p className="text-2xl font-bold text-amber-200">{summary.correct}/{summary.goal}</p></div>
+    </div>
+    <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden" role="progressbar" aria-label="Mastery repetitions" aria-valuemin={0} aria-valuemax={Math.max(1, summary.goal)} aria-valuenow={summary.correct}>
+      <div className="h-full bg-amber-500 transition-all" style={{ width: (summary.goal ? summary.correct / summary.goal * 100 : 0) + '%' }} />
+    </div>
+    <p className="text-sm text-slate-300">Start with {FIRST_BATCH} verses. Get each of the four quizzes right {MASTERY_TARGET} times without hints, retries or Solve to master them. When your entire set is mastered, {NEXT_BATCH} more verses unlock. Earlier verses stay available for review.</p>
+    {summary.remaining > 0 ? <p className="text-sm text-amber-200 font-semibold">Next unlock: {Math.min(NEXT_BATCH, summary.remaining)} more {Math.min(NEXT_BATCH, summary.remaining) === 1 ? 'verse' : 'verses'} when this set is mastered.</p> : <p className="text-sm text-emerald-300">{summary.mastered === summary.unlocked ? 'Your entire level is mastered! Keep reviewing to retain it.' : 'All verses in this level are unlocked. Finish mastering the remaining verses.'}</p>}
+    {storageUnavailable && <p role="status" className="text-sm text-amber-200">Progress cannot be saved on this device right now. You can still practice during this session.</p>}
+    <div className="flex flex-wrap gap-2">
+      <button type="button" disabled={!active.length} className={primary + ' flex-1 min-h-[44px]'} onClick={onContinue}>Continue mastery</button>
+      {mastered.length > 0 && <button type="button" className={neutral + ' min-h-[44px]'} onClick={onReview}>Review mastered verses{summary.due ? ' (' + summary.due + ' skills due)' : ''}</button>}
+    </div>
+    {learning.length > 0 && <div className="space-y-2"><h4 className="font-semibold text-slate-100">Current verses to learn</h4>{learning.map(renderVerse)}</div>}
+    {mastered.length > 0 && <details className="space-y-2"><summary className="cursor-pointer py-2 text-teal-200 font-semibold">Mastered verses ({mastered.length}){summary.due ? ' · Review available' : ''}</summary>{mastered.map(renderVerse)}</details>}
+  </div>;
+}
+
+export default function BeginnerPractice({ onBack, resolveVerse, translation, initialMode = null, profile, earnedLevel = 'Beginner', onSaveLevel, isGuided = false, masteryOwner = 'guest' }) {
   const level = isGuided ? 'Beginner' : effectivePracticeLevel(profile, earnedLevel);
+  const catalog = useMemo(() => masteryCatalog(level, practiceReferences(level, 'scramble')), [level]);
+  const storageKey = masteryStorageKey(masteryOwner, level, translation);
+  const [mastery, setMastery] = useState(() => loadMastery(storageKey, catalog));
+  const masteryRef = useRef(mastery);
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
+  const [masteryResult, setMasteryResult] = useState('');
+  const [practiceFlow, setPracticeFlow] = useState(null);
+  const attempt = useRef({ assisted: false, answered: false });
+  const lastMode = useRef(null);
+  const lastTarget = useRef(null);
   const [mode, setMode] = useState(initialMode);
   const [question, setQuestion] = useState(() => initialMode === 'book' ? bookQuestion(BOOKS, 0) : null);
   const [answer, setAnswer] = useState('');
@@ -133,8 +206,13 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation, in
   const request = useRef(0);
   const lastRef = useRef(null);
   useEffect(() => () => { request.current++; }, []);
-  async function next(kind, group = family) {
+  async function next(kind, group = family, target = null, flow = null) {
     const id = ++request.current;
+    // Selecting a known reference makes a reference-identification drill study-only.
+    attempt.current = { assisted: Boolean(!isGuided && target && !flow && (kind === 'choice' || kind === 'recall')), answered: false };
+    lastTarget.current = target;
+    setPracticeFlow(flow);
+    setMasteryResult('');
     setMode(kind); setQuestion(null); setAnswer(''); setPlaced([]); setFillAnswers([]); setHints(0); setFeedback(''); setStatus('');
     if (kind === 'tips') return;
     if (kind === 'book') {
@@ -150,24 +228,70 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation, in
       setQuestion({ ...item, options: shuffle(item.options) }); return;
     }
     setStatus('Finding your verse…');
-    const pool = practiceReferences(level, kind);
-    const candidates = shuffle(pool.filter(ref => ref !== lastRef.current));
+    const pool = isGuided ? practiceReferences(level, kind) : activeReferences(masteryRef.current, catalog);
+    const candidates = target && pool.includes(target) ? [target] : isGuided
+      ? shuffle(pool.filter(ref => ref !== lastRef.current))
+      : masteryTaskList(masteryRef.current, catalog, { mode: kind, lastRef: lastRef.current, lastMode: lastMode.current, reviewOnly: flow === 'review' }).map(task => task.reference);
     for (const reference of candidates.slice(0, 12)) {
       try {
         const info = await resolveVerse(reference, translation);
         if (id !== request.current) return;
         if (!info?.text?.trim()) continue;
-        if (kind === 'scramble') {
-          const count = info.text.trim().split(/\s+/).length;
-          if (count < 3 || count > practiceDifficulty(level).maxScrambleWords) continue;
-        }
+        // Every assigned reference must be answerable in all four modes. Do not skip
+        // short verses or exclude longer passages from the scramble after assignment.
+        if (kind === 'scramble' && info.text.trim().split(/\s+/).length < 2) continue;
         lastRef.current = reference;
+        lastMode.current = kind;
         setQuestion(verseQuestion(kind, reference, info, level, pool)); setStatus(''); return;
       } catch (error) { if (id !== request.current) return; }
     }
-    if (id === request.current) setStatus('Could not load a verse in this translation. Try again or practice book order.');
+    if (id === request.current) setStatus('Could not load ' + (target || 'an unlocked verse') + ' in this translation. Retry or choose another unlocked verse. Your progress is unchanged.');
   }
-  function returnToModes() { request.current++; setMode(null); setQuestion(null); setStatus(''); }
+  function continueMastery(reviewOnly = false) {
+    const task = masteryTaskList(masteryRef.current, catalog, { lastRef: lastRef.current, lastMode: lastMode.current, reviewOnly })[0];
+    if (task) next(task.mode, family, task.reference, reviewOnly ? 'review' : 'mixed');
+  }
+  async function studyVerse(reference) {
+    if (!activeReferences(masteryRef.current, catalog).includes(reference)) return;
+    const id = ++request.current;
+    setMode('study'); setQuestion(null); setStatus('Finding your verse…'); setMasteryResult(''); setFeedback('');
+    lastTarget.current = reference;
+    try {
+      const info = await resolveVerse(reference, translation);
+      if (id !== request.current) return;
+      if (!info?.text?.trim()) throw new Error('Unavailable');
+      setQuestion({ reference, text: info.text.trim(), translation: info.translation || translation });
+      setStatus('');
+    } catch (_) {
+      if (id === request.current) setStatus('Could not load ' + reference + ' in this translation. Try again.');
+    }
+  }
+  function returnToModes() { request.current++; setMode(null); setQuestion(null); setStatus(''); setPracticeFlow(null); }
+  function persistAttempt(clean) {
+    if (isGuided || !MASTERY_MODES.includes(mode) || !question?.reference) return;
+    const before = masteryRef.current;
+    const updated = recordMasteryAttempt(before, catalog, question.reference, mode, clean);
+    if (updated !== before) {
+      masteryRef.current = updated;
+      setMastery(updated);
+      if (!saveMastery(storageKey, updated)) setStorageUnavailable(true);
+      if (clean) {
+        const oldCount = masteryCell(before, question.reference, mode).correct;
+        const count = masteryCell(updated, question.reference, mode).correct;
+        const added = updated.unlocked - before.unlocked;
+        const masteredNow = verseMastered(updated, question.reference) && !verseMastered(before, question.reference);
+        setMasteryResult(added ? 'Mastery achieved! ' + added + ' more ' + (added === 1 ? 'verse unlocked.' : 'verses unlocked.') :
+          masteredNow ? question.reference + ' mastered in all four quiz types!' :
+          count > oldCount ? SKILL_NAMES[mode] + ': ' + count + '/' + MASTERY_TARGET + ' correct repetitions.' : 'Mastered skill reviewed successfully.');
+      }
+    }
+  }
+  function markAssisted() {
+    if (!attempt.current.assisted) {
+      attempt.current.assisted = true;
+      persistAttempt(false);
+    }
+  }
   const locked = feedback === 'correct' || feedback === 'solved';
   const selected = mode === 'scramble' && question?.words ? placed.map(id => question.words.find(w => w.id === id).word).join(' ') : answer;
   const ready = mode === 'fill' ? Boolean(question?.blanks?.every((_, i) => fillAnswers[i])) :
@@ -176,10 +300,24 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation, in
     if (!question || locked || !ready) return;
     const correct = mode === 'fill' ? question.blanks.every((word, i) => normalize(word) === normalize(fillAnswers[i])) :
       matchesAnswer(mode, selected, question.answer);
+    if (correct) {
+      if (!attempt.current.answered) {
+        if (!attempt.current.assisted) persistAttempt(true);
+        else if (!isGuided && MASTERY_MODES.includes(mode)) setMasteryResult('Good practice! Try a fresh question without help to earn a mastery repetition.');
+        attempt.current.answered = true;
+      }
+    } else markAssisted();
     setFeedback(correct ? 'correct' : 'retry');
   }
-  function solve() { setFeedback('solved'); }
-  function retry() { setAnswer(''); setPlaced([]); setFillAnswers([]); setFeedback(''); setHints(0); }
+  function solve() { if (!locked) { markAssisted(); setFeedback('solved'); } }
+  function useHint() { if (!locked && hints < 3) { markAssisted(); setHints(n => Math.min(3, n + 1)); } }
+  function retry() {
+    // Replaying an answer already revealed is study, not another independent success.
+    attempt.current.assisted = true;
+    attempt.current.answered = true;
+    setMasteryResult('This is a replay of a revealed answer, so it is practice only. Try a new question for mastery credit.');
+    setAnswer(''); setPlaced([]); setFillAnswers([]); setFeedback(''); setHints(0);
+  }
   return (
     <section className="space-y-4" data-no-pull-refresh data-practice-root>
       <button type="button" className="flex items-center gap-2 text-teal-200 py-2 font-semibold" onClick={mode ? returnToModes : onBack}><ArrowLeft size={18} /> {mode ? 'All practice drills' : 'Back to Main Quizzes'}</button>
@@ -189,6 +327,16 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation, in
       </div>
       {!mode && !isGuided && onSaveLevel && <ScriptureLevelSettings profile={profile} earnedLevel={earnedLevel} onSave={onSaveLevel} compact />}
       {mode && <p className="text-sm text-teal-200">Practice difficulty: {level}</p>}
+      {!mode && !isGuided && <MasteryOverview state={mastery} catalog={catalog} level={level} translation={translation}
+        storageUnavailable={storageUnavailable} onContinue={() => continueMastery()} onReview={() => continueMastery(true)}
+        onDrill={(kind, reference) => next(kind, family, reference)} onStudy={studyVerse} />}
+      {mode === 'study' && question && <div className={panel + ' space-y-4'}>
+        <h3 className="text-xl font-bold text-amber-200">{question.reference}</h3>
+        <p className="text-lg text-white leading-relaxed">{question.text}</p>
+        <p className="text-sm text-slate-300">{question.translation} · Read aloud, cover the verse, then recite it before practicing.</p>
+        <div className="grid grid-cols-2 gap-2">{MASTERY_MODES.map(kind => <button type="button" key={kind} className={neutral} onClick={() => next(kind, family, question.reference)}>{SKILL_NAMES[kind]}</button>)}</div>
+      </div>}
+      {!mode && !isGuided && <h3 className="px-1 font-semibold text-slate-100">Practice drills</h3>}
       {!mode && <div className="space-y-2" data-tutorial="practice-drills">{MODES.map(([id, title, description]) => <button type="button" key={id} data-tutorial={'practice-drill-' + id} onClick={() => next(id)} className="w-full text-left rounded-xl border border-slate-600 bg-slate-800 p-4 hover:border-teal-400"><div className="font-semibold text-white">{title}</div><div className="mt-1 text-sm text-slate-300">{description}</div></button>)}</div>}
       {mode === 'tips' && <div className="space-y-3" data-tutorial="practice-tips">{TIPS.map(([title, tip]) => <article className={panel} key={title} data-tutorial={title === TIPS[0][0] ? 'practice-tip-example' : undefined}><h3 className="font-semibold text-teal-200">{title}</h3><p className="mt-2 text-slate-200">{tip}</p></article>)}</div>}
       {mode === 'book' && <div className={panel} data-tutorial="practice-book-family">
@@ -199,8 +347,9 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation, in
         <button type="button" className="text-teal-200 underline mt-3 min-h-[44px]" aria-expanded={showOrder} onClick={() => setShowOrder(!showOrder)}>{showOrder ? 'Hide' : 'Study'} the book order</button>
         {showOrder && BOOK_GROUPS.filter(g => family === 'all' || g.name === family).map(g => <div key={g.name} className="mt-3 text-sm"><h4 className="font-semibold text-teal-200">{g.name}</h4><p className="text-slate-300">{g.books.join(' → ')}</p></div>)}
       </div>}
-      {!!status && <div className={panel} role="status"><p className="text-slate-200">{status}</p>{status.startsWith('Could not') && <button type="button" className={primary + ' mt-3'} onClick={() => next(mode)}>Try again</button>}</div>}
-      {question && <div className={panel + ' space-y-4'} data-tutorial="practice-question">
+      {!!status && <div className={panel} role="status"><p className="text-slate-200">{status}</p>{status.startsWith('Could not') && <button type="button" className={primary + ' mt-3'} onClick={() => mode === 'study' ? studyVerse(lastTarget.current) : next(mode, family, lastTarget.current, practiceFlow)}>Try again</button>}</div>}
+      {question && mode !== 'study' && <div className={panel + ' space-y-4'} data-tutorial="practice-question">
+        {!isGuided && lastTarget.current && !practiceFlow && (mode === 'choice' || mode === 'recall') && <p className="text-sm text-amber-200">This is a targeted review of a known reference. Use Continue mastery or a general reference drill for independent mastery credit.</p>}
         <h3 className="text-lg font-semibold text-white">{question.prompt}</h3>
         {question.reference && mode !== 'choice' && mode !== 'recall' && <p className="text-teal-200 font-semibold">{question.reference}</p>}
         {question.translation && <p className="text-xs text-slate-300">{question.translation}</p>}
@@ -213,10 +362,10 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation, in
           <div className="flex flex-wrap gap-2">{question.words.filter(w => !placed.includes(w.id)).map(w => <button type="button" className={neutral} key={w.id} disabled={locked} onClick={() => { setPlaced(prev => [...prev, w.id]); setFeedback(''); }}>{w.word}</button>)}</div>
           {!locked && !!placed.length && <button type="button" className="text-teal-200 underline" onClick={() => { setPlaced([]); setFeedback(''); }}>Clear words</button>}
         </div>}
-        {!locked && <div className="flex flex-wrap gap-2" data-tutorial="practice-actions"><button type="button" className={primary} disabled={!ready} onClick={check}>Check answer</button><button type="button" data-tutorial="practice-hint" className={neutral} disabled={hints >= 3} onClick={() => setHints(n => Math.min(3, n + 1))}><span className="flex items-center gap-2"><Lightbulb size={16} /> Hint ({3 - hints} left)</span></button><button type="button" data-tutorial="practice-solve" className={neutral} onClick={solve}>Solve</button></div>}
+        {!locked && <div className="flex flex-wrap gap-2" data-tutorial="practice-actions"><button type="button" className={primary} disabled={!ready} onClick={check}>Check answer</button><button type="button" data-tutorial="practice-hint" className={neutral} disabled={hints >= 3} onClick={useHint}><span className="flex items-center gap-2"><Lightbulb size={16} /> Hint ({3 - hints} left)</span></button><button type="button" data-tutorial="practice-solve" className={neutral} onClick={solve}>Solve</button></div>}
         {!!hints && <ol className="space-y-2 bg-slate-900 rounded-lg p-3 text-amber-100" aria-live="polite">{question.hints.slice(0, hints).map((hint, i) => <li key={i}>Hint {i + 1}: {hint}</li>)}</ol>}
         {feedback === 'retry' && <p role="status" className="text-amber-200">Not quite yet. Try again, use a hint, or reveal the answer. Nothing is lost.</p>}
-        {locked && <div data-tutorial="practice-answer" className="rounded-lg bg-teal-900/40 border border-teal-600 p-4 space-y-2" role="status"><h4 className="font-bold text-teal-200">{feedback === 'correct' ? 'Well done!' : 'Let’s learn this one.'}</h4><p className="text-white font-semibold">{question.answer}</p>{question.text && <p className="text-slate-100">{question.text} — {question.reference} ({question.translation})</p>}<p className="text-slate-200 text-sm">{question.explanation}</p><div className="flex flex-wrap gap-2 pt-2"><button type="button" className={primary} onClick={() => next(mode)}>Next question</button><button type="button" className={neutral} onClick={retry}><span className="flex items-center gap-2"><RefreshCw size={16} /> Practice again</span></button></div></div>}
+        {locked && <div data-tutorial="practice-answer" className="rounded-lg bg-teal-900/40 border border-teal-600 p-4 space-y-2" role="status"><h4 className="font-bold text-teal-200">{feedback === 'correct' ? 'Well done!' : 'Let’s learn this one.'}</h4><p className="text-white font-semibold">{question.answer}</p>{question.text && <p className="text-slate-100">{question.text} — {question.reference} ({question.translation})</p>}<p className="text-slate-200 text-sm">{question.explanation}</p>{masteryResult && <p className="rounded-lg border border-amber-600 bg-amber-900/40 p-3 font-semibold text-amber-100">{masteryResult}</p>}{!isGuided && MASTERY_MODES.includes(mode) && feedback === 'solved' && <p className="text-sm text-slate-300">Revealing an answer is great for learning; it does not count toward mastery.</p>}<div className="flex flex-wrap gap-2 pt-2"><button type="button" className={primary} onClick={() => practiceFlow ? continueMastery(practiceFlow === 'review') : next(mode)}>Next question</button><button type="button" className={neutral} onClick={retry}><span className="flex items-center gap-2"><RefreshCw size={16} /> Practice again</span></button></div></div>}
       </div>}
     </section>
   );

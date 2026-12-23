@@ -5431,7 +5431,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
       <div className="mb-5">
         <button type="button" data-tutorial="practice-mode" onClick={() => setCurrentView('beginner-practice')} className="w-full text-left rounded-xl border border-amber-500/70 bg-gradient-to-br from-amber-900 to-amber-800 hover:border-amber-400 hover:from-amber-800 hover:to-amber-700 focus-visible:outline-2 focus-visible:outline-amber-300 p-4 transition-colors">
           <div className="flex items-center gap-2 text-amber-100 font-bold text-lg"><BookOpen size={20} /> Practice Mode</div>
-          <p className="text-amber-100 text-sm mt-1">Unlimited {practiceLevel.toLowerCase()} practice · 3 free hints · Solve · No points or penalties.</p>
+          <p className="text-amber-100 text-sm mt-1">{practiceLevel} mastery · Start with 3 verses · 3 free hints · No points or penalties.</p>
         </button>
       </div>
 
@@ -10405,7 +10405,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         }}
       >
         {currentView === 'home' && HomeView()}
-        {(currentView === 'beginner-practice' || (showWalkthrough && currentView.startsWith('practice-guide-'))) && <BeginnerPractice key={currentView + ':' + (currentView.startsWith('practice-guide-') ? 'demo' : practiceLevel) + ':' + (currentUser?.uid || 'guest')} initialMode={currentView === 'practice-guide-tips' ? 'tips' : currentView.startsWith('practice-guide-') ? 'book' : null} isGuided={currentView.startsWith('practice-guide-')} profile={userData.scripturePracticeProfile} earnedLevel={userData.currentLevel} onSaveLevel={saveScriptureLevel} onBack={() => setCurrentView('home')} resolveVerse={resolveVerseText} translation={userData.selectedTranslation || 'ESV'} />}
+        {(currentView === 'beginner-practice' || (showWalkthrough && currentView.startsWith('practice-guide-'))) && <BeginnerPractice key={currentView + ':' + (currentView.startsWith('practice-guide-') ? 'demo' : practiceLevel) + ':' + (currentUser?.uid || 'guest') + ':' + (userData.selectedTranslation || 'ESV')} masteryOwner={currentUser?.uid || 'guest'} initialMode={currentView === 'practice-guide-tips' ? 'tips' : currentView.startsWith('practice-guide-') ? 'book' : null} isGuided={currentView.startsWith('practice-guide-')} profile={userData.scripturePracticeProfile} earnedLevel={userData.currentLevel} onSaveLevel={saveScriptureLevel} onBack={() => setCurrentView('home')} resolveVerse={resolveVerseText} translation={userData.selectedTranslation || 'ESV'} />}
         {currentView === 'whats-new' && <SwordDrillWhatsNew onPracticeTour={startPracticeWalkthrough} onBack={()=>setCurrentView('home')} onNavigate={view=>{setInitialResearchNote(null);setInitialSharpPrompt(null);setShowMenu(false);setCurrentView(view);}} />}
         {currentView === 'quiz' && quizState?.type === 'verse-scramble' && (
           <VerseScrambleQuiz
