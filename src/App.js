@@ -1,12 +1,13 @@
 import { startLanguageProfileSync } from './services/languageProfile';
 import { signUp, signIn, signInWithGoogle, signOut, onAuthChange, resetPassword } from './services/authService';
-import { getUserData, addQuizResult, saveBonusQuizCompletion, saveStudyPlanEntry, updateUserProgress, purchaseUnlockable, recordVerseOfDayRead, saveGeoExpedition, recordAppActivity } from './services/dbService';
+import { getUserData, addQuizResult, saveBonusQuizCompletion, saveStudyPlanEntry, updateUserProgress, purchaseUnlockable, recordVerseOfDayRead, saveGeoExpedition, recordAppActivity, redeemAccountStreak, syncAccountRedemption } from './services/dbService';
 import { knownProgressLevel, mergeQuizSettlement, progressInteger, progressBalance } from './services/quizSettlement';
 import { simplifyText, TRANSLATION_STYLES, getComparisonLabel, isSimplificationRecommended } from './services/simplifiedMode';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import confetti from 'canvas-confetti';
 import { latestActivityAt } from './services/activityClock';
 import { normalizeStreakData, mergeStreakData, streakFromHistory, countStreak } from './services/streakDays';
+import { redemptionFields, mergeRedemption, reconcileRedemption, getStreakRedemptionInfo, redeemStreak, OFFER_WINDOW } from './services/streakRedemption';
 import {
   Trophy,
   Book,
@@ -131,6 +132,7 @@ import { DAILY_VERSES_POOL } from './dailyVerses';
 import { getLocalVerseByReference, getLocalVersesRange } from './services/localBibleProvider';
 import { recordQuizAttempt } from './services/quizTracker';
 import PracticeReview from './components/PracticeReview';
+import PracticeCenter from './components/PracticeCenter';
 import BeginnerPractice from './components/BeginnerPractice';
 import ScriptureLevelSettings from './components/ScriptureLevelSettings';
 import { PRACTICE_LEVEL_OPTIONS, effectivePracticeLevel, mergePracticeProfile, normalizePracticeProfile } from './services/scripturePracticeProfile';
@@ -710,43 +712,6 @@ const resetAllDailyAttempts = () => {
 const hasEarlyBirdRewardToday = () => !!localStorage.getItem(`earlyBirdReset_${localDateString()}`);
 const claimEarlyBirdReward = () => localStorage.setItem(`earlyBirdReset_${localDateString()}`, '1');
 
-// --- Streak Redemption dynamic pricing ---
-const STREAK_REDEMPTION_WINDOW = 30 * 24 * 60 * 60 * 1000; // 30 days
-const STREAK_REDEMPTION_REPEAT_THRESHOLD = 8 * 24 * 60 * 60 * 1000; // 8 days
-
-/**
- * Returns redemption eligibility, cost, and context for the Streak Redemption powerup.
- * Cost = 1/3 of current points (first/spaced redemption) or 1/2 (repeat within 8 days).
- * Blocked entirely after 2 redemptions in the last 30 days.
- */
-const getStreakRedemptionInfo = (userData) => {
-  const now = Date.now();
-  const history = (userData.streakRedemptionHistory || [])
-    .map(t => (typeof t?.toMillis === 'function' ? t.toMillis() : Number(t)))
-    .filter(Boolean);
-
-  const recentRedemptions = history.filter(t => now - t < STREAK_REDEMPTION_WINDOW);
-  const recentCount = recentRedemptions.length;
-
-  if (recentCount >= 2) {
-    // Find when the oldest of the two most recent will expire from the 30-day window
-    const sorted = [...recentRedemptions].sort((a, b) => a - b);
-    const oldestRecent = sorted[sorted.length - 2] ?? sorted[0];
-    const unlocksAt = oldestRecent + STREAK_REDEMPTION_WINDOW;
-    return { allowed: false, reason: 'limit', recentCount, unlocksAt };
-  }
-
-  const lastRedemption = recentRedemptions.length > 0 ? Math.max(...recentRedemptions) : null;
-  const isQuickRepeat = lastRedemption !== null && (now - lastRedemption < STREAK_REDEMPTION_REPEAT_THRESHOLD);
-  const currentPoints = userData.totalPoints || 0;
-  const cost = Math.max(1, isQuickRepeat
-    ? Math.floor(currentPoints / 2)
-    : Math.floor(currentPoints / 3));
-
-  return { allowed: true, cost, isQuickRepeat, recentCount, lastRedemption };
-};
-
-
 // Helper function to award bonus points
 const awardBonusPoints = (bonusType, multiplier = 1) => {
   const bonusPoints = POINT_SYSTEM.BONUSES[bonusType];
@@ -998,6 +963,16 @@ const mergeProgressRecords = (localProgress = {}, remoteProgress = {}, localStre
     ...(remoteProgress.verseProgress || {})
   };
 
+  for (const reference of Object.keys(verseProgress)) {
+    const local = localProgress.verseProgress?.[reference]?.practiceMastery || {};
+    const remote = remoteProgress.verseProgress?.[reference]?.practiceMastery || {};
+    const mastery = { ...remote };
+    for (const [kind, value] of Object.entries(local)) {
+      if (!mastery[kind] || (value.lastAttemptDate || 0) > (mastery[kind].lastAttemptDate || 0)) mastery[kind] = value;
+    }
+    if (Object.keys(mastery).length) verseProgress[reference] = { ...verseProgress[reference], practiceMastery: mastery };
+  }
+
   const currentStreak = Math.max(
     localStreakValue || 0,
     remoteProgress.currentStreak || 0,
@@ -1112,6 +1087,7 @@ const mergeProgressRecords = (localProgress = {}, remoteProgress = {}, localStre
     versesMemorized: Math.max(localProgress.versesMemorized || 0, remoteProgress.versesMemorized || 0),
     quizzesCompleted: Math.max(localProgress.quizzesCompleted || 0, remoteProgress.quizzesCompleted || 0),
     currentStreak,
+    ...mergeRedemption(localProgress, remoteProgress),
     // Points are spendable currency; prefer remote when available to avoid inflating from stale local cache.
     totalPoints: remoteProgress.totalPoints ?? localProgress.totalPoints ?? 0,
     achievements,
@@ -1955,8 +1931,7 @@ const SwordDrillApp = () => {
     }
     const days = readStreakData();
     localStorage.setItem('streakData', JSON.stringify(days));
-    const streak = countStreak(days);
-    setUserData(prev => prev.currentStreak === streak ? prev : { ...prev, currentStreak: streak });
+    setUserData(prev => ({ ...prev, ...reconcileRedemption(prev, days) }));
     const remoteToday = remoteMs ? localDateString(new Date(remoteMs)) === todayString : false;
     const alreadyRead = verseReadData[todayString] === true || remoteToday;
 
@@ -2025,60 +2000,49 @@ const SwordDrillApp = () => {
     setShowWalkthrough(true);
   };
 
-  // Monitor for streak loss and show redemption offer
+  // Keep redemption metadata account-scoped and sync loss/offer/expiry independently.
+  const redemptionSyncRef = useRef('');
+  const redemptionBusyRef = useRef(false);
   useEffect(() => {
-    const SIX_HOURS = 6 * 60 * 60 * 1000;
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-
-    if (userData.streakLostAt && userData.lastKnownStreak > 0) {
+    if (!hasHydratedProgress || !progressOwner || progressOwner !== currentUser?.uid || userData.uid !== progressOwner) return;
+    const fields = redemptionFields(userData);
+    const key = JSON.stringify([progressOwner, fields]);
+    if (redemptionSyncRef.current === key) return;
+    redemptionSyncRef.current = key;
+    syncAccountRedemption(progressOwner, fields, readStreakData()).then(result => {
+      if (!result.success && redemptionSyncRef.current === key) redemptionSyncRef.current = '';
+      if (result.success && progressSessionRef.current.uid === progressOwner && redemptionSyncRef.current === key) {
+        const resultKey = JSON.stringify([progressOwner,result.fields]);
+        redemptionSyncRef.current = resultKey;
+        setUserData(prev => prev.uid === progressOwner ? {...prev,...mergeRedemption(prev,result.fields)} : prev);
+      }
+    });
+  }, [hasHydratedProgress, progressOwner, currentUser?.uid, userData]);
+  useEffect(() => {
+    if (!hasHydratedProgress || progressOwner === undefined || (currentUser?.uid && progressOwner !== currentUser.uid) || (progressOwner ? userData.uid !== progressOwner : userData.uid)) return;
+    if (!userData.streakLostAt || !userData.lastKnownStreak) { setShowStreakRedemption(false); return; }
+    const key = 'streakRedemptionOfferState_' + (progressOwner || 'guest') + '_' + userData.streakLostAt;
+    let state = {};
+    try { state = JSON.parse(localStorage.getItem(key) || '{}'); } catch (_) {}
+    const check = () => {
       const now = Date.now();
-      const offerStateKey = `streakRedemptionOfferState_${userData.streakLostAt}`;
-      const parsedState = JSON.parse(localStorage.getItem(offerStateKey) || '{}');
-      const firstShownAt = Number(userData.streakRedemptionOfferStartedAt || parsedState.firstShownAt || 0);
-      const lastShownAt = Number(parsedState.lastShownAt || 0);
-      const shownCount = Number(parsedState.shownCount || 0);
-
-      // Once the offer has shown the first time, redemption expires 24 hours later.
-      if (firstShownAt && now - firstShownAt >= TWENTY_FOUR_HOURS) {
+      const first = userData.streakRedemptionOfferStartedAt || state.firstShownAt || 0;
+      if (first && now-first >= OFFER_WINDOW) {
         setShowStreakRedemption(false);
-        setUserData(prev => ({
-          ...prev,
-          streakLostAt: null,
-          lastKnownStreak: 0,
-          streakRedemptionOfferStartedAt: null
-        }));
-        localStorage.removeItem(offerStateKey);
-        localStorage.removeItem(`streakRedemptionDismissCount_${userData.streakLostAt}`);
-        localStorage.removeItem(`streakRedemptionDismissed_${userData.streakLostAt}`);
+        setUserData(prev => ({ ...prev, ...reconcileRedemption(prev, readStreakData()) }));
         return;
       }
-
-      const canShowByCount = shownCount < 3;
-      const canShowByCooldown = !lastShownAt || (now - lastShownAt >= SIX_HOURS);
-
-      // Show at most once every 6 hours and no more than 3 times in the 24-hour window.
-      if (!showStreakRedemption && canShowByCount && canShowByCooldown) {
-        const timer = setTimeout(() => {
-          const shownNow = Date.now();
-          const effectiveFirstShownAt = firstShownAt || shownNow;
-          const nextState = {
-            firstShownAt: effectiveFirstShownAt,
-            lastShownAt: shownNow,
-            shownCount: shownCount + 1
-          };
-          localStorage.setItem(offerStateKey, JSON.stringify(nextState));
-          if (!userData.streakRedemptionOfferStartedAt) {
-            setUserData(prev => ({
-              ...prev,
-              streakRedemptionOfferStartedAt: effectiveFirstShownAt
-            }));
-          }
-          setShowStreakRedemption(true);
-        }, 2000);
-        return () => clearTimeout(timer);
+      if (!showStreakRedemption && (state.shownCount || 0)<3 && (!state.lastShownAt || now-state.lastShownAt>=6*60*60*1000)) {
+        state = {firstShownAt:first || now,lastShownAt:now,shownCount:(state.shownCount||0)+1};
+        try { localStorage.setItem(key,JSON.stringify(state)); } catch (_) {}
+        if (!userData.streakRedemptionOfferStartedAt) setUserData(prev => ({...prev,streakRedemptionOfferStartedAt:state.firstShownAt,streakRedemptionUpdatedAt:now}));
+        setShowStreakRedemption(true);
       }
-    }
-  }, [userData.streakLostAt, userData.lastKnownStreak, userData.streakRedemptionOfferStartedAt, showStreakRedemption]);
+    };
+    const timer = setTimeout(check, 2000);
+    const interval = setInterval(check, 30000);
+    return () => { clearTimeout(timer); clearInterval(interval); };
+  }, [hasHydratedProgress, progressOwner, currentUser?.uid, userData.streakLostAt, userData.lastKnownStreak, userData.streakRedemptionOfferStartedAt, showStreakRedemption]);
 
   // Manna 24-Hour Expiry System
   useEffect(() => {
@@ -2328,19 +2292,18 @@ const SwordDrillApp = () => {
 // Load guest/local progress on first render before auth resolves
   useEffect(() => {
     const savedProgress = loadProgressFromLocalStorage();
-    const localStreak = calculateCurrentStreak();
 
     if (savedProgress) {
       setUserData((prev) => ({
         ...prev,
         ...savedProgress,
-        currentStreak: localStreak // Always use calculated streak, not saved one
+        ...reconcileRedemption(savedProgress, readStreakData())
       }));
     } else {
       // Even if no saved progress, update streak
       setUserData(prev => ({
         ...prev,
-        currentStreak: localStreak
+        ...reconcileRedemption(prev, readStreakData())
       }));
     }
 
@@ -2353,23 +2316,8 @@ const SwordDrillApp = () => {
 
     // Set up focus listener to recalculate when user returns to app
     const handleFocus = () => {
-      const currentCalculatedStreak = calculateCurrentStreak();
-      setUserData(prev => {
-        // Detect if streak was just lost
-        if (prev.currentStreak > 0 && currentCalculatedStreak === 0 && !prev.streakLostAt) {
-          return {
-            ...prev,
-            currentStreak: currentCalculatedStreak,
-            streakLostAt: Date.now(),
-            streakRedemptionOfferStartedAt: null,
-            lastKnownStreak: prev.currentStreak
-          };
-        }
-        return {
-          ...prev,
-          currentStreak: currentCalculatedStreak
-        };
-      });
+      const days = readStreakData();
+      setUserData(prev => ({ ...prev, ...reconcileRedemption(prev, days) }));
     };
 
     const onVisible = () => { if (document.visibilityState === 'visible') handleFocus(); };
@@ -2421,6 +2369,7 @@ const hydrateAccountProgress = useCallback(async (user) => {
           versesMemorized: calculateMasteredVerses(verseProgressData),
           quizzesCompleted: result.progress.quizzesCompleted || 0,
           currentStreak: mergedStreak,
+          ...redemptionFields(result.progress),
           totalPoints: result.progress.totalPoints || 0,
           achievements: Array.isArray(result.progress.achievements) ? result.progress.achievements : [],
           selectedTranslation: normalizeTranslation(result.progress.selectedTranslation || result.user.selectedTranslation || 'ESV'),
@@ -2490,14 +2439,17 @@ const hydrateAccountProgress = useCallback(async (user) => {
         const firebaseStreakData = normalizeStreakData(result.progress.streakData || {});
         const quizHistory = mergedProgress.quizHistory || [];
         // Merge Firebase streakData with local, preferring Firebase data for conflicts
-        const rebuilt = mergeStreakData(existingStreak, firebaseStreakData, streakFromHistory(quizHistory));
+        const readingDate = normalizeTimestampValue(result.progress.lastVerseOfDayRead);
+        const readingDay = readingDate ? { [localDateString(new Date(readingDate))]: { marked: true, verseOfDayRead: true } } : {};
+        const rebuilt = mergeStreakData(existingStreak, firebaseStreakData, streakFromHistory(quizHistory), readingDay);
         localStorage.setItem('streakData', JSON.stringify(rebuilt));
         localStorage.setItem('sd:streakData:' + user.uid, JSON.stringify(rebuilt));
+        localStorage.setItem('verseOfDayRead', JSON.stringify(Object.fromEntries(Object.entries(rebuilt).filter(([,entry]) => entry.verseOfDayRead).map(([date])=>[date,true]))));
 
         // IMPORTANT: Recalculate streak AFTER merging streakData
         // The merged data might have more days marked than either source alone
-        const recalculatedStreak = calculateCurrentStreak();
-        mergedProgress.currentStreak = recalculatedStreak;
+        const recalculatedStreak = countStreak(rebuilt);
+        Object.assign(mergedProgress, reconcileRedemption(mergedProgress, rebuilt));
 
         console.log('[App.js] Setting userData with merged achievements:', mergedProgress.achievements);
         console.log(' Final values - Streak:', mergedProgress.currentStreak, '(recalculated:', recalculatedStreak, ') | Points:', mergedProgress.totalPoints);
@@ -2544,7 +2496,7 @@ const settleQuizInView = (uid, accountEpoch, submittedBalance, saved) => {
     if (updated === prev) return prev;
     return {
       ...updated,
-      currentStreak: countStreak(mergedDays),
+      ...reconcileRedemption(prev, mergedDays),
       ...(settled.event ? { quizHistory: [...(prev.quizHistory || []), settled.event] } : {}),
       ...(settled.verseDetectiveCompleted != null ? { verseDetectiveCompleted: settled.verseDetectiveCompleted } : {}),
       ...(settled.verseDetectiveCorrect != null ? { verseDetectiveCorrect: settled.verseDetectiveCorrect } : {}),
@@ -3350,70 +3302,28 @@ const pickCuratedReference = (quizType, userData, usePersonalVerses = false) => 
     }
   };
 
-  // Streak Redemption Handlers
-  const handleStreakRedemption = () => {
-    const REDEMPTION_COST = 2000;
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-
-    if (userData.totalPoints < REDEMPTION_COST) {
-      showToast('Not enough points to redeem streak!', 'error');
-      return;
-    }
-
-    if (!userData.streakLostAt || !userData.lastKnownStreak) {
-      showToast('No streak available to redeem!', 'error');
-      return;
-    }
-
-    const redemptionWindowStart = Number(userData.streakRedemptionOfferStartedAt || 0);
-    if (redemptionWindowStart && Date.now() - redemptionWindowStart >= TWENTY_FOUR_HOURS) {
-      showToast('24-hour redemption window expired!', 'error');
-      return;
-    }
-
-    // Clean up dismissal tracking for this redeemed streak.
-    const dismissalCountKey = `streakRedemptionDismissCount_${userData.streakLostAt}`;
-    const offerStateKey = `streakRedemptionOfferState_${userData.streakLostAt}`;
-    localStorage.removeItem(dismissalCountKey);
-    localStorage.removeItem(offerStateKey);
-    // Backward-compatible cleanup for older key format.
-    localStorage.removeItem(`streakRedemptionDismissed_${userData.streakLostAt}`);
-
-    // Restore streak by backdating today's streak record
-    const todayDate = new Date();
-    todayDate.setHours(0, 0, 0, 0);
-    const todayString = localDateString(todayDate);
-
-    const streakData = readStreakData();
-    for (let i = 0; i < userData.lastKnownStreak; i++) {
-      const date = new Date(todayDate);
-      date.setDate(date.getDate() - i);
-      const key = localDateString(date);
-      streakData[key] = { ...(streakData[key] || {}), marked: true };
-    }
-    localStorage.setItem('streakData', JSON.stringify(streakData));
-
-    // Recalculate streak
-    const restoredStreak = calculateCurrentStreak();
-
-    // Update user data with functional math to avoid stale-state point drift.
-    setUserData(prev => {
-      const currentPoints = Number(prev.totalPoints) || 0;
-      return {
-        ...prev,
-        currentStreak: restoredStreak,
-        totalPoints: Math.max(0, currentPoints - REDEMPTION_COST),
-        streakLostAt: null, // Clear the lost timestamp
-        streakRedemptionOfferStartedAt: null,
-        lastKnownStreak: 0 // Reset
-      };
-    });
-
-    if (currentUser?.uid) {
-      updateUserProgress(currentUser.uid, { currentStreak: restoredStreak, streakData, totalPoints: Math.max(0, userData.totalPoints - REDEMPTION_COST), streakLostAt: null, streakRedemptionOfferStartedAt: null, lastKnownStreak: 0 });
-    }
-    setShowStreakRedemption(false);
-    showToast(`🔥 Streak Restored!\n\nYour ${restoredStreak}-day streak has been redeemed!\n\n-${REDEMPTION_COST} points`, 'success');
+  // Both the popup and the Power-Up Store use the same redemption transaction.
+  const handleStreakRedemption = async () => {
+    if (redemptionBusyRef.current) return;
+    const uid = currentUser?.uid;
+    if (uid && (progressOwner !== uid || userData.uid !== uid)) return;
+    const epoch = progressSessionRef.current.accountEpoch;
+    redemptionBusyRef.current = true;
+    try {
+      const result = uid
+        ? await redeemAccountStreak(uid, redemptionFields(userData), readStreakData())
+        : redeemStreak(userData, readStreakData());
+      if (uid && (progressSessionRef.current.uid !== uid || progressSessionRef.current.accountEpoch !== epoch)) return;
+      if (result.error || !result.updates) { showToast(result.error || 'Redemption failed. Try again.', 'error'); return; }
+      const updates = result.updates;
+      localStorage.setItem('streakData', JSON.stringify(updates.streakData));
+      if (uid) localStorage.setItem('sd:streakData:' + uid, JSON.stringify(updates.streakData));
+      setUserData(prev => ({ ...prev, ...updates, quizSettledBalance: updates.totalPoints }));
+      setShowStreakRedemption(false);
+      playChaChing();
+      showToast('🔥 ' + updates.currentStreak + '-day streak restored! (-' + result.cost.toLocaleString() + ' pts)', 'success');
+    } catch (error) { showToast('Could not redeem the streak. Please try again.', 'error'); }
+    finally { redemptionBusyRef.current = false; }
   };
 
   const handleMannaRedemption = () => {
@@ -5429,9 +5339,9 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
 
       <div className="mb-5">
-        <button type="button" data-tutorial="practice-mode" onClick={() => setCurrentView('beginner-practice')} className="w-full text-left rounded-xl border border-amber-500/70 bg-gradient-to-br from-amber-900 to-amber-800 hover:border-amber-400 hover:from-amber-800 hover:to-amber-700 focus-visible:outline-2 focus-visible:outline-amber-300 p-4 transition-colors">
-          <div className="flex items-center gap-2 text-amber-100 font-bold text-lg"><BookOpen size={20} /> Practice Mode</div>
-          <p className="text-amber-100 text-sm mt-1">{practiceLevel} mastery · Start with 3 verses · 3 free hints · No points or penalties.</p>
+        <button type="button" data-tutorial="practice-mode" onClick={() => setCurrentView(showWalkthrough && walkthroughTopic === 'practice' ? 'beginner-practice' : 'practice-center')} className="w-full text-left rounded-xl border border-amber-500/70 bg-gradient-to-br from-amber-900 to-amber-800 hover:border-amber-400 hover:from-amber-800 hover:to-amber-700 focus-visible:outline-2 focus-visible:outline-amber-300 p-4 transition-colors">
+          <div className="flex items-center gap-2 text-amber-100 font-bold text-lg"><BookOpen size={20} /> Practice Center</div>
+          <p className="text-amber-100 text-sm mt-1">{practiceLevel} memory practice · Targeted review · Smart practice</p>
         </button>
       </div>
 
@@ -7702,76 +7612,7 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
 
       // Special handling for Streak Redemption (dynamic cost, max 2 per 30 days)
       if (powerUpType === 'STREAK_REDEMPTION') {
-        const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-
-        if (!userData.streakLostAt || !userData.lastKnownStreak) {
-          showToast('❌ No lost streak to redeem!', 'error');
-          return;
-        }
-
-        const redemptionWindowStart = Number(userData.streakRedemptionOfferStartedAt || 0);
-        if (redemptionWindowStart && (Date.now() - redemptionWindowStart >= TWENTY_FOUR_HOURS)) {
-          showToast('❌ 24-hour redemption window expired!', 'error');
-          return;
-        }
-
-        const redemptionInfo = getStreakRedemptionInfo(userData);
-        if (!redemptionInfo.allowed) {
-          const daysUntilUnlock = Math.ceil((redemptionInfo.unlocksAt - Date.now()) / (24 * 60 * 60 * 1000));
-          showToast(`❌ Limit reached! You've used Streak Redemption twice this month. Available again in ~${daysUntilUnlock} day${daysUntilUnlock !== 1 ? 's' : ''}.`, 'error');
-          return;
-        }
-
-        const { cost, isQuickRepeat } = redemptionInfo;
-        if (userData.totalPoints < cost) {
-          showToast(`Not enough points! Need ${cost.toLocaleString()} points (${isQuickRepeat ? '½' : '⅓'} of your balance).`, 'error');
-          return;
-        }
-
-        // Restore the streak
-        playChaChing();
-        const newPoints = userData.totalPoints - cost;
-        const restoredStreak = userData.lastKnownStreak;
-
-        // Mark streak days in localStorage including TODAY
-        const streakData = readStreakData();
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        const todayString = localDateString(today);
-        streakData[todayString] = { marked: true, quizCount: (streakData[todayString]?.quizCount || 0) + 1, quizzes: streakData[todayString]?.quizzes || [] };
-
-        for (let i = 1; i < restoredStreak; i++) {
-          const date = new Date(today);
-          date.setDate(today.getDate() - i);
-          const dateString = localDateString(date);
-          streakData[dateString] = { ...(streakData[dateString] || {}), marked: true };
-        }
-        localStorage.setItem('streakData', JSON.stringify(streakData));
-
-        // Record this redemption timestamp in history
-        const updatedRedemptionHistory = [...(userData.streakRedemptionHistory || []), Date.now()];
-
-        const updatedData = {
-          ...userData,
-          currentStreak: countStreak(streakData),
-          streakData,
-          totalPoints: newPoints,
-          streakLostAt: null,
-          streakRedemptionOfferStartedAt: null,
-          lastKnownStreak: 0,
-          streakRedemptionHistory: updatedRedemptionHistory
-        };
-
-        setUserData(updatedData);
-        localStorage.removeItem(`streakRedemptionOfferState_${userData.streakLostAt}`);
-
-        if (currentUser?.uid) {
-          updateUserProgress(currentUser.uid, updatedData);
-        }
-
-        showToast(`🔥 ${restoredStreak}-day streak restored! (-${cost.toLocaleString()} pts)`, 'success');
-        return;
+        return handleStreakRedemption();
       }
 
       // Special handling for Attempt Reset (dynamic cost, max 2/day)
@@ -9800,13 +9641,13 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
                 <div className="space-y-1">
                   <button
                     onClick={() => {
-                      setCurrentView('practice-review');
+                      setCurrentView('practice-center');
                       setShowMenu(false);
                     }}
                     className="w-full text-left px-4 py-3 rounded-lg text-slate-200 hover:bg-gradient-to-r hover:from-orange-600/20 hover:to-red-600/20 transition-all flex items-center gap-3"
                     data-tutorial="quiz-practice-review"
                   >
-                    <RefreshCw size={18} className="text-orange-400" /> Practice Review
+                    <RefreshCw size={18} className="text-orange-400" /> Practice Center
                   </button>
                   <button
                     onClick={() => {
@@ -10405,7 +10246,8 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         }}
       >
         {currentView === 'home' && HomeView()}
-        {(currentView === 'beginner-practice' || (showWalkthrough && currentView.startsWith('practice-guide-'))) && <BeginnerPractice key={currentView + ':' + (currentView.startsWith('practice-guide-') ? 'demo' : practiceLevel) + ':' + (currentUser?.uid || 'guest') + ':' + (userData.selectedTranslation || 'ESV')} masteryOwner={currentUser?.uid || 'guest'} initialMode={currentView === 'practice-guide-tips' ? 'tips' : currentView.startsWith('practice-guide-') ? 'book' : null} isGuided={currentView.startsWith('practice-guide-')} profile={userData.scripturePracticeProfile} earnedLevel={userData.currentLevel} onSaveLevel={saveScriptureLevel} onBack={() => setCurrentView('home')} resolveVerse={resolveVerseText} translation={userData.selectedTranslation || 'ESV'} />}
+        {currentView === 'practice-center' && <PracticeCenter userData={userData} level={practiceLevel} onBack={() => setCurrentView('home')} onNavigate={setCurrentView} />}
+        {(currentView === 'beginner-practice' || currentView === 'smart-practice' || (showWalkthrough && currentView.startsWith('practice-guide-'))) && <BeginnerPractice key={currentView + ':' + (currentView.startsWith('practice-guide-') ? 'demo' : practiceLevel) + ':' + (currentUser?.uid || 'guest') + ':' + (userData.selectedTranslation || 'ESV')} masteryOwner={currentUser?.uid || 'guest'} initialMode={currentView === 'practice-guide-tips' ? 'tips' : currentView.startsWith('practice-guide-') ? 'book' : null} isGuided={currentView.startsWith('practice-guide-')} profile={userData.scripturePracticeProfile} earnedLevel={userData.currentLevel} onSaveLevel={saveScriptureLevel} smartStart={currentView === 'smart-practice'} onBack={() => setCurrentView('practice-center')} resolveVerse={resolveVerseText} translation={userData.selectedTranslation || 'ESV'} />}
         {currentView === 'whats-new' && <SwordDrillWhatsNew onPracticeTour={startPracticeWalkthrough} onBack={()=>setCurrentView('home')} onNavigate={view=>{setInitialResearchNote(null);setInitialSharpPrompt(null);setShowMenu(false);setCurrentView(view);}} />}
         {currentView === 'quiz' && quizState?.type === 'verse-scramble' && (
           <VerseScrambleQuiz
@@ -11778,13 +11620,21 @@ const submitQuiz = async (isCorrectOverride, timeTakenOverride, forcedQuizState 
         )}
         {currentView === 'practice-review' && (
           <PracticeReview
-            onClose={() => setCurrentView('home')}
+            onClose={() => setCurrentView('practice-center')}
+            resolveVerse={resolveVerseText}
             userData={userData}
             showToast={showToast}
-            onUpdateUserData={setUserData}
+            onUpdateUserData={(reference, practiceMastery) => {
+              setUserData(prev => ({ ...prev, verseProgress: { ...prev.verseProgress, [reference]: { ...prev.verseProgress[reference], practiceMastery } } }));
+              if (currentUser?.uid && progressOwner === currentUser.uid) {
+                updateUserProgress(currentUser.uid, { ['verseProgress.' + reference + '.practiceMastery']: practiceMastery }).then(result => {
+                  if (!result.success) showToast('Review saved locally; cloud sync could not complete.', 'warning');
+                });
+              }
+            }}
           />
         )}
-        {currentView === 'spiritual-gifts-exam' && (
+        {currentView === 'spiritual-gifts-exam'  && (
           <SpiritualGiftsExam
             onBack={() => setCurrentView('home')}
             userId={currentUser?.uid}

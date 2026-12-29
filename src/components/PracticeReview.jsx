@@ -30,7 +30,8 @@ import SimpleFillBlank from './SimpleFillBlank';
 import EnhancedReviewMultipleChoice from './EnhancedReviewMultipleChoice';
 import { getLocalVerseByReference } from '../services/localBibleProvider';
 
-const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
+const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData, resolveVerse }) => {
+  const [showMastered, setShowMastered] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState('all'); // all, verse-scramble, book-order, sword-drill
   const [practiceMode, setPracticeMode] = useState(null);
   const [currentVerse, setCurrentVerse] = useState(null);
@@ -102,12 +103,12 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
     const verses = [];
     Object.entries(userData.verseProgress).forEach(([reference, progress]) => {
       // Skip mastered verses
-      if (isVerseMastered(progress)) return;
+      if (isVerseMastered(progress) !== showMastered) return;
 
       if (progress.incorrectCount > 0) {
         // Calculate struggle score (higher = needs more practice)
-        const totalAttempts = progress.correctCount + progress.incorrectCount;
-        const accuracy = totalAttempts > 0 ? (progress.correctCount / totalAttempts) * 100 : 0;
+        const totalAttempts = (progress.correctCount || 0) + (progress.incorrectCount || 0);
+        const accuracy = totalAttempts > 0 ? ((progress.correctCount || 0) / totalAttempts) * 100 : 0;
         const struggleScore = progress.incorrectCount * 10 - accuracy;
 
         verses.push({
@@ -125,7 +126,7 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
 
     // Sort by most recent (lastReview timestamp, highest first)
     return verses.sort((a, b) => b.lastReview - a.lastReview);
-  }, [userData]);
+  }, [userData, showMastered]);
 
   // Filter by quiz type
   const filteredVerses = useMemo(() => {
@@ -133,7 +134,7 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
 
     return missedVerses.filter(verse => {
       const types = verse.quizTypes || {};
-      return types[selectedFilter] && types[selectedFilter].incorrectCount > 0;
+      return types[selectedFilter] && (types[selectedFilter].incorrectCount || types[selectedFilter].incorrect || 0) > 0;
     });
   }, [missedVerses, selectedFilter]);
 
@@ -172,11 +173,11 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
       console.log('Fetching verse text for:', verse.reference);
       setCurrentVerseText(''); // Reset first
       try {
-        const translation = 'ESV';
+        const translation = userData.selectedTranslation || 'ESV';
         console.log('Using translation:', translation);
-        const verseData = await getLocalVerseByReference(translation, verse.reference);
+        const verseData = resolveVerse ? await resolveVerse(verse.reference, translation, { simplifiedMode: userData.simplifiedMode }) : await getLocalVerseByReference(translation, verse.reference);
         console.log('Received verse data:', verseData);
-        if (verseData && verseData.text) {
+        if (verseData?.text && !verseData.text.includes("not available locally")) {
           setCurrentVerseText(verseData.text);
           console.log('Set verse text:', verseData.text);
         } else {
@@ -193,16 +194,16 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
   // Complete practice and update mastery tracking
   const completePractice = (isCorrect = null) => {
     // Update practice mastery if this was a mastery quiz type and we have a result
-    if (isCorrect !== null && currentVerse && MASTERY_QUIZ_TYPES.includes(practiceMode) && onUpdateUserData) {
+    if (typeof isCorrect === "boolean" && currentVerse && userData.verseProgress?.[currentVerse.reference] && MASTERY_QUIZ_TYPES.includes(practiceMode) && onUpdateUserData) {
       const reference = currentVerse.reference;
-      const progress = userData.verseProgress[reference] || {
+      const progress = { ...(userData.verseProgress[reference] || {
         correctCount: 0,
         incorrectCount: 0,
         lastReview: null,
         nextReview: null,
         quizTypes: {},
         practiceMastery: {}
-      };
+      }), practiceMastery: { ...userData.verseProgress[reference]?.practiceMastery } };
 
       // Initialize practice mastery for this quiz type if needed
       if (!progress.practiceMastery) {
@@ -216,7 +217,8 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
         };
       }
 
-      const mastery = progress.practiceMastery[practiceMode];
+      const mastery = { ...progress.practiceMastery[practiceMode] };
+      progress.practiceMastery[practiceMode] = mastery;
       mastery.totalAttempts++;
       mastery.lastAttemptDate = Date.now();
 
@@ -227,17 +229,11 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
       }
 
       // Update user data
-      onUpdateUserData({
-        ...userData,
-        verseProgress: {
-          ...userData.verseProgress,
-          [reference]: progress
-        }
-      });
+      onUpdateUserData(reference, progress.practiceMastery);
 
       // Show toast if verse is now mastered
       if (isVerseMastered(progress) && showToast) {
-        showToast(`${reference} has been mastered! It will no longer appear in your practice list.`, 'success');
+        showToast(`${reference} has been mastered! You can revisit it in the Mastered tab.`, 'success');
       }
     }
 
@@ -332,7 +328,7 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
                 </div>
               </div>
               <button
-                onClick={completePractice}
+                onClick={() => completePractice()}
                 className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors"
               >
                 Exit Practice
@@ -352,7 +348,7 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
           {practiceMode === 'book-order' && (
             <BookOrderQuiz
               specificBook={currentVerse?.book}
-              onComplete={(result) => completePractice(result?.isCorrect || result?.score >= 80)}
+              onComplete={(result) => completePractice(result?.isCorrect === true || result?.score === 100)}
               onCancel={() => completePractice(false)}
               isPracticeMode={true}
             />
@@ -405,7 +401,7 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
               </p>
               {currentVerseText && currentVerseText.startsWith('ERROR:') && (
                 <button
-                  onClick={completePractice}
+                  onClick={() => completePractice()}
                   className="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
                 >
                   Return to Practice List
@@ -491,7 +487,7 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
                 <Award className="text-purple-400" size={20} />
                 <span className="font-bold text-purple-300">Verse Mastered!</span>
               </div>
-              <p className="text-sm text-purple-200">This verse will be removed from your practice list.</p>
+              <p className="text-sm text-purple-200">This verse is available in the Mastered tab.</p>
             </div>
           )}
         </div>
@@ -509,14 +505,14 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
           <div className="flex items-center gap-3">
             <RefreshCw className="text-blue-100" size={32} />
             <div>
-              <h1 className="text-2xl font-bold text-white">Practice Review</h1>
+              <h1 className="text-2xl font-bold text-white">Targeted Review</h1>
               <p className="text-blue-100 text-sm">Review & Practice Without Point Penalties</p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-            aria-label="Close Practice Review"
+            aria-label="Back to Practice Center"
           >
             <X className="text-white" size={28} />
           </button>
@@ -673,6 +669,10 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
           </div>
         </div>
 
+        <div className="flex gap-2">
+          <button type="button" onClick={() => { setShowMastered(false); setSelectedFilter('all'); }} className={'flex-1 min-h-[44px] rounded-lg p-2 font-semibold ' + (!showMastered ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-200')}>Needs review</button>
+          <button type="button" onClick={() => { setShowMastered(true); setSelectedFilter('all'); }} className={'flex-1 min-h-[44px] rounded-lg p-2 font-semibold ' + (showMastered ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-200')}>Mastered</button>
+        </div>
         {/* Filter */}
         <div className="bg-slate-800 rounded-lg p-4 border border-slate-700">
           <div className="flex items-center gap-3 mb-3">
@@ -702,7 +702,7 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
         <div className="bg-slate-800 rounded-lg p-6 border border-slate-700">
           <div className="flex items-center gap-3 mb-4">
             <BookOpen className="text-amber-400" size={24} />
-            <h3 className="text-xl font-bold text-slate-100">Verses to Practice</h3>
+            <h3 className="text-xl font-bold text-slate-100">{showMastered ? "Mastered Verses" : "Verses to Practice"}</h3>
           </div>
 
           {filteredVerses.length === 0 ? (
@@ -710,7 +710,7 @@ const PracticeReview = ({ onClose, userData, showToast, onUpdateUserData }) => {
               <CheckCircle2 className="text-green-400 mx-auto mb-4" size={64} />
               <h3 className="text-xl font-bold text-green-300 mb-2">Great Job!</h3>
               <p className="text-slate-400">
-                {selectedFilter === 'all'
+                {showMastered ? 'No mastered verses yet.' : selectedFilter === 'all'
                   ? "You haven't missed any verses yet. Keep up the excellent work!"
                   : `No missed verses in ${getQuizTypeName(selectedFilter)}.`
                 }

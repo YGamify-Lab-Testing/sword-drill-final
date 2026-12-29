@@ -1,6 +1,7 @@
 import { doc, getDoc, getDocFromServer, updateDoc, arrayUnion, serverTimestamp, runTransaction, FieldPath } from 'firebase/firestore';
 import { db } from './firebase';
 import { inactivityAssessment } from './activityClock';
+import { redemptionFields, mergeRedemption, reconcileRedemption, redeemStreak } from './streakRedemption';
 import { dayKey, mergeStreakData, streakFromHistory, countStreak, longestStreak } from './streakDays';
 import {
   validateQuizSubmission,
@@ -40,6 +41,43 @@ export const updateUserProgress = async (userId, data) => {
     return { success: true };
   } catch (error) {
     return { success: false, error: error.message };
+  }
+};
+
+// Do not let a late sync from another tab overwrite a newer redemption or expiry.
+export const syncAccountRedemption = async (userId, localState, localDays) => {
+  try {
+    const ref = doc(db, 'userProgress', userId);
+    return await runTransaction(db, async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) return {success:false};
+      const current = snap.data();
+      const days = mergeStreakData(current.streakData, localDays);
+      const fields = redemptionFields(reconcileRedemption(mergeRedemption(localState,current),days));
+      tx.update(ref,fields);
+      return {success:true,fields};
+    });
+  } catch (_) { return {success:false}; }
+};
+
+// Redeem once against the current cloud balance, history and loss record.
+export const redeemAccountStreak = async (userId, localRedemption, localDays) => {
+  try {
+    const ref = doc(db, 'userProgress', userId);
+    return await runTransaction(db, async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) return {error:'Progress account not found.'};
+      const current = snap.data();
+      const days = mergeStreakData(current.streakData, localDays);
+      const merged = {...current,...mergeRedemption(localRedemption,current)};
+      const reconciled = {...merged,...reconcileRedemption(merged,days)};
+      const result = redeemStreak(reconciled,days);
+      if (result.error) return result;
+      tx.update(ref,{...result.updates,longestStreak:Math.max(current.longestStreak||0,result.updates.currentStreak)});
+      return result;
+    });
+  } catch (error) {
+    return {error:'Could not save streak redemption. Please try again.'};
   }
 };
 

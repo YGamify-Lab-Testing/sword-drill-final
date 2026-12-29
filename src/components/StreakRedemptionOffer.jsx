@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
+import { getStreakRedemptionInfo } from '../services/streakRedemption';
 import { Flame, Clock, AlertCircle, Sparkles, X } from 'lucide-react';
 
 const StreakRedemptionOffer = ({ userData, onPurchase, onDismiss }) => {
   const [timeRemaining, setTimeRemaining] = useState('');
-  const REDEMPTION_COST = 2000;
+  const info = getStreakRedemptionInfo(userData);
+  const redemptionCost = info.cost || 0;
   const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-  const redemptionWindowStart = userData.streakRedemptionOfferStartedAt || userData.streakLostAt;
+  const redemptionWindowStart = userData.streakRedemptionOfferStartedAt || null;
 
   useEffect(() => {
-    if (!redemptionWindowStart) return;
+    if (!redemptionWindowStart) { setTimeRemaining("24h"); return; }
 
     const updateTimer = () => {
       const elapsed = Date.now() - redemptionWindowStart;
@@ -32,7 +34,7 @@ const StreakRedemptionOffer = ({ userData, onPurchase, onDismiss }) => {
     return () => clearInterval(interval);
   }, [redemptionWindowStart]);
 
-  const canAfford = userData.totalPoints >= REDEMPTION_COST;
+  const canAfford = info.allowed && userData.totalPoints >= redemptionCost;
   const isExpired = timeRemaining === 'Expired';
 
   const handleDismiss = (event) => {
@@ -114,7 +116,7 @@ const StreakRedemptionOffer = ({ userData, onPurchase, onDismiss }) => {
             <div className="bg-slate-800/50 rounded-lg p-4 space-y-2">
               <div className="flex justify-between items-center">
                 <span className="text-slate-300">Cost:</span>
-                <span className="text-amber-400 font-bold text-xl">{REDEMPTION_COST} points</span>
+                <span className="text-amber-400 font-bold text-xl">{info.allowed ? redemptionCost.toLocaleString() + " points" : "Monthly limit reached"}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-300">Your Balance:</span>
@@ -130,8 +132,7 @@ const StreakRedemptionOffer = ({ userData, onPurchase, onDismiss }) => {
             <div className="bg-amber-600/20 border border-amber-500/50 rounded-lg p-4 flex items-start gap-3">
               <AlertCircle size={20} className="text-amber-400 flex-shrink-0 mt-0.5" />
               <div className="text-sm text-amber-200">
-                You need {REDEMPTION_COST - userData.totalPoints} more points to redeem your streak.
-                Complete quizzes to earn points quickly!
+                {info.allowed ? "You need " + Math.max(0, redemptionCost - userData.totalPoints) + " more points to redeem." : "You have used both redemptions in the rolling 30-day window."}
               </div>
             </div>
           )}
@@ -156,7 +157,7 @@ const StreakRedemptionOffer = ({ userData, onPurchase, onDismiss }) => {
               }`}
             >
               <Flame size={20} />
-              {canAfford ? 'Redeem Streak' : 'Not Enough Points'}
+              {canAfford ? 'Redeem Streak' : info.allowed ? 'Not Enough Points' : 'Limit Reached'}
             </button>
           </div>
 

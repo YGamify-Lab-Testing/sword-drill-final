@@ -181,7 +181,7 @@ function MasteryOverview({ state, catalog, level, translation, onContinue, onRev
   </div>;
 }
 
-export default function BeginnerPractice({ onBack, resolveVerse, translation, initialMode = null, profile, earnedLevel = 'Beginner', onSaveLevel, isGuided = false, masteryOwner = 'guest' }) {
+export default function BeginnerPractice({ onBack, resolveVerse, translation, initialMode = null, profile, earnedLevel = 'Beginner', onSaveLevel, isGuided = false, masteryOwner = 'guest', smartStart = false }) {
   const level = isGuided ? 'Beginner' : effectivePracticeLevel(profile, earnedLevel);
   const catalog = useMemo(() => masteryCatalog(level, practiceReferences(level, 'scramble')), [level]);
   const storageKey = masteryStorageKey(masteryOwner, level, translation);
@@ -205,6 +205,7 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation, in
   const [showOrder, setShowOrder] = useState(false);
   const request = useRef(0);
   const lastRef = useRef(null);
+  const smartStep = useRef(0);
   useEffect(() => () => { request.current++; }, []);
   async function next(kind, group = family, target = null, flow = null) {
     const id = ++request.current;
@@ -248,9 +249,14 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation, in
     if (id === request.current) setStatus('Could not load ' + (target || 'an unlocked verse') + ' in this translation. Retry or choose another unlocked verse. Your progress is unchanged.');
   }
   function continueMastery(reviewOnly = false) {
-    const task = masteryTaskList(masteryRef.current, catalog, { lastRef: lastRef.current, lastMode: lastMode.current, reviewOnly })[0];
+    const tasks = masteryTaskList(masteryRef.current, catalog, { lastRef: lastRef.current, lastMode: lastMode.current, reviewOnly });
+    const due = smartStart && !reviewOnly && smartStep.current++ % 3 === 2 ? tasks.find(item => item.due) : null;
+    const task = due || tasks[0];
     if (task) next(task.mode, family, task.reference, reviewOnly ? 'review' : 'mixed');
   }
+  useEffect(() => { if (smartStart && !isGuided) continueMastery(); /* start once per mounted smart session */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [smartStart]);
   async function studyVerse(reference) {
     if (!activeReferences(masteryRef.current, catalog).includes(reference)) return;
     const id = ++request.current;
@@ -320,9 +326,9 @@ export default function BeginnerPractice({ onBack, resolveVerse, translation, in
   }
   return (
     <section className="space-y-4" data-no-pull-refresh data-practice-root>
-      <button type="button" className="flex items-center gap-2 text-teal-200 py-2 font-semibold" onClick={mode ? returnToModes : onBack}><ArrowLeft size={18} /> {mode ? 'All practice drills' : 'Back to Main Quizzes'}</button>
+      <button type="button" className="flex items-center gap-2 text-teal-200 py-2 font-semibold" onClick={mode ? returnToModes : onBack}><ArrowLeft size={18} /> {mode ? 'All practice drills' : 'Back to Practice Center'}</button>
       <div className={panel}>
-        <h2 className="text-2xl font-bold text-teal-200 flex items-center gap-2"><BookOpen size={24} /> Practice Mode</h2>
+        <h2 className="text-2xl font-bold text-teal-200 flex items-center gap-2"><BookOpen size={24} /> {smartStart ? 'Smart Practice' : 'Memory Verse Practice'}</h2>
         <p className="text-slate-300 mt-2">Learn God's Word at your own pace. Always available — no timer, points, penalties, daily limits or cooldowns.</p>
       </div>
       {!mode && !isGuided && onSaveLevel && <ScriptureLevelSettings profile={profile} earnedLevel={earnedLevel} onSave={onSaveLevel} compact />}
